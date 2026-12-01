@@ -14,9 +14,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import traceback
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Any, Iterator, List, Optional
 
 from packaging import version as packaging_version
 
@@ -31,6 +32,27 @@ MINIMUM_TOOLBOX_VERSION = "1.7.11"
 
 DA_REPORT_NAME = "analyzer-result.json"
 DA_SOURCES_NAME = "first-party-sources.json"
+
+#: FDA scan-settings overlay looked for at the root of the analyzed path.
+DA_SETTINGS_NAME = "fossid-settings.toml"
+
+# Keys FDA refuses from a settings file found inside the scanned code: they
+# redirect KB traffic or carry private-repository credentials. A detected
+# file that sets one is not forwarded, since passing it with ``-s`` would
+# make Toolbox trust it as if the user had named it.
+_UNTRUSTED_SETTINGS_KEYS = ("da_host",)
+_UNTRUSTED_SETTINGS_PREFIXES = ("da_artifactory_", "da_nexus_", "da_private_repo_")
+
+
+def _toml_keys(node: Any) -> Iterator[str]:
+    """Every key in a parsed TOML document, at any depth (tables, inline tables, arrays)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield key
+            yield from _toml_keys(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _toml_keys(item)
 
 
 @dataclass
@@ -125,6 +147,47 @@ def build_da_pipeline_args(
     if emit_source_files:
         args.append("--emit-source-files")
     return args
+
+
+def find_da_settings_file(input_path: str) -> Optional[str]:
+    """
+    Return the ``fossid-settings.toml`` at the root of ``input_path``.
+
+    Only the root of a directory input is checked. Returns ``None`` when
+    there is no such file, when it is not readable TOML, or when it sets a
+    key, at any depth, that FDA does not accept from settings found in the
+    scanned code (``da_host``, ``da_artifactory_*``, ``da_nexus_*``,
+    ``da_private_repo_*``); those cases log a warning. Toolbox fails the
+    run on an invalid ``-s`` file, so a broken one is never forwarded.
+    """
+    if not input_path or not os.path.isdir(input_path):
+        return None
+    candidate = os.path.join(input_path, DA_SETTINGS_NAME)
+    if not os.path.isfile(candidate):
+        return None
+    try:
+        with open(candidate, "rb") as f:
+            document = tomllib.load(f)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        logger.warning("Ignoring %s: could not read it as TOML (%s)", candidate, e)
+        return None
+    restricted = sorted(
+        {
+            key
+            for key in _toml_keys(document)
+            if key in _UNTRUSTED_SETTINGS_KEYS or key.startswith(_UNTRUSTED_SETTINGS_PREFIXES)
+        }
+    )
+    if restricted:
+        logger.warning(
+            "Ignoring %s: it sets %s, which FDA does not accept from settings "
+            "found in the scanned code. Put these in fossid.conf "
+            "(--fossid-conf-path) instead.",
+            candidate,
+            ", ".join(restricted),
+        )
+        return None
+    return os.path.abspath(candidate)
 
 
 def resolve_fossid_toolbox_path(configured: Optional[str]) -> str:
@@ -304,6 +367,27 @@ class ToolboxWrapper:
             error_msg = f"Unexpected error getting Toolbox version: {e}"
             logger.error(error_msg)
             raise ProcessError(error_msg) from e
+
+    def supports_project_settings(self) -> bool:
+        """
+        Whether this Toolbox's ``da`` accepts ``--project-settings``.
+
+        Read from ``fossid-toolbox da --help``; any failure counts as no.
+        """
+        try:
+            result = subprocess.run(
+                [self.toolbox_path, "da", "--help"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=int(self.timeout),
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as e:
+            logger.debug("Could not read 'da --help' from Toolbox: %s", e)
+            return False
+        return "--project-settings" in (result.stdout or "") + (result.stderr or "")
 
     def validate_toolbox_version(
         self,
@@ -489,6 +573,7 @@ class ToolboxWrapper:
         force_pipeline_build: bool = False,
         emit_source_files: bool = False,
         fossid_conf_path: Optional[str] = None,
+        project_settings_path: Optional[str] = None,
         timeout: Optional[int] = None,
     ) -> DaPipelineResult:
         """
@@ -519,9 +604,11 @@ class ToolboxWrapper:
             args,
             output_dir=output_dir,
             fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
             timeout=timeout,
             emit_source_files=emit_source_files,
             mode_label="pipeline",
+            input_path=input_path,
         )
 
     def run_da_manifest_scan(
@@ -530,6 +617,7 @@ class ToolboxWrapper:
         input_path: str,
         ecosystem: Optional[str] = None,
         fossid_conf_path: Optional[str] = None,
+        project_settings_path: Optional[str] = None,
         timeout: Optional[int] = None,
     ) -> DaPipelineResult:
         """
@@ -549,9 +637,11 @@ class ToolboxWrapper:
             args,
             output_dir=output_dir,
             fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
             timeout=timeout,
             emit_source_files=False,
             mode_label="manifest",
+            input_path=input_path,
         )
 
     def _execute_da(
@@ -560,15 +650,33 @@ class ToolboxWrapper:
         *,
         output_dir: str,
         fossid_conf_path: Optional[str],
+        project_settings_path: Optional[str],
         timeout: Optional[int],
         emit_source_files: bool,
         mode_label: str,
+        input_path: str,
     ) -> DaPipelineResult:
-        """Run ``fossid-toolbox da`` and return the written report."""
+        """
+        Run ``fossid-toolbox da`` and return the written report.
+
+        A ``fossid-settings.toml`` at the root of ``input_path`` is passed
+        with ``-s`` so its settings (dependency scopes and other ``da_*``
+        keys) apply to the run. ``project_settings_path`` (a Workbench
+        project's DA settings) is passed with ``--project-settings``; FDA
+        applies it before the ``-s`` overlay, so the repository file wins.
+        """
+        settings_path = find_da_settings_file(input_path)
+        if settings_path:
+            logger.debug("Applying FDA settings from %s", settings_path)
+            print("Applied local FDA settings file.")
         cmd = [self.toolbox_path]
         if fossid_conf_path:
             cmd.extend(["-c", fossid_conf_path])
         cmd.append("da")
+        if project_settings_path:
+            cmd.extend(["--project-settings", project_settings_path])
+        if settings_path:
+            cmd.extend(["-s", settings_path])
         cmd.extend(args)
 
         run_timeout = timeout if timeout is not None else int(self.timeout)

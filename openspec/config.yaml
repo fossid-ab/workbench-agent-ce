@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Workbench Agent CE is a Python 3.10+ CLI (`workbench-agent`) for FossID Workbench.
+  Workbench Agent CE is a Python 3.11+ CLI (`workbench-agent`) for FossID Workbench.
   OpenSpec covers product behavior owned by CE: command handlers, CE services, and
   utilities. The in-tree HTTP layer under src/workbench_agent/api/ is an extractable
   SDK and is out of scope. Do not copy Workbench request or response field schemas

@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import logging
 import shutil
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import WorkbenchAgentError
@@ -29,6 +29,10 @@ from workbench_agent.utilities.analyze.ecosystem import (
 from workbench_agent.utilities.analyze.first_party import (
     FirstPartyStrategy,
     resolve_first_party,
+)
+from workbench_agent.utilities.analyze.project_da_settings import (
+    ProjectDaSettings,
+    prepare_project_da_settings,
 )
 from workbench_agent.utilities.analyze.summary import print_analysis_summary
 from workbench_agent.utilities.error_handling import handler_error_wrapper
@@ -58,6 +62,27 @@ def _force_kb_only(params: argparse.Namespace) -> None:
     """Managed deps come from Toolbox DA import, not Workbench DA."""
     params.run_dependency_analysis = False
     params.dependency_analysis_only = False
+
+
+def _project_da_settings(
+    client: "WorkbenchClient",
+    params: argparse.Namespace,
+    toolbox_wrapper: ToolboxWrapper,
+) -> Optional[ProjectDaSettings]:
+    """The target project's Workbench DA settings, written for this Toolbox run."""
+    settings = prepare_project_da_settings(client, params)
+    if settings is None:
+        return None
+    if not toolbox_wrapper.supports_project_settings():
+        logger.warning(
+            "The project has Dependency Analysis settings in Workbench, but this "
+            "FossID Toolbox does not support --project-settings. Upgrade Toolbox "
+            "to apply them; continuing without them."
+        )
+        shutil.rmtree(settings.directory, ignore_errors=True)
+        return None
+    print("Applied Workbench project DA settings.")
+    return settings
 
 
 def _run_blind_scan_sources(
@@ -247,7 +272,8 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     Handler for the ``analyze`` command.
 
     Workflow:
-    1. Run FossID Toolbox DA for managed dependencies. The default is
+    1. Run FossID Toolbox DA for managed dependencies, with the target
+       project's Workbench DA settings when it has any. The default is
        ``da --pipeline``. ``--buildless`` runs a manifest scan instead
        (every ecosystem Toolbox DA supports).
     2. KB-scan first-party sources per ecosystem strategy (sidecar list
@@ -288,6 +314,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     pipeline_result = None
     staging_dir = None
     staging_owned = False
+    project_settings: Optional[ProjectDaSettings] = None
 
     # Sidecar ecosystems need --emit-source-files; path strategy does not.
     emit_sources = (not da_only) and (
@@ -296,12 +323,15 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
 
     try:
         # --- 1. Managed deps via Toolbox DA ---
+        project_settings = _project_da_settings(client, params, toolbox_wrapper)
+        project_settings_path = project_settings.path if project_settings else None
         if buildless:
             ecosystem = (getattr(params, "ecosystem", None) or "").strip() or None
             pipeline_result = toolbox_wrapper.run_da_manifest_scan(
                 input_path=path,
                 ecosystem=ecosystem,
                 fossid_conf_path=getattr(params, "fossid_conf_path", None),
+                project_settings_path=project_settings_path,
                 timeout=int(getattr(params, "da_timeout", 3600)),
             )
         else:
@@ -309,6 +339,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                 input_path=path,
                 emit_source_files=emit_sources,
                 fossid_conf_path=getattr(params, "fossid_conf_path", None),
+                project_settings_path=project_settings_path,
                 timeout=int(getattr(params, "da_timeout", 3600)),
                 **da_pipeline_kwargs(params),
             )
@@ -411,3 +442,5 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
             shutil.rmtree(staging_dir, ignore_errors=True)
         if pipeline_result:
             shutil.rmtree(pipeline_result.output_dir, ignore_errors=True)
+        if project_settings:
+            shutil.rmtree(project_settings.directory, ignore_errors=True)

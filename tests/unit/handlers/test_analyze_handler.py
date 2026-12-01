@@ -416,3 +416,91 @@ class TestHandleAnalyze:
         assert mock_wrapper.run_da_manifest_scan.call_args.kwargs["ecosystem"] == "npm"
         mock_wrapper.run_da_pipeline.assert_not_called()
         mock_upload.assert_called_once()
+
+
+class TestProjectDaSettings:
+    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch(
+        "workbench_agent.handlers.analyze.resolve_first_party",
+        return_value=_staged_sidecar(),
+    )
+    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.handlers.analyze.prepare_project_da_settings")
+    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch(
+        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        return_value="/toolbox",
+    )
+    def test_passes_project_settings_and_cleans_up(
+        self,
+        _resolve_toolbox,
+        mock_wrapper_cls,
+        mock_prepare,
+        mock_resolve,
+        _first_party,
+        _upload,
+        _import,
+        mock_rmtree,
+    ):
+        from workbench_agent.utilities.analyze.project_da_settings import (
+            ProjectDaSettings,
+        )
+
+        mock_wrapper = _stub_toolbox(mock_wrapper_cls)
+        mock_wrapper.supports_project_settings.return_value = True
+        mock_prepare.return_value = ProjectDaSettings(
+            path="/tmp/ps/fda-settings.toml", directory="/tmp/ps"
+        )
+        mock_resolve.return_value = ("PROJ", "SCAN", True)
+
+        assert handle_analyze(MagicMock(), _params()) is True
+
+        kwargs = mock_wrapper.run_da_pipeline.call_args.kwargs
+        assert kwargs["project_settings_path"] == "/tmp/ps/fda-settings.toml"
+        assert any(c.args[0] == "/tmp/ps" for c in mock_rmtree.call_args_list)
+
+    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch(
+        "workbench_agent.handlers.analyze.resolve_first_party",
+        return_value=_staged_sidecar(),
+    )
+    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.handlers.analyze.prepare_project_da_settings")
+    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch(
+        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        return_value="/toolbox",
+    )
+    def test_older_toolbox_warns_and_continues(
+        self,
+        _resolve_toolbox,
+        mock_wrapper_cls,
+        mock_prepare,
+        mock_resolve,
+        _first_party,
+        _upload,
+        _import,
+        mock_rmtree,
+        caplog,
+    ):
+        from workbench_agent.utilities.analyze.project_da_settings import (
+            ProjectDaSettings,
+        )
+
+        mock_wrapper = _stub_toolbox(mock_wrapper_cls)
+        mock_wrapper.supports_project_settings.return_value = False
+        mock_prepare.return_value = ProjectDaSettings(
+            path="/tmp/ps/fda-settings.toml", directory="/tmp/ps"
+        )
+        mock_resolve.return_value = ("PROJ", "SCAN", True)
+
+        with caplog.at_level("WARNING", logger="workbench-agent"):
+            assert handle_analyze(MagicMock(), _params()) is True
+
+        assert mock_wrapper.run_da_pipeline.call_args.kwargs["project_settings_path"] is None
+        assert "does not support --project-settings" in caplog.text
+        assert any(c.args[0] == "/tmp/ps" for c in mock_rmtree.call_args_list)
