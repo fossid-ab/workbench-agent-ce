@@ -102,3 +102,16 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "v${VERSION}" \
             --generate-notes
+
+  # Record the release in Workbench. Runs after the release exists, so a
+  # failure here never undoes the release.
+  release-sbom:
+    needs: release
+    permissions: {}
+    uses: ./.github/workflows/dogfood-release-sbom.yml
+    with:
+      tag: v${{ inputs.version }}
+    secrets:
+      WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+      WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+      WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
