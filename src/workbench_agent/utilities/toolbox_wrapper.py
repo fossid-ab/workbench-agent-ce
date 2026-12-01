@@ -351,6 +351,27 @@ class ToolboxWrapper:
             logger.error(error_msg)
             raise ProcessError(error_msg) from e
 
+    def supports_project_settings(self) -> bool:
+        """
+        Whether this Toolbox's ``da`` accepts ``--project-settings``.
+
+        Read from ``fossid-toolbox da --help``; any failure counts as no.
+        """
+        try:
+            result = subprocess.run(
+                [self.toolbox_path, "da", "--help"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=int(self.timeout),
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as e:
+            logger.debug("Could not read 'da --help' from Toolbox: %s", e)
+            return False
+        return "--project-settings" in (result.stdout or "") + (result.stderr or "")
+
     def validate_toolbox_version(
         self,
         version_string: str,
@@ -535,6 +556,7 @@ class ToolboxWrapper:
         force_pipeline_build: bool = False,
         emit_source_files: bool = False,
         fossid_conf_path: Optional[str] = None,
+        project_settings_path: Optional[str] = None,
         timeout: Optional[int] = None,
     ) -> DaPipelineResult:
         """
@@ -565,6 +587,7 @@ class ToolboxWrapper:
             args,
             output_dir=output_dir,
             fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
             timeout=timeout,
             emit_source_files=emit_source_files,
             mode_label="pipeline",
@@ -577,6 +600,7 @@ class ToolboxWrapper:
         input_path: str,
         ecosystem: Optional[str] = None,
         fossid_conf_path: Optional[str] = None,
+        project_settings_path: Optional[str] = None,
         timeout: Optional[int] = None,
     ) -> DaPipelineResult:
         """
@@ -596,6 +620,7 @@ class ToolboxWrapper:
             args,
             output_dir=output_dir,
             fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
             timeout=timeout,
             emit_source_files=False,
             mode_label="manifest",
@@ -609,6 +634,7 @@ class ToolboxWrapper:
         output_dir: str,
         fossid_conf_path: Optional[str],
         timeout: Optional[int],
+        project_settings_path: Optional[str] = None,
         emit_source_files: bool,
         mode_label: str,
         input_path: str,
@@ -618,7 +644,9 @@ class ToolboxWrapper:
 
         A ``fossid-settings.toml`` at the root of ``input_path`` is passed
         with ``-s`` so its settings (dependency scopes and other ``da_*``
-        keys) apply to the run.
+        keys) apply to the run. ``project_settings_path`` (a Workbench
+        project's DA settings) is passed with ``--project-settings``; FDA
+        applies it before the ``-s`` overlay, so the repository file wins.
         """
         settings_path = find_da_settings_file(input_path)
         if settings_path:
@@ -628,6 +656,8 @@ class ToolboxWrapper:
         if fossid_conf_path:
             cmd.extend(["-c", fossid_conf_path])
         cmd.append("da")
+        if project_settings_path:
+            cmd.extend(["--project-settings", project_settings_path])
         if settings_path:
             cmd.extend(["-s", settings_path])
         cmd.extend(args)

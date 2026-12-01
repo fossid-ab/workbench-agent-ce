@@ -260,3 +260,60 @@ class TestDaSettingsForwarding:
         cmd = captured["cmd"]
         assert cmd[cmd.index("-s") + 1] == str(settings)
         assert "--pipeline" not in cmd
+
+
+class TestProjectSettingsForwarding:
+    def test_project_settings_before_repo_settings(self, tmp_path):
+        project = tmp_path / "project"
+        project.mkdir()
+        (project / "fossid-settings.toml").write_text("da_ds_test_dependencies = 1\n")
+        _result, cmd = _run_with_outputs(
+            tmp_path,
+            {"analyzer-result.json": "{}"},
+            input_path=str(project),
+            project_settings_path="/tmp/p/fda-settings.toml",
+        )
+        assert cmd[cmd.index("--project-settings") + 1] == "/tmp/p/fda-settings.toml"
+        assert cmd.index("da") < cmd.index("--project-settings") < cmd.index("-s")
+
+    def test_no_flag_without_project_settings(self, tmp_path):
+        _result, cmd = _run_with_outputs(tmp_path, {"analyzer-result.json": "{}"})
+        assert "--project-settings" not in cmd
+
+
+class TestSupportsProjectSettings:
+    def _wrapper(self, tmp_path):
+        fake_toolbox = tmp_path / "fossid-toolbox"
+        fake_toolbox.write_text("#!/bin/sh\nexit 0\n")
+        fake_toolbox.chmod(0o755)
+        return ToolboxWrapper(toolbox_path=str(fake_toolbox))
+
+    def _help(self, text):
+        result = _CompletedProcess()
+        result.stdout = text
+        return result
+
+    def test_reads_da_help(self, tmp_path):
+        wrapper = self._wrapper(tmp_path)
+        with patch(
+            "workbench_agent.utilities.toolbox_wrapper.subprocess.run",
+            return_value=self._help("  --project-settings <PATH>\n"),
+        ) as run:
+            assert wrapper.supports_project_settings() is True
+        assert run.call_args.args[0][1:] == ["da", "--help"]
+
+    def test_older_toolbox(self, tmp_path):
+        wrapper = self._wrapper(tmp_path)
+        with patch(
+            "workbench_agent.utilities.toolbox_wrapper.subprocess.run",
+            return_value=self._help("  -s, --settings <SETTINGS>\n"),
+        ):
+            assert wrapper.supports_project_settings() is False
+
+    def test_failure_counts_as_unsupported(self, tmp_path):
+        wrapper = self._wrapper(tmp_path)
+        with patch(
+            "workbench_agent.utilities.toolbox_wrapper.subprocess.run",
+            side_effect=OSError("boom"),
+        ):
+            assert wrapper.supports_project_settings() is False

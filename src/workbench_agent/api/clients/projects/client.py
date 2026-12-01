@@ -86,6 +86,36 @@ class ProjectsClient:
             details=response,
         )
 
+    def get_fda_settings(self, project_code: str) -> Dict[str, Any]:
+        """
+        Get the project's Dependency Analysis settings (``projects.get_fda_settings``).
+
+        Returns the response ``data``: ``has_saved_config``, ``delta`` (the
+        user's overrides; secret values come back masked), ``legacy_flat_file``,
+        ``dropped_keys`` and related flags. Requires view access to the project.
+        Raises ``ProjectNotFoundError`` when missing, ``ApiError`` otherwise
+        (including Workbench versions without this action).
+        """
+        logger.debug(f"Fetching DA settings for project '{project_code}'...")
+        response = self._api._send_request(
+            {
+                "group": "projects",
+                "action": "get_fda_settings",
+                "data": {"project_code": project_code},
+            }
+        )
+
+        if response.get("status") == "1" and isinstance(response.get("data"), dict):
+            return response["data"]
+
+        error_msg = response.get("error", f"Unexpected response: {response}")
+        if helpers.is_project_not_found(error_msg):
+            helpers.raise_project_not_found(project_code)
+        raise ApiError(
+            f"Failed to get DA settings for project '{project_code}': {error_msg}",
+            details=response,
+        )
+
     def get_policy_warnings_info(
         self,
         project_code: str,
