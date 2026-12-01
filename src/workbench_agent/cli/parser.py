@@ -477,8 +477,13 @@ Examples:
       --fail-on-pending
 
   # Fail on critical or high severity vulnerabilities
+  # (VEX not_affected / false_positive / resolved are left out)
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-vuln-severity high
+
+  # Count every vulnerability, whatever its VEX state
+  workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
+      --fail-on-vuln-severity high --ignore-vex
 
   # Multiple gate conditions
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
@@ -491,6 +496,16 @@ Examples:
         choices=["critical", "high", "medium", "low"],
         default=None,
         metavar="SEVERITY",
+    )
+    evaluate_gates_parser.add_argument(
+        "--ignore-vex",
+        help=(
+            "Count every vulnerability, whatever its VEX state. By default, "
+            "vulnerabilities whose scan VEX state is not_affected, false_positive, "
+            "resolved, resolved_with_pedigree or fixed are left out of the "
+            "vulnerability gate; exploitable always counts."
+        ),
+        action="store_true",
     )
     evaluate_gates_parser.add_argument(
         "--fail-on-pending",
