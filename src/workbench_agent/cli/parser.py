@@ -545,7 +545,7 @@ Examples:
 
   # Download project-level reports
   workbench-agent download-reports --project "MyProject" \\
-      --report-scope project --report-type xlsx,cyclonedx
+      --report-scope project --report-type xlsx,cyclone_dx
 
   # Download reports with license filtering
   workbench-agent download-reports --project "MyProject" --scan "v1.0.0" \\

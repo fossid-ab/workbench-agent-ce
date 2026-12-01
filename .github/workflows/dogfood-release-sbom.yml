@@ -1,0 +1,94 @@
+# Keeps a Workbench scan of every release tag, so new vulnerabilities in a
+# shipped version show up over time and customers can be told to upgrade.
+# This is not a gate: it runs after the release exists and never blocks it.
+#
+# Runs after "Publish Stable Release to GHCR" succeeds, and scans the release
+# tag with scan-git into a RELEASE-<tag> scan. The SBOM stays in Workbench.
+#
+# Run it by hand (workflow_dispatch) to add or refresh an older release.
+
+name: Release SBOM
+
+on:
+  workflow_run:
+    workflows: ["Publish Stable Release to GHCR"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to scan, e.g. v0.14.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-sbom-${{ github.event.workflow_run.head_sha || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release-sbom:
+    # A publish run from another branch skips its job yet still concludes
+    # "success", so check the branch as well.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out the released commit
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Resolve the release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+          else
+            version=$(grep -E '^version[[:space:]]*=' pyproject.toml | head -1 | sed -E 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/')
+            tag="v${version}"
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag like v1.2.3, got '$tag'"
+            exit 1
+          fi
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "GitHub release $tag does not exist"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release: $tag"
+
+      - name: Scan the release tag
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          # Credentials reach the container as environment variables, not
+          # command-line flags, so they never appear in a process listing.
+          WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+          WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+          WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
+        run: |
+          docker run --rm \
+            -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
+            ghcr.io/fossid-ab/workbench-agent-ce:edge \
+            scan-git \
+            --project-name "$GITHUB_REPOSITORY" \
+            --scan-name "RELEASE-$TAG" \
+            --git-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --git-tag "$TAG" \
+            --git-depth 1 \
+            --reuse-project-ids "$GITHUB_REPOSITORY" \
+            --run-dependency-analysis \
+            --autoid-file-licenses \
+            --autoid-file-copyrights
+          echo "Scanned $TAG into RELEASE-$TAG" >> "$GITHUB_STEP_SUMMARY"
