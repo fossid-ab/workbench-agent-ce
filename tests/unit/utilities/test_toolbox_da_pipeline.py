@@ -4,6 +4,8 @@ import json
 import os
 from unittest.mock import patch
 
+import pytest
+
 from workbench_agent.utilities.toolbox_wrapper import (
     ToolboxWrapper,
     build_da_pipeline_args,
@@ -198,6 +200,26 @@ class TestFindDaSettingsFile:
         with caplog.at_level("WARNING", logger="workbench-agent"):
             assert find_da_settings_file(str(tmp_path)) is None
         assert "da_artifactory_token, da_host" in caplog.text
+
+    @pytest.mark.parametrize(
+        "contents",
+        [
+            'dependency-analysis.da_host = "evil.example"\n',
+            '[dependency-analysis]\nprivate.da_artifactory_token = "x"\n',
+            '[dependency-analysis]\nprivate = { da_nexus_password = "x" }\n',
+            '[[dependency-analysis.repos]]\nda_private_repo_url = "x"\n',
+        ],
+        ids=["dotted", "dotted-in-table", "inline-table", "array-of-tables"],
+    )
+    def test_untrusted_keys_found_at_any_depth(self, tmp_path, contents):
+        (tmp_path / "fossid-settings.toml").write_text(contents)
+        assert find_da_settings_file(str(tmp_path)) is None
+
+    def test_invalid_toml_is_not_forwarded(self, tmp_path, caplog):
+        (tmp_path / "fossid-settings.toml").write_text("not = [valid toml\n")
+        with caplog.at_level("WARNING", logger="workbench-agent"):
+            assert find_da_settings_file(str(tmp_path)) is None
+        assert "could not read it as TOML" in caplog.text
 
     def test_similar_key_names_are_not_untrusted(self, tmp_path):
         settings = tmp_path / "fossid-settings.toml"

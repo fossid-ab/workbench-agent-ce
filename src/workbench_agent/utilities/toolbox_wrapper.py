@@ -14,9 +14,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import traceback
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Any, Iterator, List, Optional
 
 from packaging import version as packaging_version
 
@@ -39,10 +40,19 @@ DA_SETTINGS_NAME = "fossid-settings.toml"
 # redirect KB traffic or carry private-repository credentials. A detected
 # file that sets one is not forwarded, since passing it with ``-s`` would
 # make Toolbox trust it as if the user had named it.
-_UNTRUSTED_SETTINGS_KEY = re.compile(
-    r"""^\s*["']?(da_host|da_artifactory_\w*|da_nexus_\w*|da_private_repo_\w*)["']?\s*=""",
-    re.MULTILINE,
-)
+_UNTRUSTED_SETTINGS_KEYS = ("da_host",)
+_UNTRUSTED_SETTINGS_PREFIXES = ("da_artifactory_", "da_nexus_", "da_private_repo_")
+
+
+def _toml_keys(node: Any) -> Iterator[str]:
+    """Every key in a parsed TOML document, at any depth (tables, inline tables, arrays)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield key
+            yield from _toml_keys(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _toml_keys(item)
 
 
 @dataclass
@@ -144,10 +154,11 @@ def find_da_settings_file(input_path: str) -> Optional[str]:
     Return the ``fossid-settings.toml`` at the root of ``input_path``.
 
     Only the root of a directory input is checked. Returns ``None`` when
-    there is no such file, when it cannot be read, or when it sets a key
-    that FDA does not accept from settings found in the scanned code
-    (``da_host``, ``da_artifactory_*``, ``da_nexus_*``,
-    ``da_private_repo_*``); those cases log a warning.
+    there is no such file, when it is not readable TOML, or when it sets a
+    key, at any depth, that FDA does not accept from settings found in the
+    scanned code (``da_host``, ``da_artifactory_*``, ``da_nexus_*``,
+    ``da_private_repo_*``); those cases log a warning. Toolbox fails the
+    run on an invalid ``-s`` file, so a broken one is never forwarded.
     """
     if not input_path or not os.path.isdir(input_path):
         return None
@@ -155,12 +166,18 @@ def find_da_settings_file(input_path: str) -> Optional[str]:
     if not os.path.isfile(candidate):
         return None
     try:
-        with open(candidate, "r", encoding="utf-8") as f:
-            contents = f.read()
-    except (OSError, UnicodeDecodeError) as e:
-        logger.warning("Ignoring %s: could not read it (%s)", candidate, e)
+        with open(candidate, "rb") as f:
+            document = tomllib.load(f)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        logger.warning("Ignoring %s: could not read it as TOML (%s)", candidate, e)
         return None
-    restricted = sorted(set(_UNTRUSTED_SETTINGS_KEY.findall(contents)))
+    restricted = sorted(
+        {
+            key
+            for key in _toml_keys(document)
+            if key in _UNTRUSTED_SETTINGS_KEYS or key.startswith(_UNTRUSTED_SETTINGS_PREFIXES)
+        }
+    )
     if restricted:
         logger.warning(
             "Ignoring %s: it sets %s, which FDA does not accept from settings "
@@ -633,8 +650,8 @@ class ToolboxWrapper:
         *,
         output_dir: str,
         fossid_conf_path: Optional[str],
+        project_settings_path: Optional[str],
         timeout: Optional[int],
-        project_settings_path: Optional[str] = None,
         emit_source_files: bool,
         mode_label: str,
         input_path: str,

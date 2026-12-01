@@ -4,6 +4,7 @@ import argparse
 import os
 import shutil
 import stat
+import tomllib
 from unittest.mock import MagicMock
 
 import pytest
@@ -14,8 +15,6 @@ from workbench_agent.utilities.analyze.project_da_settings import (
     prepare_project_da_settings,
     render_project_settings,
 )
-
-tomllib = pytest.importorskip("tomllib")
 
 
 def _delta():
@@ -144,9 +143,7 @@ class TestPrepareProjectDaSettings:
             assert prepare_project_da_settings(client, _params()) is None
         assert "older DA settings file" in caplog.text
 
-    @pytest.mark.parametrize(
-        "error", [ApiError("no_valid_action"), ProjectNotFoundError("gone")]
-    )
+    @pytest.mark.parametrize("error", [ApiError("no_valid_action"), ProjectNotFoundError("gone")])
     def test_fetch_errors_do_not_stop_the_run(self, caplog, error):
         client = _client(fda=error)
         with caplog.at_level("WARNING", logger="workbench-agent"):

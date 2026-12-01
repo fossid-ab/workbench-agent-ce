@@ -21,7 +21,7 @@ import json
 import logging
 import os
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from workbench_agent.api.exceptions import (
@@ -47,14 +47,11 @@ class ProjectDaSettings:
 
     path: str
     directory: str
-    skipped_secrets: List[str] = field(default_factory=list)
 
 
-def _strip(value: Optional[str]) -> Optional[str]:
-    if value is None:
-        return None
-    stripped = str(value).strip()
-    return stripped or None
+def _text(value: Any) -> str:
+    """A delta value as a string; ``None`` means not set."""
+    return "" if value is None else str(value)
 
 
 def _toml_string(value: Any) -> str:
@@ -65,7 +62,7 @@ def _toml_string(value: Any) -> str:
 def _string_map(value: Any) -> Dict[str, str]:
     if not isinstance(value, dict):
         return {}
-    return {str(k): "" if v is None else str(v) for k, v in value.items()}
+    return {str(k): _text(v) for k, v in value.items()}
 
 
 def _settings_blocks(
@@ -118,7 +115,7 @@ def render_project_settings(delta: Dict[str, Any]) -> Tuple[Optional[str], List[
             if not isinstance(language, dict):
                 continue
             block: List[str] = []
-            enabled = "" if language.get("enabled") is None else str(language["enabled"])
+            enabled = _text(language.get("enabled"))
             block.extend(
                 _settings_blocks(
                     "language.setting",
@@ -133,7 +130,7 @@ def render_project_settings(delta: Dict[str, Any]) -> Tuple[Optional[str], List[
                 for manager_id, manager in managers.items():
                     if not isinstance(manager, dict):
                         continue
-                    m_enabled = "" if manager.get("enabled") is None else str(manager["enabled"])
+                    m_enabled = _text(manager.get("enabled"))
                     m_settings = _settings_blocks(
                         "language.ecosystem.setting",
                         _string_map(manager.get("settings")),
@@ -172,15 +169,11 @@ def render_project_settings(delta: Dict[str, Any]) -> Tuple[Optional[str], List[
 
 def _lookup_project_code(client: "WorkbenchClient", params: argparse.Namespace) -> Optional[str]:
     """The target project's code, or None when it does not exist yet."""
-    code = _strip(getattr(params, "project_code", None))
-    name = _strip(getattr(params, "project_name", None))
-    if not code and not name:
-        return None
-    resolver = ResolverService(client.projects, client.scans)
     try:
-        if code:
-            return resolver.find_project(code=code)
-        return resolver.find_project(name=name)
+        return ResolverService(client.projects, client.scans).find_project(
+            name=getattr(params, "project_name", None),
+            code=getattr(params, "project_code", None),
+        )
     except ProjectNotFoundError:
         return None
 
@@ -253,4 +246,4 @@ def prepare_project_da_settings(
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
     logger.debug("Project DA settings for '%s' written to %s:\n%s", project_code, path, text)
-    return ProjectDaSettings(path=path, directory=directory, skipped_secrets=skipped)
+    return ProjectDaSettings(path=path, directory=directory)
