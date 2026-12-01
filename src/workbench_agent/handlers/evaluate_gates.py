@@ -2,8 +2,9 @@
 
 import argparse
 import logging
+from collections import Counter
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Tuple
 
 from workbench_agent.api.exceptions import (
     ApiError,
@@ -25,6 +26,15 @@ if TYPE_CHECKING:
 # Constants
 SEVERITY_ORDER = ["critical", "high", "medium", "low"]
 
+# Scan-level VEX states (``vuln_exp_status``) that take a vulnerability out of
+# the gate: CycloneDX ``not_affected``, ``false_positive``, ``resolved`` and
+# ``resolved_with_pedigree``, plus ``fixed`` from VEX imported into Workbench.
+# Everything else counts, ``exploitable`` included whatever its response:
+# accepting an exploitable risk is the CI/CD system's call.
+VEX_SUPPRESSING_STATES = frozenset(
+    {"not_affected", "false_positive", "resolved", "resolved_with_pedigree", "fixed"}
+)
+
 
 @dataclass
 class GateResult:
@@ -33,7 +43,8 @@ class GateResult:
     passed: bool
     count: int
     message: str
-    link_key: Optional[str] = None
+    #: Vulnerabilities left out by VEX (vulnerability gate only).
+    suppressed: int = 0
 
 
 @dataclass
@@ -86,9 +97,49 @@ def _display_vulnerability_breakdown(vuln_counts: Dict[str, int]) -> None:
     total_vulns = sum(vuln_counts.values())
     print(f"\n⚠️ Warning: Found {total_vulns} vulnerabilities. By CVSS Score:")
 
-    for severity in SEVERITY_ORDER:
+    for severity in (*SEVERITY_ORDER, "other"):
         if vuln_counts[severity] > 0:
             print(f" - {severity.upper()}: {vuln_counts[severity]}")
+
+
+def _vex_state(vuln: Dict[str, Any]) -> str:
+    """The row's scan-level VEX state, normalized; empty when it has none."""
+    return str(vuln.get("vuln_exp_status") or "").strip().lower()
+
+
+def _split_by_vex(
+    vulnerabilities: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], Counter]:
+    """
+    Separate rows whose VEX state suppresses them from the rows the gate counts.
+
+    Returns ``(counted_rows, suppressed_counts_by_state)``.
+    """
+    if vulnerabilities and not any("vuln_exp_status" in v for v in vulnerabilities):
+        logger.debug("Vulnerability rows carry no VEX fields; every row counts.")
+    counted: List[Dict[str, Any]] = []
+    suppressed: Counter = Counter()
+    for vuln in vulnerabilities:
+        state = _vex_state(vuln)
+        if state in VEX_SUPPRESSING_STATES:
+            suppressed[state] += 1
+            logger.debug(
+                "Suppressed by VEX: %s in %s %s (state=%s, justification=%s)",
+                vuln.get("cve") or "unknown CVE",
+                vuln.get("component_name") or vuln.get("name") or "unknown component",
+                vuln.get("version") or "",
+                state,
+                vuln.get("vuln_exp_justification") or "none",
+            )
+        else:
+            counted.append(vuln)
+    return counted, suppressed
+
+
+def _vex_note(suppressed: Counter) -> str:
+    """For example ``Suppressed by VEX: 5 (not_affected 3, resolved 2)``."""
+    states = ", ".join(f"{state} {n}" for state, n in sorted(suppressed.items()))
+    return f"Suppressed by VEX: {sum(suppressed.values())} ({states})"
 
 
 def _check_pending_files_gate(
@@ -133,7 +184,6 @@ def _check_pending_files_gate(
                 passed=False,
                 count=count,
                 message=(f"❌ Gate Failed: {count} files with " f"pending identifications."),
-                link_key="pending",
             )
         else:
             print("\nNote: Gate is not set to fail " "(--fail-on-pending not specified).")
@@ -141,7 +191,6 @@ def _check_pending_files_gate(
                 passed=True,
                 count=count,
                 message=f"Found {count} pending files",
-                link_key="pending",
             )
     else:
         print("\n✅ No pending files found - all files have been identified.")
@@ -175,7 +224,6 @@ def _check_policy_warnings_gate(
                     passed=False,
                     count=count,
                     message=f"❌ Gate Failed: Found {count} policy warnings.",
-                    link_key="policy",
                 )
             else:
                 print("Note: Gate is not set to fail " "(--fail-on-policy not specified).")
@@ -183,7 +231,6 @@ def _check_policy_warnings_gate(
                     passed=True,
                     count=count,
                     message=f"Found {count} policy warnings",
-                    link_key="policy",
                 )
         else:
             print("\n✅ No policy warnings found.")
@@ -205,11 +252,23 @@ def _check_policy_warnings_gate(
             return GateResult(passed=True, count=0, message="Policy check failed")
 
 
+def _count_by_severity(vulnerabilities: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Count rows by severity. A missing, null or unknown severity counts as ``other``."""
+    counts = {severity: 0 for severity in (*SEVERITY_ORDER, "other")}
+    for vuln in vulnerabilities:
+        severity = str(vuln.get("severity") or "").strip().lower()
+        counts[severity if severity in counts else "other"] += 1
+    return counts
+
+
 def _check_vulnerabilities_gate(
     client: "WorkbenchClient", scan_code: str, params: "argparse.Namespace"
 ) -> GateResult:
     """
     Check the vulnerabilities gate.
+
+    Unless ``--ignore-vex`` is set, vulnerabilities whose scan-level VEX state
+    is in ``VEX_SUPPRESSING_STATES`` are left out before counting.
 
     Args:
         client: The Workbench API client
@@ -220,83 +279,74 @@ def _check_vulnerabilities_gate(
         GateResult: The result of the vulnerabilities check
     """
     print("\nChecking for vulnerabilities...")
+    threshold = params.fail_on_vuln_severity
 
     try:
         vulnerabilities = client.vulnerability.list_scan_vulnerabilities(scan_code)
-
-        # Count vulnerabilities by severity
-        vuln_counts = {
-            "critical": 0,
-            "high": 0,
-            "medium": 0,
-            "low": 0,
-            "other": 0,
-        }
-
-        for vuln in vulnerabilities:
-            severity = vuln.get("severity", "").lower()
-            if severity in vuln_counts:
-                vuln_counts[severity] += 1
-            else:
-                vuln_counts["other"] += 1
-
-        total_vulns = sum(vuln_counts.values())
-
-        if total_vulns > 0:
-            # Check if we should fail based on severity threshold
-            if params.fail_on_vuln_severity:
-                threshold_idx = SEVERITY_ORDER.index(params.fail_on_vuln_severity)
-
-                for severity in SEVERITY_ORDER[: threshold_idx + 1]:
-                    if vuln_counts[severity] > 0:
-                        _display_vulnerability_breakdown(vuln_counts)
-                        return GateResult(
-                            passed=False,
-                            count=total_vulns,
-                            message=(
-                                f"❌ Gate Failed: Found vulnerabilities with "
-                                f"severity {severity.upper()} (threshold: "
-                                f"{params.fail_on_vuln_severity.upper()})"
-                            ),
-                            link_key="vulnerabilities",
-                        )
-
-                print(
-                    f"\n✅ No vulnerabilities found with severity "
-                    f"{params.fail_on_vuln_severity.upper()} or higher."
-                )
-
-                return GateResult(
-                    passed=True,
-                    count=total_vulns,
-                    message=(f"Found {total_vulns} vulnerabilities below threshold"),
-                )
-            else:
-                _display_vulnerability_breakdown(vuln_counts)
-                print("\nNote: Gate is not set to fail " "(--fail-on-vuln-severity not specified).")
-                return GateResult(
-                    passed=True,
-                    count=total_vulns,
-                    message=f"Found {total_vulns} vulnerabilities",
-                )
-        else:
-            print("\n✅ No vulnerabilities found.")
-            return GateResult(passed=True, count=0, message="No vulnerabilities found")
-
     except (ApiError, NetworkError) as e:
         print(f"\n⚠️ Warning: Failed to check for vulnerabilities: {e}")
         logger.warning(f"Error checking vulnerabilities for scan '{scan_code}': {e}")
-
-        if params.fail_on_vuln_severity:
+        if threshold:
             return GateResult(
                 passed=False,
                 count=0,
-                message=(
-                    "❌ Gate Failed: Unable to verify vulnerabilities " "status due to API error"
-                ),
+                message="❌ Gate Failed: Unable to verify vulnerabilities status due to API error",
             )
-        else:
-            return GateResult(passed=True, count=0, message="Vulnerability check failed")
+        return GateResult(passed=True, count=0, message="Vulnerability check failed")
+
+    suppressed: Counter = Counter()
+    if not getattr(params, "ignore_vex", False):
+        vulnerabilities, suppressed = _split_by_vex(vulnerabilities)
+    suppressed_total = sum(suppressed.values())
+    vex_note = _vex_note(suppressed) if suppressed else ""
+    if vex_note:
+        print(f"\n{vex_note}")
+    suffix = f". {vex_note}" if vex_note else ""
+
+    counts = _count_by_severity(vulnerabilities)
+    total = sum(counts.values())
+
+    if total == 0:
+        if vex_note:
+            print("\n✅ No vulnerabilities remain after VEX.")
+            return GateResult(
+                passed=True,
+                count=0,
+                message=f"No vulnerabilities remain{suffix}",
+                suppressed=suppressed_total,
+            )
+        print("\n✅ No vulnerabilities found.")
+        return GateResult(passed=True, count=0, message="No vulnerabilities found")
+
+    _display_vulnerability_breakdown(counts)
+
+    if not threshold:
+        print("\nNote: Gate is not set to fail (--fail-on-vuln-severity not specified).")
+        return GateResult(
+            passed=True,
+            count=total,
+            message=f"Found {total} vulnerabilities{suffix}",
+            suppressed=suppressed_total,
+        )
+
+    gated = SEVERITY_ORDER[: SEVERITY_ORDER.index(threshold) + 1]
+    failing = {severity: counts[severity] for severity in gated if counts[severity]}
+    if failing:
+        detail = ", ".join(f"{severity.upper()} {n}" for severity, n in failing.items())
+        message = (
+            f"❌ Gate Failed: {sum(failing.values())} vulnerabilities at "
+            f"{threshold.upper()} or above ({detail})"
+        )
+        print(f"\n{message}")
+        return GateResult(passed=False, count=total, message=message, suppressed=suppressed_total)
+
+    print(f"\n✅ No vulnerabilities found with severity {threshold.upper()} or higher.")
+    return GateResult(
+        passed=True,
+        count=total,
+        message=f"Found {total} vulnerabilities below threshold{suffix}",
+        suppressed=suppressed_total,
+    )
 
 
 def _print_next_steps(
@@ -370,14 +420,17 @@ def _print_gate_summary(params: "argparse.Namespace", results: GateResults) -> N
         print(f"Policy Warnings: {results.policy_warnings.count} " f"warnings {icon}")
 
     # Vulnerabilities summary
+    vulns = results.vulnerabilities
+    vex = f", {vulns.suppressed} suppressed by VEX" if vulns.suppressed else ""
     if params.fail_on_vuln_severity:
-        status = "✅ PASSED" if results.vulnerabilities.passed else "❌ FAILED"
+        status = "✅ PASSED" if vulns.passed else "❌ FAILED"
         print(
-            f"Vulnerability Gate: {status} " f"(Threshold: {params.fail_on_vuln_severity.upper()})"
+            f"Vulnerability Gate: {status} "
+            f"(Threshold: {params.fail_on_vuln_severity.upper()}; {vulns.count} counted{vex})"
         )
     else:
-        icon = "✅" if results.vulnerabilities.count == 0 else "⚠️"
-        print(f"Vulnerabilities: {results.vulnerabilities.count} {icon}")
+        icon = "✅" if vulns.count == 0 else "⚠️"
+        print(f"Vulnerabilities: {vulns.count}{vex} {icon}")
 
     print("=" * 50)
     status = "✅ PASSED" if results.all_passed else "❌ FAILED"
