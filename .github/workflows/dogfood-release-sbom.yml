@@ -1,0 +1,68 @@
+# Keeps a Workbench scan of every release tag, so new vulnerabilities in a
+# shipped version show up over time and customers can be told to upgrade.
+# This is not a gate: it runs after the release exists and never blocks it.
+#
+# "Publish Stable Release to GHCR" calls this workflow once the release is
+# created. It scans the release tag with scan-git into a RELEASE-<tag> scan;
+# the SBOM stays in Workbench.
+#
+# Run it by hand (workflow_dispatch) to add or refresh an older release.
+
+name: Release SBOM
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to scan, e.g. v0.14.0"
+        required: true
+        type: string
+    secrets:
+      WORKBENCH_URL:
+        required: true
+      WORKBENCH_USER:
+        required: true
+      WORKBENCH_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to scan, e.g. v0.14.0"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  release-sbom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Scan the release tag
+        env:
+          TAG: ${{ inputs.tag }}
+          # Credentials reach the container as environment variables, not
+          # command-line flags, so they never appear in a process listing.
+          WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+          WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+          WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag like v1.2.3, got '$TAG'"
+            exit 1
+          fi
+          docker run --rm \
+            -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
+            ghcr.io/fossid-ab/workbench-agent-ce:edge \
+            scan-git \
+            --project-name "$GITHUB_REPOSITORY" \
+            --scan-name "RELEASE-$TAG" \
+            --git-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --git-tag "$TAG" \
+            --git-depth 1 \
+            --reuse-project-ids "$GITHUB_REPOSITORY" \
+            --run-dependency-analysis \
+            --autoid-file-licenses \
+            --autoid-file-copyrights
+          echo "Scanned $TAG into RELEASE-$TAG" >> "$GITHUB_STEP_SUMMARY"

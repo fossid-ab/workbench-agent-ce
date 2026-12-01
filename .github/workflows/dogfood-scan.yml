@@ -2,16 +2,22 @@ name: PR HEAD Scan with Gates
 
 on: pull_request
 
+permissions:
+  contents: read
+
+# Hardening notes:
+# - This job installs the pull request's code, so Workbench credentials are
+#   given only to the steps that call Workbench, never to the install step.
+
 jobs:
   workbench-scan-gate:
     runs-on: ubuntu-latest
-    env:
-      WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
-      WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
-      WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
-    steps: #running with Python until we fix the GHCR Image 
+    timeout-minutes: 60
+    steps: #running with Python until we fix the GHCR Image
     - name: Checkout Workbench Agent
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
 
 # Zipping the code uploads a single file for Workbench to extract.
     - name: Zip the PR HEAD Branch
@@ -34,15 +40,16 @@ jobs:
       run: pip install .
 
     - name: Scan PR HEAD Branch
+      env:
+        WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+        WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+        WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
       run: |
         workbench-agent scan \
-        --api-url ${{ env.WORKBENCH_URL }} \
-        --api-user ${{ env.WORKBENCH_USER }} \
-        --api-token ${{ env.WORKBENCH_TOKEN }} \
-        --project-name $GITHUB_REPOSITORY \
-        --scan-name PR-HEAD-$GITHUB_HEAD_REF \
-        --path $GITHUB_WORKSPACE/code.zip \
-        --reuse-project-ids $GITHUB_REPOSITORY \
+        --project-name "$GITHUB_REPOSITORY" \
+        --scan-name "PR-HEAD-$GITHUB_HEAD_REF" \
+        --path "$GITHUB_WORKSPACE/code.zip" \
+        --reuse-project-ids "$GITHUB_REPOSITORY" \
         --run-dependency-analysis \
         --autoid-file-licenses \
         --autoid-file-copyrights \
@@ -50,12 +57,13 @@ jobs:
         --no-wait
 
     - name: Evaluate Gates for PR HEAD Branch
+      env:
+        WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+        WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+        WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
       run: |
         workbench-agent evaluate-gates \
-        --api-url ${{ env.WORKBENCH_URL }} \
-        --api-user ${{ env.WORKBENCH_USER }} \
-        --api-token ${{ env.WORKBENCH_TOKEN }} \
-        --project-name $GITHUB_REPOSITORY \
-        --scan-name PR-HEAD-$GITHUB_HEAD_REF \
+        --project-name "$GITHUB_REPOSITORY" \
+        --scan-name "PR-HEAD-$GITHUB_HEAD_REF" \
         --fail-on-pending \
         --fail-on-policy

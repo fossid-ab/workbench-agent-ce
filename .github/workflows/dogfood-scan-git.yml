@@ -1,17 +1,24 @@
 # This workflow is triggered when code changes are pushed to main.
 # The first step uses scan-git to clone and delta scan main.
 # The second uses evaluate-gates to fail if Pending IDs or Policy Violations exist.
+#
+# Hardening notes: Workbench clones the repository itself, so the job needs no
+# GitHub token permissions. Credentials go to the container with -e, never as
+# command-line flags.
 
 name: Test Scan-Git and Evaluate Gates
-on: 
+on:
   push:
     branches: [ main ]
     paths-ignore:
       - '.github/workflows/**'
 
+permissions: {}
+
 jobs:
   workbench-scan-gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
       WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
@@ -19,17 +26,16 @@ jobs:
     steps:
     - name: Clone Main and Scan
       run: |
-        docker run ghcr.io/fossid-ab/workbench-agent-ce:edge \
+        docker run --rm \
+        -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
+        ghcr.io/fossid-ab/workbench-agent-ce:edge \
         scan-git \
-        --api-url ${{ env.WORKBENCH_URL }} \
-        --api-user ${{ env.WORKBENCH_USER }} \
-        --api-token ${{ env.WORKBENCH_TOKEN }} \
-        --project-name $GITHUB_REPOSITORY \
-        --scan-name BASELINE-$GITHUB_REF_NAME \
-        --git-url $GITHUB_SERVER_URL/$GITHUB_REPOSITORY \
-        --git-branch $GITHUB_REF_NAME \
+        --project-name "$GITHUB_REPOSITORY" \
+        --scan-name "BASELINE-$GITHUB_REF_NAME" \
+        --git-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+        --git-branch "$GITHUB_REF_NAME" \
         --git-depth 1 \
-        --reuse-project-ids $GITHUB_REPOSITORY \
+        --reuse-project-ids "$GITHUB_REPOSITORY" \
         --run-dependency-analysis \
         --autoid-file-licenses \
         --autoid-file-copyrights \
@@ -38,13 +44,12 @@ jobs:
 
     - name: Evaluate Gates for Main
       run: |
-        docker run ghcr.io/fossid-ab/workbench-agent-ce:edge \
+        docker run --rm \
+        -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
+        ghcr.io/fossid-ab/workbench-agent-ce:edge \
         evaluate-gates \
-        --api-url ${{ env.WORKBENCH_URL }} \
-        --api-user ${{ env.WORKBENCH_USER }} \
-        --api-token ${{ env.WORKBENCH_TOKEN }} \
-        --project-name $GITHUB_REPOSITORY \
-        --scan-name BASELINE-$GITHUB_REF_NAME \
+        --project-name "$GITHUB_REPOSITORY" \
+        --scan-name "BASELINE-$GITHUB_REF_NAME" \
         --fail-on-pending \
         --fail-on-policy \
         --fail-on-vuln-severity high
