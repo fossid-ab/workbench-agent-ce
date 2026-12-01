@@ -24,5 +24,5 @@
 ## 4. Docs
 
 - [ ] 4.1 Wiki `evaluate-gates.md`: the default, `--ignore-vex`, the state table, the stale-VEX caveat
-- [ ] 4.2 0.14.0 release notes: VEX is honoured by default
-- [ ] 4.3 Merge the spec delta into `openspec/specs/evaluate-gates-command/spec.md` and archive this change at release
+- [x] 4.2 0.14.0 release notes: VEX is honoured by default
+- [x] 4.3 Merge the spec delta into `openspec/specs/evaluate-gates-command/spec.md` and archive this change at release
