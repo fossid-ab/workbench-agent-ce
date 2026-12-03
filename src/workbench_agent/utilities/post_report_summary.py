@@ -62,10 +62,25 @@ def _format_report_parameters(
             param_parts.append("Disclaimer: Yes")
         # Don't show disclaimer if not provided (it's truly optional)
 
-    # Include Dep Det Info - defaults to false if not set (for Excel reports)
+    # Dependency path column - off unless --xlsx-include-dependency-details
     if capabilities.get("supports_dep_det_info"):
-        include_dep_det_info = getattr(params, "include_dep_det_info", False)
+        include_dep_det_info = getattr(params, "xlsx_include_dependency_details", False)
         param_parts.append(f"Dependency Details: {'Yes' if include_dep_det_info else 'No'}")
+
+    # Abbreviated (no file paths) - --xlsx-abbreviated / --html-abbreviated
+    if capabilities.get("supports_report_content_type"):
+        abbreviated = getattr(params, f"{report_type}_abbreviated", False)
+        param_parts.append(f"Abbreviated: {'Yes' if abbreviated else 'No'}")
+
+    # SPDX file-level information - included unless --spdx-omit-file-info
+    if capabilities.get("supports_file_info"):
+        omit = getattr(params, "spdx_omit_file_info", False)
+        param_parts.append(f"File Info: {'No' if omit else 'Yes'}")
+
+    # CycloneDX version - server default (1.5) unless --cyclonedx-version
+    if capabilities.get("supports_cdx_spec_version"):
+        cdx_version = getattr(params, "cyclonedx_version", None)
+        param_parts.append(f"CycloneDX Version: {cdx_version or '1.5 (server default)'}")
 
     if param_parts:
         return " (" + ", ".join(param_parts) + ")"

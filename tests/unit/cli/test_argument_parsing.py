@@ -1,3 +1,4 @@
+import pytest
 """Test basic argument parsing functionality."""
 
 import os
@@ -134,6 +135,92 @@ class TestBasicCommandParsing:
         assert parsed.scan_name == "TestScan"
         assert parsed.report_type == "ALL"  # Default
         assert parsed.report_save_path == "."  # Default
+
+    def test_parse_download_reports_26_3_options_default(self, args, arg_parser):
+        """SPDX file info and CycloneDX version default to server behaviour."""
+        cmd_args = (
+            args()
+            .download_reports(scope="scan")
+            .project_name("TestProject")
+            .scan_name("TestScan")
+            .build()
+        )
+        parsed = arg_parser(cmd_args)
+
+        assert parsed.spdx_omit_file_info is False
+        assert parsed.cyclonedx_version is None
+
+    def test_parse_download_reports_26_3_options(self, args, arg_parser):
+        """--spdx-omit-file-info and --cyclonedx-version are parsed."""
+        cmd_args = (
+            args()
+            .download_reports(scope="project")
+            .project_name("TestProject")
+            .build()
+        ) + ["--spdx-omit-file-info", "--cyclonedx-version", "1.7"]
+        parsed = arg_parser(cmd_args)
+
+        assert parsed.spdx_omit_file_info is True
+        assert parsed.cyclonedx_version == "1.7"
+
+    def test_parse_download_reports_report_type_options(self, args, arg_parser):
+        """Report-type-specific flags default off and parse when given."""
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        parsed = arg_parser(base)
+        assert parsed.xlsx_include_dependency_details is False
+        assert parsed.xlsx_abbreviated is False
+        assert parsed.html_abbreviated is False
+
+        parsed = arg_parser(
+            base
+            + [
+                "--xlsx-include-dependency-details",
+                "--xlsx-abbreviated",
+                "--html-abbreviated",
+            ]
+        )
+        assert parsed.xlsx_include_dependency_details is True
+        assert parsed.xlsx_abbreviated is True
+        assert parsed.html_abbreviated is True
+
+    @pytest.mark.parametrize(
+        "flags,expected",
+        [
+            ([], True),
+            (["--omit-vex"], False),
+            (["--no-include-vex"], False),
+            (["--include-vex"], True),
+        ],
+    )
+    def test_parse_download_reports_vex(self, args, arg_parser, flags, expected):
+        """VEX is included by default; --omit-vex (alias --no-include-vex) leaves it out."""
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        assert arg_parser(base + flags).include_vex is expected
+
+    def test_include_vex_hidden_from_help(self, args, arg_parser, capsys):
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        with pytest.raises(SystemExit):
+            arg_parser(base + ["--help"])
+        help_text = capsys.readouterr().out
+        assert "--omit-vex, --no-include-vex" in help_text
+        assert "--include-vex" not in help_text.replace("--no-include-vex", "")
+
+    @pytest.mark.parametrize(
+        "flag",
+        [["--cyclonedx-add-file-info"], ["--cyclonedx-format", "xml"]],
+    )
+    def test_cyclonedx_options_not_offered(self, args, arg_parser, flag):
+        """CycloneDX reports are JSON and components-only: no format or file-info flags."""
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        with pytest.raises(SystemExit):
+            arg_parser(base + flag)
+
+    def test_parse_download_reports_rejects_unknown_cyclonedx_version(self, args, arg_parser):
+        cmd_args = (
+            args().download_reports(scope="project").project_name("TestProject").build()
+        ) + ["--cyclonedx-version", "1.4"]
+        with pytest.raises(SystemExit):
+            arg_parser(cmd_args)
 
     def test_parse_download_reports_project_scope(self, args, arg_parser):
         """Test download-reports with project scope."""

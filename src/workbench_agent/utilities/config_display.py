@@ -104,6 +104,11 @@ _REPORT_GENERATION_PARAMS = frozenset(
         "selection_type",
         "selection_view",
         "include_vex",
+        "spdx_omit_file_info",
+        "cyclonedx_version",
+        "xlsx_include_dependency_details",
+        "xlsx_abbreviated",
+        "html_abbreviated",
     }
 )
 

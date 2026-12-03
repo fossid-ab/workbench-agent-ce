@@ -27,6 +27,25 @@ if TYPE_CHECKING:
 logger = logging.getLogger("workbench-agent")
 
 
+def _report_type_options(report_type: str, params: argparse.Namespace) -> dict:
+    """Generation options from the report-type-specific flags (--xlsx-*, ...)."""
+    opts: dict = {}
+    if report_type == "spdx" and getattr(params, "spdx_omit_file_info", False):
+        opts["include_file_info"] = False
+    if report_type == "cyclone_dx":
+        cyclonedx_version = getattr(params, "cyclonedx_version", None)
+        if cyclonedx_version is not None:
+            opts["cdx_spec_version"] = cyclonedx_version
+    if report_type == "xlsx":
+        if getattr(params, "xlsx_include_dependency_details", False):
+            opts["include_dep_det_info"] = True
+        if getattr(params, "xlsx_abbreviated", False):
+            opts["report_content_type"] = "abbreviated"
+    if report_type == "html" and getattr(params, "html_abbreviated", False):
+        opts["report_content_type"] = "abbreviated"
+    return opts
+
+
 @handler_error_wrapper
 def handle_download_reports(client: "WorkbenchClient", params: argparse.Namespace):
     """
@@ -61,6 +80,13 @@ def handle_download_reports(client: "WorkbenchClient", params: argparse.Namespac
         params.report_type,
     )
     logger.debug(f"Resolved report types to download: {report_types}")
+
+    if not report_types:
+        print(
+            "\nNone of the requested report types are available on this "
+            "Workbench server; nothing to download."
+        )
+        return True
 
     # Create output directory if it doesn't exist
     output_dir = params.report_save_path
@@ -136,6 +162,7 @@ def handle_download_reports(client: "WorkbenchClient", params: argparse.Namespac
             if params.disclaimer is not None:
                 gen_kwargs["disclaimer"] = params.disclaimer
             gen_kwargs["include_vex"] = params.include_vex
+            gen_kwargs.update(_report_type_options(report_type, params))
 
             # notices poll (not async)
             # async types poll for queue completion.

@@ -3,6 +3,8 @@
 import sys
 from unittest.mock import mock_open, patch
 
+import pytest
+
 from workbench_agent.main import main
 
 
@@ -289,3 +291,108 @@ class TestDownloadReportsIntegration:
                 term in combined_output.lower()
                 for term in ["permission", "error", "directory", "path"]
             )
+
+
+def _download_reports_argv(report_dir, *extra):
+    return [
+        "workbench-agent",
+        "download-reports",
+        "--api-url",
+        "http://dummy.com",
+        "--api-user",
+        "test",
+        "--api-token",
+        "token",
+        "--project-name",
+        "TestProj",
+        "--scan-name",
+        "TestScan",
+        "--report-scope",
+        "scan",
+        "--report-save-path",
+        str(report_dir),
+        *extra,
+    ]
+
+
+class TestDownloadReports263Options:
+    """Workbench 2026.3.0 report options reach the report service."""
+
+    def test_options_sent_only_with_their_report_type(self, mock_workbench_api, tmp_path):
+        mock_workbench_api.reports.resolve_report_types.return_value = {
+            "spdx",
+            "cyclone_dx",
+            "xlsx",
+            "html",
+        }
+        argv = _download_reports_argv(
+            tmp_path,
+            "--report-type",
+            "spdx,cyclone_dx,xlsx,html",
+            "--spdx-omit-file-info",
+            "--cyclonedx-version",
+            "1.6",
+            "--xlsx-include-dependency-details",
+            "--xlsx-abbreviated",
+            "--html-abbreviated",
+        )
+        with patch.object(sys, "argv", argv):
+            assert main() == 0
+
+        calls = mock_workbench_api.reports.run_and_download_report.call_args_list
+        by_type = {call.args[1]: call.kwargs for call in calls}
+        new_keys = {
+            "include_file_info",
+            "cdx_spec_version",
+            "content_type",
+            "based_on",
+            "include_dep_det_info",
+            "report_content_type",
+        }
+
+        def new_opts(kwargs):
+            return {k: v for k, v in kwargs.items() if k in new_keys}
+
+        assert new_opts(by_type["spdx"]) == {"include_file_info": False}
+        assert new_opts(by_type["cyclone_dx"]) == {
+            "cdx_spec_version": "1.6",
+        }
+        assert new_opts(by_type["xlsx"]) == {
+            "include_dep_det_info": True,
+            "report_content_type": "abbreviated",
+        }
+        assert new_opts(by_type["html"]) == {"report_content_type": "abbreviated"}
+
+    def test_options_not_sent_by_default(self, mock_workbench_api, tmp_path):
+        argv = _download_reports_argv(tmp_path, "--report-type", "spdx")
+        with patch.object(sys, "argv", argv):
+            assert main() == 0
+
+        kwargs = mock_workbench_api.reports.run_and_download_report.call_args.kwargs
+        for key in (
+            "include_file_info",
+            "cdx_spec_version",
+            "content_type",
+            "based_on",
+            "include_dep_det_info",
+            "report_content_type",
+        ):
+            assert key not in kwargs
+
+    @pytest.mark.parametrize("flags,expected", [([], True), (["--omit-vex"], False)])
+    def test_omit_vex(self, mock_workbench_api, tmp_path, flags, expected):
+        argv = _download_reports_argv(tmp_path, "--report-type", "cyclone_dx", *flags)
+        with patch.object(sys, "argv", argv):
+            assert main() == 0
+        kwargs = mock_workbench_api.reports.run_and_download_report.call_args.kwargs
+        assert kwargs["include_vex"] is expected
+
+    def test_nothing_left_to_download_succeeds(self, mock_workbench_api, tmp_path, capsys):
+        """Only file-notices requested on 2026.3.0+: resolved set is empty."""
+        mock_workbench_api.reports.resolve_report_types.return_value = set()
+        argv = _download_reports_argv(tmp_path, "--report-type", "file-notices")
+        with patch.object(sys, "argv", argv):
+            assert main() == 0
+
+        mock_workbench_api.reports.run_and_download_report.assert_not_called()
+        assert "nothing to download" in capsys.readouterr().out

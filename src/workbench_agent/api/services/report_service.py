@@ -56,6 +56,9 @@ class ReportService:
     NOTICE_REPORT_TYPES = report_definitions.NOTICE_REPORT_TYPES
     MIN_VERSION_FOR_FIELDS = report_definitions.MIN_VERSION_FOR_FIELDS
     MIN_VERSION_FOR_REPORT_TYPES = report_definitions.MIN_VERSION_FOR_REPORT_TYPES
+    REMOVED_IN_VERSION_FOR_REPORT_TYPES = report_definitions.REMOVED_IN_VERSION_FOR_REPORT_TYPES
+    CDX_SPEC_VERSIONS = report_definitions.CDX_SPEC_VERSIONS
+    REPORT_CONTENT_TYPES = report_definitions.REPORT_CONTENT_TYPES
     EXTENSION_MAP = report_definitions.EXTENSION_MAP
 
     def __init__(
@@ -114,21 +117,51 @@ class ReportService:
         min_v = self.MIN_VERSION_FOR_FIELDS.get(field_name, "")
         return self._meets_min_version(min_v)
 
+    def is_report_type_removed(self, report_type: str) -> bool:
+        """
+        Return whether the connected Workbench no longer offers this type.
+
+        Unknown or unparseable server versions return False (API decides).
+        """
+        removed_in = self.REMOVED_IN_VERSION_FOR_REPORT_TYPES.get(report_type)
+        if not removed_in or not self._workbench_version:
+            return False
+        try:
+            return packaging_version.parse(self._workbench_version) >= packaging_version.parse(
+                removed_in
+            )
+        except Exception:
+            return False
+
     def is_report_type_supported(self, report_type: str) -> bool:
         """
         Return whether the connected Workbench version supports this type.
 
-        Unknown or unparseable server versions return True (API decides).
+        False when the type needs a newer Workbench or was removed in the
+        connected version. Unknown or unparseable server versions return
+        True (API decides).
         """
+        if self.is_report_type_removed(report_type):
+            return False
         min_v = self.MIN_VERSION_FOR_REPORT_TYPES.get(report_type, "")
         if not min_v:
             return True
         return self._meets_min_version(min_v)
 
+    def _removed_report_type_message(self, report_type: str) -> str:
+        removed_in = self.REMOVED_IN_VERSION_FOR_REPORT_TYPES.get(report_type, "?")
+        return (
+            f"Report type '{report_type}' is not available in Workbench >= "
+            f"{removed_in} (connected server is {self._workbench_version})"
+        )
+
     def _ensure_report_version_supported(self, report_type: str) -> None:
         """
-        Raise ValidationError if this report type needs a newer Workbench.
+        Raise ValidationError if this report type needs a newer Workbench
+        or is no longer available in the connected one.
         """
+        if self.is_report_type_removed(report_type):
+            raise ValidationError(f"{self._removed_report_type_message(report_type)}.")
         min_v = self.MIN_VERSION_FOR_REPORT_TYPES.get(report_type)
         if not min_v or not self._workbench_version:
             return
@@ -167,7 +200,10 @@ class ReportService:
 
         ``ALL`` expands to all types valid for the scope, dropping types
         not supported by the connected Workbench version (with warnings).
-        Comma-separated values are validated and returned as a set.
+        Comma-separated values are validated and returned as a set; types
+        removed in the connected Workbench version (e.g. ``file-notices`` on
+        2026.3.0+) are dropped with a warning instead of raising, so the
+        returned set may be empty.
 
         Args:
             scope: ``scan`` or ``project``
@@ -193,6 +229,13 @@ class ReportService:
         if raw.upper() == "ALL":
             skipped = {rt for rt in full_set if not self.is_report_type_supported(rt)}
             for rt in sorted(skipped):
+                if self.is_report_type_removed(rt):
+                    removed_in = self.REMOVED_IN_VERSION_FOR_REPORT_TYPES[rt]
+                    logger.warning(
+                        f"Skipping '{rt}' from ALL: not available in Workbench >= "
+                        f"{removed_in}, server is {display_version}"
+                    )
+                    continue
                 min_v = self.MIN_VERSION_FOR_REPORT_TYPES.get(rt, "?")
                 logger.warning(
                     f"Skipping '{rt}' from ALL: requires Workbench >= {min_v}, "
@@ -201,6 +244,18 @@ class ReportService:
             return full_set - skipped
 
         requested = {p.strip().lower() for p in raw.split(",") if p.strip()}
+        removed = {rt for rt in requested if self.is_report_type_removed(rt)}
+        for rt in sorted(removed):
+            # A removed type requested for the wrong scope is still a usage
+            # error, not something to skip quietly.
+            allowed = self.report_types_for_scope(scope)
+            if rt not in allowed:
+                raise ValidationError(
+                    f"Report type '{rt}' is not supported for {scope} reports. "
+                    f"Valid types: {', '.join(sorted(allowed))}"
+                )
+            logger.warning(f"{self._removed_report_type_message(rt)}; skipping it.")
+        requested -= removed
         for rt in requested:
             self.validate_report_type(rt, scope)
         return requested
@@ -227,6 +282,8 @@ class ReportService:
         include_vex: Optional[bool] = None,
         include_dep_det_info: Optional[bool] = None,
         report_content_type: Optional[str] = None,
+        include_file_info: Optional[bool] = None,
+        cdx_spec_version: Optional[str] = None,
     ) -> None:
         """
         Validate that parameters are supported by the report type.
@@ -243,7 +300,23 @@ class ReportService:
             include_vex: VEX inclusion flag
             include_dep_det_info: Detailed dependency info flag
             report_content_type: Excel report content type
+            include_file_info: SPDX file-level info flag (None = default)
+            cdx_spec_version: CycloneDX specification version
+
+        Raises:
+            ValidationError: If an option has a value Workbench does not accept
         """
+        if cdx_spec_version is not None and cdx_spec_version not in self.CDX_SPEC_VERSIONS:
+            raise ValidationError(
+                f"Invalid CycloneDX version '{cdx_spec_version}'. "
+                f"Expected one of: {', '.join(self.CDX_SPEC_VERSIONS)}"
+            )
+        if report_content_type is not None and report_content_type not in self.REPORT_CONTENT_TYPES:
+            raise ValidationError(
+                f"Invalid report content type '{report_content_type}'. "
+                f"Expected one of: {', '.join(self.REPORT_CONTENT_TYPES)}"
+            )
+
         capabilities = self._report_capabilities(report_type)
         if not capabilities:
             # Unknown report type - let the API validate it
@@ -281,8 +354,20 @@ class ReportService:
 
         if report_content_type is not None and not capabilities["supports_report_content_type"]:
             logger.warning(
-                f"report_content_type is only supported for Excel "
+                f"report_content_type is only supported for Excel and HTML "
                 f"reports, ignoring for '{report_type}'"
+            )
+
+        if include_file_info is not None and not capabilities.get("supports_file_info"):
+            logger.debug(
+                f"include_file_info is only supported for SPDX reports, "
+                f"ignoring for '{report_type}'"
+            )
+
+        if cdx_spec_version is not None and not capabilities.get("supports_cdx_spec_version"):
+            logger.debug(
+                f"cdx_spec_version is only supported for CycloneDX reports, "
+                f"ignoring for '{report_type}'"
             )
 
     def validate_project_report_type(self, report_type: str) -> None:
@@ -351,6 +436,8 @@ class ReportService:
         include_vex: bool = True,
         include_dep_det_info: bool = False,
         report_content_type: Optional[str] = None,
+        include_file_info: bool = True,
+        cdx_spec_version: Optional[str] = None,
     ) -> None:
         """Mutates ``payload_data`` with optional fields when supported."""
         if selection_type and capabilities.get("supports_selection_type"):
@@ -366,11 +453,13 @@ class ReportService:
         if capabilities.get("supports_vex"):
             if self._is_field_supported("include_vex"):
                 payload_data["include_vex"] = include_vex
-            else:
+            elif not include_vex:
+                # Older servers have no VEX option; only worth a warning when
+                # the caller asked to leave VEX out.
                 logger.warning(
-                    f"include_vex requires Workbench >= "
+                    f"Omitting VEX requires Workbench >= "
                     f"{self.MIN_VERSION_FOR_FIELDS['include_vex']}; "
-                    f"field omitted (server: {self._workbench_version})"
+                    f"option ignored (server: {self._workbench_version})"
                 )
 
         if include_dep_det_info and capabilities.get("supports_dep_det_info"):
@@ -381,6 +470,32 @@ class ReportService:
                     f"include_dep_det_info requires Workbench >= "
                     f"{self.MIN_VERSION_FOR_FIELDS['include_dep_det_info']}; "
                     f"field omitted (server: {self._workbench_version})"
+                )
+
+        # Workbench defaults include_file_info to true; only send the opt-out.
+        # Older servers ignore it and still write file-level data, so refuse
+        # rather than produce a report with the information the caller
+        # asked to leave out.
+        if not include_file_info and capabilities.get("supports_file_info"):
+            if not self._is_field_supported("include_file_info"):
+                raise ValidationError(
+                    f"Leaving file information out of SPDX reports requires "
+                    f"Workbench >= {self.MIN_VERSION_FOR_FIELDS['include_file_info']}; "
+                    f"connected server is {self._workbench_version}."
+                )
+            payload_data["include_file_info"] = False
+
+        # Workbench defaults cdx_spec_version to 1.5; only send when chosen.
+        # Older servers always produce 1.5, so only other versions are refused.
+        if cdx_spec_version and capabilities.get("supports_cdx_spec_version"):
+            if self._is_field_supported("cdx_spec_version"):
+                payload_data["cdx_spec_version"] = cdx_spec_version
+            elif cdx_spec_version != self.CDX_SPEC_VERSIONS[0]:
+                raise ValidationError(
+                    f"CycloneDX {cdx_spec_version} requires Workbench >= "
+                    f"{self.MIN_VERSION_FOR_FIELDS['cdx_spec_version']}; "
+                    f"connected server is {self._workbench_version} "
+                    f"(it produces CycloneDX {self.CDX_SPEC_VERSIONS[0]})."
                 )
 
     def _build_payload(
@@ -396,6 +511,8 @@ class ReportService:
         include_dep_det_info: bool = False,
         report_content_type: Optional[str] = None,
         async_mode: Optional[bool] = None,
+        include_file_info: bool = True,
+        cdx_spec_version: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Shared scan/project report payload builder.
@@ -427,6 +544,8 @@ class ReportService:
             include_vex=include_vex if include_vex is not True else None,
             include_dep_det_info=include_dep_det_info,
             report_content_type=report_content_type,
+            include_file_info=include_file_info if include_file_info is not True else None,
+            cdx_spec_version=cdx_spec_version,
         )
 
         capabilities = self._report_capabilities(report_type)
@@ -465,7 +584,14 @@ class ReportService:
             include_vex=include_vex,
             include_dep_det_info=include_dep_det_info,
             report_content_type=report_content_type,
+            include_file_info=include_file_info,
+            cdx_spec_version=cdx_spec_version,
         )
+
+        # Scan reports read the content type from ``type``; project reports
+        # from ``report_content_type`` (Workbench ReportRequestData).
+        if scope == "scan" and "report_content_type" in payload_data:
+            payload_data["type"] = payload_data.pop("report_content_type")
 
         return payload_data
 
@@ -481,6 +607,8 @@ class ReportService:
         include_vex: bool = True,
         report_content_type: Optional[str] = None,
         include_dep_det_info: bool = False,
+        include_file_info: bool = True,
+        cdx_spec_version: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Build payload for project report generation.
@@ -492,8 +620,13 @@ class ReportService:
             selection_view: Optional view filter
             disclaimer: Optional disclaimer text
             include_vex: Include VEX data
-            report_content_type: Optional content type for xlsx reports
+            report_content_type: "default" or "abbreviated" (no file paths)
+                for xlsx reports
             include_dep_det_info: Include detailed dependency info
+            include_file_info: SPDX only; False leaves file-level information
+                out (Workbench >= 2026.3.0)
+            cdx_spec_version: CycloneDX only; "1.5", "1.6" or "1.7"
+                (Workbench >= 2026.3.0). None uses the server default (1.5).
 
         Returns:
             Dict containing the request payload data
@@ -511,6 +644,8 @@ class ReportService:
             include_vex=include_vex,
             include_dep_det_info=include_dep_det_info,
             report_content_type=report_content_type,
+            include_file_info=include_file_info,
+            cdx_spec_version=cdx_spec_version,
         )
 
     def build_scan_report_payload(
@@ -524,6 +659,8 @@ class ReportService:
         include_dep_det_info: bool = False,
         report_content_type: Optional[str] = None,
         async_mode: Optional[bool] = None,
+        include_file_info: bool = True,
+        cdx_spec_version: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Build payload for scan report generation.
@@ -536,8 +673,13 @@ class ReportService:
             disclaimer: Optional disclaimer text
             include_vex: Include VEX data
             include_dep_det_info: Include detailed dependency info
-            report_content_type: Report content type (for Excel/HTML)
+            report_content_type: "default" or "abbreviated" (no file paths)
+                for xlsx and html reports
             async_mode: Override async behavior (None = auto-determine)
+            include_file_info: SPDX only; False leaves file-level information
+                out (Workbench >= 2026.3.0)
+            cdx_spec_version: CycloneDX only; "1.5", "1.6" or "1.7"
+                (Workbench >= 2026.3.0). None uses the server default (1.5).
 
         Returns:
             Dict containing the request payload data
@@ -556,6 +698,8 @@ class ReportService:
             include_dep_det_info=include_dep_det_info,
             report_content_type=report_content_type,
             async_mode=async_mode,
+            include_file_info=include_file_info,
+            cdx_spec_version=cdx_spec_version,
         )
 
     # ===== REPORT GENERATION METHODS =====
@@ -653,6 +797,8 @@ class ReportService:
             "include_dep_det_info",
             "report_content_type",
             "async_mode",
+            "include_file_info",
+            "cdx_spec_version",
         }
         return {k: v for k, v in options.items() if k in allowed}
 
@@ -713,6 +859,8 @@ class ReportService:
                 raise ValidationError(
                     f"Report type '{report_type}' is only supported for " f"scan scope."
                 )
+            if self.is_report_type_removed(report_type):
+                raise ValidationError(f"{self._removed_report_type_message(report_type)}.")
             if self._status_check is None:
                 raise RuntimeError("status_check_service is not configured on ReportService")
             notice_api = self.NOTICE_REPORT_TYPE_MAP[report_type]

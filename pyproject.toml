@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workbench-agent-ce"
-version = "0.14.0"
+version = "0.14.1"
 description = "Workbench Agent CE provides API and CLI interaction with FossID Workbench."
 license = "MIT"
 authors = [
@@ -150,6 +150,7 @@ markers = [
     "functional: Functional end-to-end tests (requires real Workbench server)",
     "api_contract: Live API contract tests against a real Workbench server",
     "requires_workbench: Tests that require WORKBENCH_URL, WORKBENCH_USER, and WORKBENCH_TOKEN environment variables",
+    "reports: Functional report generation tests (run by the report-tests workflow)",
     "requires_toolbox: Tests that require fossid-toolbox installed on PATH",
     "slow: Slow-running tests"
 ]

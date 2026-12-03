@@ -551,6 +551,11 @@ Examples:
   workbench-agent download-reports --project "MyProject" --scan "v1.0.0" \\
       --report-scope scan --report-type xlsx \\
       --selection-type include_foss --selection-view all
+
+  # CycloneDX 1.7 and SPDX without file-level information (Workbench 2026.3.0+)
+  workbench-agent download-reports --project "MyProject" --scan "v1.0.0" \\
+      --report-scope scan --report-type cyclone_dx,spdx \\
+      --cyclonedx-version 1.7 --spdx-omit-file-info
 """,
     )
     download_reports_parser.add_argument(
@@ -622,10 +627,58 @@ Examples:
         metavar="TEXT",
     )
     gen_opts.add_argument(
-        "--include-vex",
-        help="Include VEX data in CycloneDX/Excel reports (Default: True).",
-        action=argparse.BooleanOptionalAction,
+        "--omit-vex",
+        "--no-include-vex",
+        dest="include_vex",
+        action="store_false",
         default=True,
+        help="Leave VEX data out of cyclone_dx, xlsx and html reports (Default: included).",
+    )
+    # Backwards compatibility: VEX is already included by default.
+    gen_opts.add_argument(
+        "--include-vex",
+        dest="include_vex",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
+    gen_opts.add_argument(
+        "--spdx-omit-file-info",
+        help=(
+            "Leave file-level information out of SPDX reports and keep only "
+            "packages (Workbench 2026.3.0+)."
+        ),
+        action="store_true",
+        default=False,
+    )
+    gen_opts.add_argument(
+        "--cyclonedx-version",
+        help=(
+            "CycloneDX specification version for cyclone_dx reports "
+            "(Workbench 2026.3.0+). Default: the server's default (1.5)."
+        ),
+        choices=["1.5", "1.6", "1.7"],
+        metavar="VERSION",
+    )
+    gen_opts.add_argument(
+        "--xlsx-include-dependency-details",
+        help=(
+            "Add the dependency path column to the Dependency Analysis sheet "
+            "of xlsx reports (Workbench 2025.1.0+)."
+        ),
+        action="store_true",
+        default=False,
+    )
+    gen_opts.add_argument(
+        "--xlsx-abbreviated",
+        help="Generate abbreviated xlsx reports, without file paths.",
+        action="store_true",
+        default=False,
+    )
+    gen_opts.add_argument(
+        "--html-abbreviated",
+        help="Generate abbreviated html reports, without file paths.",
+        action="store_true",
+        default=False,
     )
 
     # --- 'scan-git' Subcommand ---
