@@ -1,6 +1,6 @@
 """Projects API error handling and response interpretation."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, NoReturn, Optional
 
 from workbench_agent.api.exceptions import ApiError, ProjectNotFoundError
 
@@ -23,13 +23,13 @@ def raise_on_failed_response(
     response: Dict[str, Any],
     *,
     error_context: str,
-) -> None:
+) -> NoReturn:
     """Raise ApiError when response status is not success."""
     error_msg = response.get("error", f"Unexpected response: {response}")
     raise ApiError(f"{error_context}: {error_msg}", details=response)
 
 
-def raise_project_not_found(project_code: str) -> None:
+def raise_project_not_found(project_code: str) -> NoReturn:
     raise ProjectNotFoundError(f"Project '{project_code}' not found")
 
 

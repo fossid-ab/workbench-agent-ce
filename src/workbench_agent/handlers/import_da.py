@@ -10,7 +10,6 @@ from workbench_agent.api.exceptions import (
 )
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.post_import_summary import print_import_summary
 from workbench_agent.utilities.pre_flight_checks import (
     import_da_pre_flight_check,
@@ -18,6 +17,7 @@ from workbench_agent.utilities.pre_flight_checks import (
 from workbench_agent.utilities.resolve_project_scan import (
     find_or_create_project_and_scan,
 )
+from workbench_agent.utilities.section import print_section
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient

@@ -1,12 +1,12 @@
 """Files and folders API error handling and path rules."""
 
 import base64
-from typing import Any, Dict, Set
+from typing import Any, Dict, FrozenSet, NoReturn
 
 from workbench_agent.api.exceptions import ApiError
 
 # Actions that send a plain relative path (not base64-encoded).
-PLAIN_PATH_ACTIONS: Set[str] = frozenset({"remove_component_identification"})
+PLAIN_PATH_ACTIONS: FrozenSet[str] = frozenset({"remove_component_identification"})
 
 
 def encode_path(path: str) -> str:
@@ -40,7 +40,7 @@ def raise_on_failed_response(
     response: Dict[str, Any],
     *,
     error_context: str,
-) -> None:
+) -> NoReturn:
     """Raise ApiError when response status is not success."""
     error_msg = response.get("error", f"Unexpected response: {response}")
     raise ApiError(f"{error_context}: {error_msg}", details=response)

@@ -19,7 +19,10 @@ def create_workbench_connection_parser():
     )
     workbench_connection_args.add_argument(
         "--api-url",
-        help="Workbench API Endpoint (e.g., https://workbench.example.com/api.php). Overrides WORKBENCH_URL env var.",
+        help=(
+            "Workbench API Endpoint (e.g., https://workbench.example.com/api.php). Overrides "
+            "WORKBENCH_URL env var."
+        ),
         default=os.getenv("WORKBENCH_URL"),
         required=not os.getenv("WORKBENCH_URL"),
         metavar="URL",
@@ -82,7 +85,10 @@ def create_id_assist_control_parser():
     )
     id_assist_control_args.add_argument(
         "--match-filtering-threshold",
-        help="Minimum character count for match filtering. Set 0 to disable (Default: use server config).",
+        help=(
+            "Minimum character count for match filtering. Set 0 to disable (Default: use server "
+            "config)."
+        ),
         type=int,
         metavar="CHARS",
     )
@@ -202,7 +208,10 @@ def create_scan_operations_parser():
     )
     scan_ops_args.add_argument(
         "--dependency-analysis-only",
-        help="Run dependency analysis without a KB scan. Mutually exclusive with --run-dependency-analysis.",
+        help=(
+            "Run dependency analysis without a KB scan. Mutually exclusive with "
+            "--run-dependency-analysis."
+        ),
         action="store_true",
         default=False,
     )
@@ -292,7 +301,10 @@ def create_result_options_parser():
     )
     results_display_args.add_argument(
         "--show-scan-metrics",
-        help="Show metrics on file identifications (total files, pending id, identified, no matches).",
+        help=(
+            "Show metrics on file identifications (total files, pending id, identified, no "
+            "matches)."
+        ),
         action="store_true",
         default=False,
     )
@@ -304,7 +316,10 @@ def create_result_options_parser():
     )
     results_display_args.add_argument(
         "--show-project-policy-warnings",
-        help="Shows project-level policy warnings across scans (projects.get_policy_warnings_info).",
+        help=(
+            "Shows project-level policy warnings across scans "
+            "(projects.get_policy_warnings_info)."
+        ),
         action="store_true",
         default=False,
     )

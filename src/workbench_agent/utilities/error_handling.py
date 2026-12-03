@@ -20,13 +20,13 @@ from workbench_agent.api.exceptions import (
     ScanNotFoundError,
     ScanWrongProjectError,
 )
-from workbench_agent.services.types import target_label
 from workbench_agent.exceptions import (
     ConfigurationError,
     FileSystemError,
     ValidationError,
     WorkbenchAgentError,
 )
+from workbench_agent.services.types import target_label
 
 logger = logging.getLogger("workbench-agent")
 
@@ -173,7 +173,8 @@ def format_and_print_error(
             if error_code == "git_repository_access_error":
                 print("\n💡 Git repository access issue:")
                 print(
-                    "   • Check that the Git URL is correct and accessible from the Workbench server"
+                    "   • Check that the Git URL is correct and accessible from the Workbench "
+                    "server"
                 )
                 print("   • Ensure any required authentication is properly configured")
             else:
@@ -184,7 +185,8 @@ def format_and_print_error(
         print(f"   {error_message}")
         print("\n💡 Consider increasing the timeout values:")
         print(
-            f"   • --scan-number-of-tries (current: {getattr(params, 'scan_number_of_tries', 'default')})"
+            "   • --scan-number-of-tries (current: "
+            f"{getattr(params, 'scan_number_of_tries', 'default')})"
         )
         print(f"   • --scan-wait-time (current: {getattr(params, 'scan_wait_time', 'default')})")
 
@@ -199,7 +201,7 @@ def format_and_print_error(
         print("\n💡 Please check:")
         print("   • File permissions are correct")
         print("   • All specified paths exist")
-        if hasattr(params, "path"):
+        if params is not None and hasattr(params, "path"):
             print(f"   • Path specified: {params.path}")
 
     elif isinstance(error, ValidationError):
@@ -297,7 +299,8 @@ def handler_error_wrapper(handler_func: Callable) -> Callable:
         ) as e:
             # Expected exceptions - log and re-raise for main.py to format
             logger.debug(
-                f"Expected error in {handler_func.__name__}: {type(e).__name__}: {getattr(e, 'message', str(e))}"
+                f"Expected error in {handler_func.__name__}: {type(e).__name__}: "
+                f"{getattr(e, 'message', str(e))}"
             )
             raise
 

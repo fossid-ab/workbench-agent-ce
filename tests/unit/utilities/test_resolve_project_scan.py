@@ -8,12 +8,12 @@ from workbench_agent.api.exceptions import (
     CompatibilityError,
     ScanNotFoundError,
 )
-from workbench_agent.services.types import ResolvedScan
 from workbench_agent.api.utils.scan_type import (
     ScanReuseIssue,
     ScanReuseIssueCode,
     ScanType,
 )
+from workbench_agent.services.types import ResolvedScan
 from workbench_agent.utilities.resolve_project_scan import (
     _build_scan_create_data,
     find_or_create_project_and_scan,

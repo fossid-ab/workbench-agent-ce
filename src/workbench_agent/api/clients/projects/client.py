@@ -3,14 +3,14 @@
 import logging
 from typing import Any, Dict, List, Literal, Optional
 
-PolicyWarningType = Literal["identifications", "dependencies", "all"]
-
 from workbench_agent.api.exceptions import ApiError
 from workbench_agent.api.validation.field_limits import validate_project_create_fields
 
 from . import helpers
 
 logger = logging.getLogger("workbench-agent")
+
+PolicyWarningType = Literal["identifications", "dependencies", "all"]
 
 
 class ProjectsClient:
@@ -57,7 +57,6 @@ class ProjectsClient:
             return []
 
         helpers.raise_on_failed_response(response, error_context="Failed to list projects")
-        return []
 
     def get_information(self, project_code: str) -> Dict[str, Any]:
         """

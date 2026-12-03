@@ -15,9 +15,7 @@ def _normalize_bazel(params: Namespace) -> None:
         return
     normalized = str(bazel_mode).strip().upper()
     if normalized not in {"BZLMOD", "WORKSPACE"}:
-        raise ValidationError(
-            f"invalid --bazel-mode '{bazel_mode}'; expected BZLMOD or WORKSPACE"
-        )
+        raise ValidationError(f"invalid --bazel-mode '{bazel_mode}'; expected BZLMOD or WORKSPACE")
     params.bazel_mode = normalized
 
 

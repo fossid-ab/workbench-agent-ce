@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 
 from workbench_agent.api.exceptions import ProcessError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.pre_flight_checks import scan_pre_flight_check
 from workbench_agent.utilities.resolve_project_scan import (
     find_or_create_project_and_scan,
@@ -14,6 +13,7 @@ from workbench_agent.utilities.resolve_project_scan import (
 from workbench_agent.utilities.scan_workflows import (
     execute_scan_workflow,
 )
+from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.upload_data_prep import prepare_scan_target
 
 if TYPE_CHECKING:

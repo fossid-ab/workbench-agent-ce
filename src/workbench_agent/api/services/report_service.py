@@ -847,12 +847,12 @@ class ReportService:
             raise ValidationError(
                 f"Invalid report scope '{scope}'. " f"Expected 'scan' or 'project'."
             )
-        if scope == "scan" and not scan_code:
-            raise ValidationError("scan_code is required for scan-scoped reports.")
-        if scope == "project" and not project_code:
-            raise ValidationError("project_code is required for project-scoped reports.")
+        code = scan_code if scope == "scan" else project_code
+        if not code:
+            raise ValidationError(f"{scope}_code is required for {scope}-scoped reports.")
 
         opts = self._filter_report_generation_options(dict(report_options))
+        response: Any
 
         if report_type in self.NOTICE_REPORT_TYPES:
             if scope != "scan":
@@ -864,15 +864,15 @@ class ReportService:
             if self._status_check is None:
                 raise RuntimeError("status_check_service is not configured on ReportService")
             notice_api = self.NOTICE_REPORT_TYPE_MAP[report_type]
-            self.generate_notice_extract(scan_code, notice_api)
+            self.generate_notice_extract(code, notice_api)
             self.check_notice_extract_status(
-                scan_code,
+                code,
                 notice_api,
                 wait=True,
                 wait_retry_count=wait_retry_count,
                 wait_retry_interval=wait_retry_interval,
             )
-            response = self.download_notice_extract(scan_code, notice_api)
+            response = self.download_notice_extract(code, notice_api)
             return self.save_report(
                 response,
                 output_dir,
@@ -887,19 +887,19 @@ class ReportService:
             if self._status_check is None:
                 raise RuntimeError("status_check_service is not configured on ReportService")
             if scope == "project":
-                process_id = self.generate_project_report(project_code, report_type, **opts)
+                process_id = self.generate_project_report(code, report_type, **opts)
                 self.check_project_report_status(
                     process_id=process_id,
-                    project_code=project_code,
+                    project_code=code,
                     wait=True,
                     wait_retry_count=wait_retry_count,
                     wait_retry_interval=wait_retry_interval,
                 )
                 response = self.download_project_report(process_id)
             else:
-                process_id = self.generate_scan_report(scan_code, report_type, **opts)
+                process_id = self.generate_scan_report(code, report_type, **opts)
                 self.check_scan_report_status(
-                    scan_code=scan_code,
+                    scan_code=code,
                     process_id=process_id,
                     wait=True,
                     wait_retry_count=wait_retry_count,
@@ -908,9 +908,9 @@ class ReportService:
                 response = self.download_scan_report(process_id)
         else:
             if scope == "project":
-                response = self.generate_project_report(project_code, report_type, **opts)
+                response = self.generate_project_report(code, report_type, **opts)
             else:
-                response = self.generate_scan_report(scan_code, report_type, **opts)
+                response = self.generate_scan_report(code, report_type, **opts)
 
         return self.save_report(
             response,
@@ -1150,7 +1150,7 @@ class ReportService:
             try:
                 content_to_write = response.content
             except Exception as e:
-                raise FileSystemError(f"Failed to read content from response object: {e}")
+                raise FileSystemError(f"Failed to read content from response object: {e}") from e
 
             content_type = response.headers.get("content-type", "").lower()
             if "text" in content_type or "json" in content_type or "html" in content_type:
@@ -1180,7 +1180,7 @@ class ReportService:
             except TypeError as e:
                 raise ValidationError(
                     f"Failed to serialize provided dictionary/list to " f"JSON: {e}"
-                )
+                ) from e
 
         elif isinstance(response_or_content, str):
             # Handle direct string content

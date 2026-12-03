@@ -65,11 +65,11 @@ class TestImportDAWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[IMPORT-DA] Step 1: ✓ DA results imported successfully")
+            print("[IMPORT-DA] Step 1: ✓ DA results imported successfully")
             scan_created = True
 
             # Step 2: Show Results
-            print(f"[IMPORT-DA] Step 2: Showing results")
+            print("[IMPORT-DA] Step 2: Showing results")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -94,10 +94,10 @@ class TestImportDAWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[IMPORT-DA] Step 2: ✓ Results displayed successfully")
+            print("[IMPORT-DA] Step 2: ✓ Results displayed successfully")
 
             # Step 3: Evaluate Gates
-            print(f"[IMPORT-DA] Step 3: Evaluating quality gates")
+            print("[IMPORT-DA] Step 3: Evaluating quality gates")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -116,10 +116,10 @@ class TestImportDAWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[IMPORT-DA] Step 3: ✓ Gates evaluated successfully")
+            print("[IMPORT-DA] Step 3: ✓ Gates evaluated successfully")
 
             # Step 4: Download Reports (Project Scope)
-            print(f"[IMPORT-DA] Step 4: Downloading project-level reports")
+            print("[IMPORT-DA] Step 4: Downloading project-level reports")
             project_reports_dir = temp_reports_dir / "project"
             project_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -143,10 +143,10 @@ class TestImportDAWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[IMPORT-DA] Step 4: ✓ Project reports downloaded successfully")
+            print("[IMPORT-DA] Step 4: ✓ Project reports downloaded successfully")
 
             # Step 5: Download Reports (Scan Scope)
-            print(f"[IMPORT-DA] Step 5: Downloading scan-level reports")
+            print("[IMPORT-DA] Step 5: Downloading scan-level reports")
             scan_reports_dir = temp_reports_dir / "scan"
             scan_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -172,8 +172,8 @@ class TestImportDAWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[IMPORT-DA] Step 5: ✓ Scan reports downloaded successfully")
-            print(f"[IMPORT-DA] ✓ Complete workflow passed!")
+            print("[IMPORT-DA] Step 5: ✓ Scan reports downloaded successfully")
+            print("[IMPORT-DA] ✓ Complete workflow passed!")
         finally:
             if scan_created:
                 print(f"\n[IMPORT-DA] Cleanup: Deleting scan '{unique_scan_name}'")

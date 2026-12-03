@@ -59,26 +59,16 @@ class TestAnalyzeParsing:
     def test_parse_dependency_analysis_only(self, args, arg_parser, mock_path_exists):
         with patch("os.path.isdir", return_value=True):
             cmd_args = (
-                args()
-                .analyze(bazel_target="//:t")
-                .flag("--dependency-analysis-only")
-                .build()
+                args().analyze(bazel_target="//:t").flag("--dependency-analysis-only").build()
             )
             parsed = arg_parser(cmd_args)
 
         assert parsed.dependency_analysis_only is True
         assert parsed.blind_scan is False
 
-    def test_parse_run_dependency_analysis_is_accepted(
-        self, args, arg_parser, mock_path_exists
-    ):
+    def test_parse_run_dependency_analysis_is_accepted(self, args, arg_parser, mock_path_exists):
         with patch("os.path.isdir", return_value=True):
-            cmd_args = (
-                args()
-                .analyze(bazel_target="//:t")
-                .flag("--run-dependency-analysis")
-                .build()
-            )
+            cmd_args = args().analyze(bazel_target="//:t").flag("--run-dependency-analysis").build()
             parsed = arg_parser(cmd_args)
 
         assert parsed.run_dependency_analysis is True
@@ -118,9 +108,7 @@ class TestAnalyzeParsing:
 
 class TestAnalyzeValidation:
     def test_requires_input_directory(self, args, arg_parser):
-        with patch("os.path.exists", return_value=True), patch(
-            "os.path.isdir", return_value=False
-        ):
+        with patch("os.path.exists", return_value=True), patch("os.path.isdir", return_value=False):
             cmd_args = args().analyze(bazel_target="//:t", path="/file").build()
             with pytest.raises(ValidationError, match="project directory"):
                 arg_parser(cmd_args)
@@ -170,15 +158,9 @@ class TestAnalyzeValidation:
             ):
                 arg_parser(cmd_args)
 
-    def test_maven_does_not_require_bazel_target(
-        self, args, arg_parser, mock_path_exists
-    ):
+    def test_maven_does_not_require_bazel_target(self, args, arg_parser, mock_path_exists):
         with patch("os.path.isdir", return_value=True):
-            cmd_args = (
-                args()
-                .analyze(ecosystem="maven", path="/ws", bazel_target=None)
-                .build()
-            )
+            cmd_args = args().analyze(ecosystem="maven", path="/ws", bazel_target=None).build()
             parsed = arg_parser(cmd_args)
         assert parsed.ecosystem == "maven"
 

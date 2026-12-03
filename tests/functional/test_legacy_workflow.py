@@ -157,8 +157,7 @@ class TestLegacyBlindScanWorkflow:
         scan_created = False
         try:
             print(
-                f"\n[LEGACY-BLIND] blind_scan + show-licenses "
-                f"(scan_code={unique_scan_code!r})"
+                f"\n[LEGACY-BLIND] blind_scan + show-licenses " f"(scan_code={unique_scan_code!r})"
             )
             result = run_legacy_workbench_agent(
                 "--project_code",

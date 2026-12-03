@@ -8,7 +8,7 @@ read APIs for reviewing KB matches and writing identifications in Workbench.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple, Union
 
 logger = logging.getLogger("workbench-agent")
 
@@ -160,6 +160,7 @@ def _parse_license_identifiers(
         return []
 
     identifiers: List[str] = []
+    items: Iterable[Any]
     if isinstance(licenses, dict):
         items = licenses.values()
     elif isinstance(licenses, list):

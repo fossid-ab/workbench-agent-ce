@@ -190,7 +190,7 @@ class TestFilesAndFoldersLiveReadOnly:
         assert isinstance(ranking, list)
         assert len(ranking) >= 1
 
-    def test_get_folder_extensions_ranking_file_path_returns_false(
+    def test_get_folder_extensions_ranking_file_path(
         self,
         workbench_client,
         test_scan_code,
@@ -199,7 +199,14 @@ class TestFilesAndFoldersLiveReadOnly:
             test_scan_code,
             "OpenFastPath/LICENSE",
         )
-        assert ranking is False
+        # Before 2026.3.0 a file path returns False; from 2026.3.0 it returns
+        # the ranking for that single file (LICENSE has no extension).
+        if ranking is False:
+            return
+        assert isinstance(ranking, list)
+        assert len(ranking) == 1
+        assert ranking[0]["file_extension"] == ""
+        assert str(ranking[0]["amount"]) == "1"
 
     def test_get_fossid_results(
         self,

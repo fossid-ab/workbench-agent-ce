@@ -64,6 +64,7 @@ class UsersClient:
             raise ValueError("Provide exactly one of searched_username or user_id.")
 
         action = "get_user_permissions_list"
+        data: Dict[str, Any]
         if searched_username is not None:
             logger.debug("users.%s: username=%s", action, searched_username)
             data = {"searched_username": searched_username}

@@ -96,9 +96,7 @@ def resolve_first_party(
 
     # PATH strategy
     if not os.path.isdir(project_path):
-        raise ValidationError(
-            f"analyze path strategy requires a project directory: {project_path}"
-        )
+        raise ValidationError(f"analyze path strategy requires a project directory: {project_path}")
     exclusions = path_exclusion_names(user_excludes)
     if blind_scan:
         staged = stage_filtered_tree(project_path, exclusions)

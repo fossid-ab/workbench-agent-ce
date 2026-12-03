@@ -50,6 +50,7 @@ _IDENTIFICATION_PARAMS = frozenset(
     }
 )
 
+
 def _analyze_params() -> frozenset:
     """Analyze section keys (includes per-ecosystem pipeline attrs)."""
     from workbench_agent.utilities.analyze.ecosystem import all_config_display_keys
@@ -114,6 +115,7 @@ _REPORT_GENERATION_PARAMS = frozenset(
 
 # Params surfaced separately (connection block) or never displayed.
 _SKIPPED_PARAMS = frozenset({"command", "api_url", "api_user", "api_token"})
+
 
 def _known_params() -> frozenset:
     return (

@@ -13,13 +13,13 @@ from __future__ import annotations
 import logging
 from typing import Optional, Tuple
 
+from workbench_agent.api.clients.scans.helpers import is_scan_not_found
 from workbench_agent.api.exceptions import (
     ApiError,
     ProjectNotFoundError,
     ScanNotFoundError,
     ScanWrongProjectError,
 )
-from workbench_agent.api.clients.scans.helpers import is_scan_not_found
 from workbench_agent.services.types import ResolvedScan, ResolvedTargets
 
 logger = logging.getLogger("workbench-agent")
@@ -404,9 +404,7 @@ class ResolverService:
         scan = next((s for s in scan_list if s.get("name") == scan_name), None)
         if scan:
             return self._resolved_scan_from_row(scan)
-        raise ScanNotFoundError(
-            f"Scan '{scan_name}' not found in project '{log_project}'"
-        )
+        raise ScanNotFoundError(f"Scan '{scan_name}' not found in project '{log_project}'")
 
     def _find_scan_by_code_in_project(
         self,

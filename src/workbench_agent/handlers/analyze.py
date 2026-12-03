@@ -36,12 +36,12 @@ from workbench_agent.utilities.analyze.project_da_settings import (
 )
 from workbench_agent.utilities.analyze.summary import print_analysis_summary
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.pre_flight_checks import scan_pre_flight_check
 from workbench_agent.utilities.resolve_project_scan import (
     find_or_create_project_and_scan,
 )
 from workbench_agent.utilities.scan_workflows import execute_scan_workflow
+from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.toolbox_wrapper import (
     ToolboxWrapper,
     resolve_fossid_toolbox_path,
@@ -96,9 +96,7 @@ def _run_blind_scan_sources(
     """Hash staged sources, upload, and run the KB scan (no Workbench DA)."""
     print_section("Blind-scanning first-party sources")
     toolbox_wrapper = ToolboxWrapper(
-        toolbox_path=resolve_fossid_toolbox_path(
-            getattr(params, "fossid_toolbox_path", None)
-        ),
+        toolbox_path=resolve_fossid_toolbox_path(getattr(params, "fossid_toolbox_path", None)),
         timeout=str(getattr(params, "fossid_toolbox_timeout", 300)),
     )
     version = toolbox_wrapper.get_version()
@@ -130,9 +128,7 @@ def _run_blind_scan_sources(
 
         _force_kb_only(params)
         print_section("Running Scans")
-        return execute_scan_workflow(
-            client, params, scan_code, durations, emit_summary=False
-        )
+        return execute_scan_workflow(client, params, scan_code, durations, emit_summary=False)
     finally:
         cleanup_temp_path(hash_file_path)
 
@@ -157,9 +153,7 @@ def _run_upload_sources(
             print("Continuing with upload...")
 
     print_section("Preparing Scan Target")
-    with prepare_scan_target(
-        staging_dir, exclusions=archive_exclusions
-    ) as upload_path:
+    with prepare_scan_target(staging_dir, exclusions=archive_exclusions) as upload_path:
         print("Uploading archive to Workbench...")
         client.scan_content.upload_scan_target(scan_code, upload_path)
         print("✓ Upload complete")
@@ -167,9 +161,7 @@ def _run_upload_sources(
     print("Extracting uploaded archive...")
     extraction_triggered = client.scan_content.extract_archives(
         scan_code=scan_code,
-        recursively_extract_archives=getattr(
-            params, "recursively_extract_archives", True
-        ),
+        recursively_extract_archives=getattr(params, "recursively_extract_archives", True),
         jar_file_extraction=getattr(params, "jar_file_extraction", False),
     )
 
@@ -191,18 +183,14 @@ def _run_upload_sources(
                 extraction_result.error_message
                 or "Archive extraction failed. Scan can not continue."
             )
-            raise ProcessError(
-                f"Archive extraction failed for scan '{scan_code}': {error_msg}"
-            )
+            raise ProcessError(f"Archive extraction failed for scan '{scan_code}': {error_msg}")
         print("✓ Archive extracted")
     else:
         print("No archives to extract")
 
     _force_kb_only(params)
     print_section("Running Scans")
-    return execute_scan_workflow(
-        client, params, scan_code, durations, emit_summary=False
-    )
+    return execute_scan_workflow(client, params, scan_code, durations, emit_summary=False)
 
 
 def _import_da_report(
@@ -303,9 +291,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
         )
 
     toolbox_wrapper = ToolboxWrapper(
-        toolbox_path=resolve_fossid_toolbox_path(
-            getattr(params, "fossid_toolbox_path", None)
-        ),
+        toolbox_path=resolve_fossid_toolbox_path(getattr(params, "fossid_toolbox_path", None)),
         timeout=str(getattr(params, "fossid_toolbox_timeout", 300)),
     )
     version = toolbox_wrapper.get_version()
@@ -317,9 +303,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     project_settings: Optional[ProjectDaSettings] = None
 
     # Sidecar ecosystems need --emit-source-files; path strategy does not.
-    emit_sources = (not da_only) and (
-        first_party_strategy is FirstPartyStrategy.SIDECAR
-    )
+    emit_sources = (not da_only) and (first_party_strategy is FirstPartyStrategy.SIDECAR)
 
     try:
         # --- 1. Managed deps via Toolbox DA ---
@@ -364,8 +348,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
 
         if da_only:
             skip_kb_message = (
-                "--dependency-analysis-only: skipping first-party "
-                "source discovery and KB scan."
+                "--dependency-analysis-only: skipping first-party " "source discovery and KB scan."
             )
         else:
             resolved = resolve_first_party(
@@ -377,10 +360,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
             )
             if resolved.scan_root is None:
                 if buildless:
-                    scope_label = (
-                        (getattr(params, "ecosystem", None) or "").strip()
-                        or "manifests"
-                    )
+                    scope_label = (getattr(params, "ecosystem", None) or "").strip() or "manifests"
                 else:
                     scope_label = ecosystem_scope_label(params)
                 skip_kb_message = (

@@ -84,13 +84,17 @@ DEFAULT_SHOW_FLAG = "--show-licenses"
 # Flags handled specially — not copied verbatim to scan argv.
 LEGACY_RESULT_FLAG_NAMES = frozenset(name for name, _ in LEGACY_RESULT_FLAGS)
 LEGACY_DROPPED_FLAGS = frozenset({"--chunked_upload", "--blind_scan"})
-LEGACY_SPECIAL_FLAGS = LEGACY_RESULT_FLAG_NAMES | LEGACY_DROPPED_FLAGS | {
-    "--path-result",
-    "--target_path",
-    "--reuse_identifications",
-    "--identification_reuse_type",
-    "--specific_code",
-}
+LEGACY_SPECIAL_FLAGS = (
+    LEGACY_RESULT_FLAG_NAMES
+    | LEGACY_DROPPED_FLAGS
+    | {
+        "--path-result",
+        "--target_path",
+        "--reuse_identifications",
+        "--identification_reuse_type",
+        "--specific_code",
+    }
+)
 
 LEGACY_MARKERS = frozenset(LEGACY_FLAG_MAP) | frozenset(
     {
@@ -148,11 +152,7 @@ def is_legacy_argv(argv: Sequence[str]) -> bool:
     if first in ("-h", "--help", "--version"):
         return False
 
-    return any(
-        _flag_name(token) in LEGACY_MARKERS
-        for token in tokens
-        if token.startswith("-")
-    )
+    return any(_flag_name(token) in LEGACY_MARKERS for token in tokens if token.startswith("-"))
 
 
 def build_legacy_pipeline(argv: Sequence[str]) -> Optional[LegacyPipeline]:
@@ -168,9 +168,7 @@ def build_legacy_pipeline(argv: Sequence[str]) -> Optional[LegacyPipeline]:
     _reject_unsupported(options)
 
     scan_command = "blind-scan" if options.get("--blind_scan") else "scan"
-    if scan_command == "blind-scan" and options.get(
-        "--run_only_dependency_analysis"
-    ):
+    if scan_command == "blind-scan" and options.get("--run_only_dependency_analysis"):
         raise ValidationError(
             "--dependency-analysis-only cannot be combined with --blind-scan "
             "(legacy: --run_only_dependency_analysis + --blind_scan)."
@@ -301,9 +299,7 @@ def _translate_reuse_flags(options: Dict[str, str]) -> List[str]:
             )
         return ["--reuse-scan-ids", specific_code]
 
-    raise ValidationError(
-        f"Unsupported legacy --identification_reuse_type value: {reuse_type!r}"
-    )
+    raise ValidationError(f"Unsupported legacy --identification_reuse_type value: {reuse_type!r}")
 
 
 def _apply_legacy_defaults(options: Dict[str, str], *, scan_command: str) -> List[str]:
@@ -326,11 +322,15 @@ def _apply_legacy_defaults(options: Dict[str, str], *, scan_command: str) -> Lis
 def _parse_legacy_options(tokens: Sequence[str]) -> Dict[str, str]:
     """Parse legacy CLI tokens into ``{legacy_flag: value}``."""
     options: Dict[str, str] = {}
-    boolean_flags = LEGACY_BOOLEAN_SCAN_FLAGS | LEGACY_RESULT_FLAG_NAMES | {
-        "--blind_scan",
-        "--reuse_identifications",
-        "--chunked_upload",
-    }
+    boolean_flags = (
+        LEGACY_BOOLEAN_SCAN_FLAGS
+        | LEGACY_RESULT_FLAG_NAMES
+        | {
+            "--blind_scan",
+            "--reuse_identifications",
+            "--chunked_upload",
+        }
+    )
 
     index = 0
     while index < len(tokens):

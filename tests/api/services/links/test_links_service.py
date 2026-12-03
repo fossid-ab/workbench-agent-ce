@@ -165,7 +165,7 @@ class TestLinksServiceResolution:
         scans.get_information.return_value = {"id": 42}
         service = LinksService(scans, api_url=TEST_API_URL)
         links = service.get_workbench_links("SCAN1")
-        assert f"sid=42" in links.scan["url"] or "/nui/scans/42/" in links.scan["url"]
+        assert "sid=42" in links.scan["url"] or "/nui/scans/42/" in links.scan["url"]
         scans.get_information.assert_called_once_with("SCAN1")
 
     def test_get_workbench_links_raises_without_id(self):

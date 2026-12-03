@@ -233,7 +233,7 @@ class WorkbenchClient:
 
         """
         # This SDK version's minimum compatible Workbench version
-        MINIMUM_VERSION = "24.3.0"
+        MINIMUM_VERSION = "2024.3.0"
 
         try:
             logger.info("Checking Workbench version compatibility...")

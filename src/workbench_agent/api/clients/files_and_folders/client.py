@@ -82,7 +82,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to get folder content for '{path}' " f"in scan '{scan_code}'"),
         )
-        return []
 
     def get_folder_content_metrics(
         self,
@@ -120,7 +119,6 @@ class FilesAndFoldersClient:
                 f"Failed to get folder content metrics for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return {}
 
     def get_folder_components_ranking(
         self,
@@ -162,7 +160,6 @@ class FilesAndFoldersClient:
                 f"Failed to get folder components ranking for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return False
 
     def get_folder_extensions_ranking(
         self,
@@ -214,7 +211,6 @@ class FilesAndFoldersClient:
                 f"Failed to get folder extensions ranking for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return False
 
     def get_identification(self, scan_code: str, path: str) -> Dict[str, Any]:
         """
@@ -239,7 +235,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to get identification for '{path}' " f"in scan '{scan_code}'"),
         )
-        return {}
 
     def set_identification_copyright(
         self,
@@ -276,7 +271,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to set copyright for '{path}' in scan '{scan_code}'"),
         )
-        return {}
 
     def add_license_identification(
         self,
@@ -317,7 +311,6 @@ class FilesAndFoldersClient:
                 f"Failed to add license identification for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return {}
 
     def set_identification_component(
         self,
@@ -362,7 +355,6 @@ class FilesAndFoldersClient:
                 f"Failed to set component identification for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return {}
 
     def get_fossid_results(self, scan_code: str, path: str) -> Dict[str, Any]:
         """Get FossID scan match candidates for a file (max 10)."""
@@ -382,7 +374,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to get FossID results for '{path}' " f"in scan '{scan_code}'"),
         )
-        return {}
 
     def get_matched_lines(
         self,
@@ -408,7 +399,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to get matched lines for '{path}' " f"in scan '{scan_code}'"),
         )
-        return {}
 
     def add_file_comment(
         self,
@@ -442,7 +432,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to add comment for '{path}' in scan '{scan_code}'"),
         )
-        return {}
 
     def get_file_comments(self, scan_code: str, path: str) -> List[Dict[str, Any]]:
         """Get comments associated with a file."""
@@ -470,7 +459,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to get comments for '{path}' in scan '{scan_code}'"),
         )
-        return []
 
     def edit_file_comment(
         self,
@@ -509,7 +497,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to edit comment {comment_id} in scan '{scan_code}'"),
         )
-        return {}
 
     def delete_file_comment(
         self,
@@ -536,7 +523,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to delete comment {comment_id} in scan '{scan_code}'"),
         )
-        return {}
 
     def mark_as_identified(
         self,
@@ -566,7 +552,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to mark '{path}' as identified in scan '{scan_code}'"),
         )
-        return {}
 
     def unmark_as_identified(
         self,
@@ -596,7 +581,6 @@ class FilesAndFoldersClient:
             response,
             error_context=(f"Failed to unmark '{path}' identified in scan '{scan_code}'"),
         )
-        return {}
 
     def change_distribution_status(self, scan_code: str, path: str) -> Dict[str, Any]:
         """Toggle distributed / not distributed for a file."""
@@ -621,7 +605,6 @@ class FilesAndFoldersClient:
                 f"Failed to change distribution status for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return {}
 
     def remove_component_identification(
         self,
@@ -663,4 +646,3 @@ class FilesAndFoldersClient:
                 f"Failed to remove component identification for '{path}' " f"in scan '{scan_code}'"
             ),
         )
-        return False

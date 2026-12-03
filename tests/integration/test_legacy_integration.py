@@ -469,9 +469,7 @@ class TestLegacyIntegration:
         with ExitStack() as stack:
             enter_scan_filesystem_patches(stack)
             mock_save = stack.enter_context(
-                patch(
-                    "workbench_agent.utilities.result_utilities.save_results_to_file"
-                )
+                patch("workbench_agent.utilities.result_utilities.save_results_to_file")
             )
             with patch.object(
                 sys,
@@ -766,9 +764,7 @@ class TestLegacyIntegration:
         with ExitStack() as stack:
             enter_scan_filesystem_patches(stack)
             mock_save = stack.enter_context(
-                patch(
-                    "workbench_agent.utilities.result_utilities.save_results_to_file"
-                )
+                patch("workbench_agent.utilities.result_utilities.save_results_to_file")
             )
             with patch.object(
                 sys,

@@ -3,8 +3,6 @@
 import logging
 from typing import Any, Dict, List, Literal, Optional, Union
 
-PolicyWarningType = Literal["identifications", "dependencies", "all"]
-
 import requests
 
 from workbench_agent.api.exceptions import ApiError, ScanNotFoundError
@@ -13,6 +11,8 @@ from workbench_agent.api.validation.field_limits import validate_scan_create_dat
 from . import helpers
 
 logger = logging.getLogger("workbench-agent")
+
+PolicyWarningType = Literal["identifications", "dependencies", "all"]
 
 
 class ScansClient:
@@ -62,7 +62,6 @@ class ScansClient:
             logger.warning("API returned success for list_scans but no 'data' key found.")
             return []
         helpers.raise_on_failed_response(response, error_context="Failed to list scans")
-        return []
 
     def get_information(self, scan_code: str) -> Dict[str, Any]:
         """
@@ -361,7 +360,8 @@ class ScansClient:
                 helpers.raise_scan_not_found(scan_code)
             else:
                 raise ApiError(
-                    f"Error getting dependency analysis results for scan '{scan_code}': {error_msg}",
+                    f"Error getting dependency analysis results for scan '{scan_code}': "
+                    f"{error_msg}",
                     details=response,
                 )
 
@@ -816,7 +816,7 @@ class ScansClient:
                 raise ScanNotFoundError(
                     f"Scan '{scan_code}' not found",
                     details=getattr(e, "details", None),
-                )
+                ) from e
             raise
 
     def delete(
@@ -1013,7 +1013,7 @@ class ScansClient:
                 )
                 error_msg = f"Failed to remove content from scan '{scan_code}': Unexpected error"
 
-            raise ApiError(error_msg, details={"error": str(e)})
+            raise ApiError(error_msg, details={"error": str(e)}) from e
 
     def extract_archives(self, payload_data: Dict[str, Any]) -> bool:
         """

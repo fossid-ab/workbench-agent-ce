@@ -450,11 +450,6 @@ class TestProjectScanTargetValidation:
             arg_parser(cmd_args)
 
     def test_download_reports_accepts_project_code(self, args, arg_parser):
-        cmd_args = (
-            args()
-            .download_reports(scope="project")
-            .project_code("PROJ123")
-            .build()
-        )
+        cmd_args = args().download_reports(scope="project").project_code("PROJ123").build()
         parsed = arg_parser(cmd_args)
         assert parsed.project_code == "PROJ123"

@@ -12,11 +12,11 @@ from workbench_agent.api.exceptions import (
     ProcessTimeoutError,
 )
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.pre_flight_checks import (
     evaluate_gates_pre_flight_check,
 )
 from workbench_agent.utilities.resolve_project_scan import resolve_project_and_scan
+from workbench_agent.utilities.section import print_section
 
 logger = logging.getLogger("workbench-agent")
 
@@ -81,10 +81,10 @@ def _extract_policy_count(policy_data: Any) -> int:
 
     # Handle nested data structure
     if "data" in policy_data and isinstance(policy_data["data"], dict):
-        return int(policy_data["data"].get("policy_warnings_total", 0))
+        return int(policy_data["data"].get("policy_warnings_total") or 0)
 
     # Handle flat structure with fallback
-    return int(policy_data.get("policy_warnings_total", policy_data.get("total", 0)))
+    return int(policy_data.get("policy_warnings_total", policy_data.get("total")) or 0)
 
 
 def _display_vulnerability_breakdown(vuln_counts: Dict[str, int]) -> None:

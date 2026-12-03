@@ -264,7 +264,7 @@ def mock_api_post(mocker):
                 import json
 
                 request_payload = json.loads(request_payload)
-            except:
+            except ValueError:
                 request_payload = {"raw_data": request_payload}
 
         # Get response based on the request
@@ -322,7 +322,7 @@ def mock_api_post(mocker):
 
     # Patch requests.Session.post globally for the test
     patcher = patch("requests.Session.post", side_effect=mock_post_side_effect)
-    mock_post = patcher.start()
+    patcher.start()
 
     yield setup_responses  # Provide the setup function to the test
 
@@ -433,8 +433,8 @@ def mock_workbench_api(mocker):
     mock_client.projects = MagicMock()
     mock_client.projects.list_projects.return_value = list(_projects)
     mock_client.projects.get_information.return_value = {"project_code": "PRJ-MOCK"}
-    mock_client.projects.get_all_scans.side_effect = (
-        lambda project_code: list(_scans_by_project.get(project_code, []))
+    mock_client.projects.get_all_scans.side_effect = lambda project_code: list(
+        _scans_by_project.get(project_code, [])
     )
     mock_client.projects.create.return_value = "PRJ-MOCK"
 
@@ -510,7 +510,7 @@ def mock_workbench_api(mocker):
     mock_client.reports.resolve_report_types.return_value = {"spdx"}
 
     # --- Mock Internal Client (for version check) ---
-    mock_client.get_workbench_config = MagicMock(return_value={"version": "24.3.0"})
+    mock_client.get_workbench_config = MagicMock(return_value={"version": "2024.3.0"})
 
     # Patch WorkbenchClient to return our mock when instantiated
     # Use patch.object with context manager for proper cleanup

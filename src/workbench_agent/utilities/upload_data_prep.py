@@ -74,9 +74,7 @@ def prepare_scan_target(
     if os.path.isdir(path):
         logger.debug("Target path is a directory; creating ZIP for upload")
         print("Compressing target path...")
-        archive_path = UploadArchivePrep.create_zip_archive(
-            path, exclusions=exclusions
-        )
+        archive_path = UploadArchivePrep.create_zip_archive(path, exclusions=exclusions)
         temp_dir = os.path.dirname(archive_path)
         print("✓ Archived target path")
         try:
@@ -297,9 +295,7 @@ class UploadArchivePrep:
                             logger.warning(f"Failed to archive {rel_file_path}: {e}")
                             continue
 
-                logger.debug(
-                    "%d files archived, %d excluded", files_added, files_excluded
-                )
+                logger.debug("%d files archived, %d excluded", files_added, files_excluded)
 
             # Verify the archive was created successfully
             if not os.path.exists(archive_path) or os.path.getsize(archive_path) == 0:
@@ -344,8 +340,8 @@ class UploadArchivePrep:
 
         try:
             with open(gitignore_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
+                for raw_line in f:
+                    line = raw_line.strip()
                     # Skip empty lines and comments
                     if line and not line.startswith("#"):
                         patterns.append(line)
@@ -428,8 +424,8 @@ class UploadArchivePrep:
             logger.debug(f"Excluded '{path}' - matched common directory pattern")
             return True
 
-        for pattern in gitignore_patterns:
-            pattern = pattern.replace(os.sep, "/")
+        for raw_pattern in gitignore_patterns:
+            pattern = raw_pattern.replace(os.sep, "/")
 
             # Case 1: Direct matches
             if path == pattern or (is_dir and dir_path == pattern):

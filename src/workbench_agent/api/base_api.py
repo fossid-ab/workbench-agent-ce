@@ -3,7 +3,7 @@ import logging
 import os
 from typing import cast
 
-import requests  # type: ignore[import-untyped]
+import requests
 
 from workbench_agent.api.exceptions import (
     ApiError,
@@ -190,21 +190,22 @@ class BaseAPI:
                     return cast(dict, parsed_json)
                 except (ValueError, TypeError) as e:
                     logger.error(f"Failed to parse JSON response: {e}")
-                    raise ApiError(f"Invalid JSON response: {e}")
+                    raise ApiError(f"Invalid JSON response: {e}") from e
             else:
                 # Handle non-JSON responses (like file downloads)
                 logger.debug("Non-JSON response received " f"(Content-Type: {content_type})")
                 return {"_raw_response": response}
 
-        except requests.exceptions.Timeout:
-            raise NetworkError(f"Request timeout after {timeout} seconds")
+        except requests.exceptions.Timeout as e:
+            raise NetworkError(f"Request timeout after {timeout} seconds") from e
         except requests.exceptions.ConnectionError as e:
-            raise NetworkError(f"Connection error: {e}")
+            raise NetworkError(f"Connection error: {e}") from e
         except requests.exceptions.HTTPError as e:
-            if e.response.status_code == 401:
-                raise AuthenticationError("Invalid credentials or expired token")
-            raise NetworkError(f"HTTP error {e.response.status_code}: {e}")
+            status_code = e.response.status_code if e.response is not None else None
+            if status_code == 401:
+                raise AuthenticationError("Invalid credentials or expired token") from e
+            raise NetworkError(f"HTTP error {status_code}: {e}") from e
         except Exception as e:
             if isinstance(e, (ApiError, AuthenticationError, NetworkError)):
                 raise
-            raise NetworkError(f"Unexpected request error: {e}")
+            raise NetworkError(f"Unexpected request error: {e}") from e

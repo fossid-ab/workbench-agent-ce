@@ -21,6 +21,9 @@ on:
 # - WORKBENCH_TOKEN: Your Workbench API token
 # Functional tests will be skipped if secrets are not configured.
 
+permissions:
+  contents: read
+
 jobs:
   unit_tests:
     name: Unit Tests (Python ${{ matrix.python-version }})

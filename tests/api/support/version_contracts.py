@@ -4,11 +4,10 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from tests.api.support.contract_specs import CONTRACTS as BASE_CONTRACTS
+
 CONTRACTS_DIR = Path(__file__).parent / "contracts"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
-
-# Fallback when no version file exists (minimal checks).
-from tests.api.support.contract_specs import CONTRACTS as BASE_CONTRACTS
 
 
 def _normalize_sets(spec: Dict[str, Any]) -> Dict[str, Any]:

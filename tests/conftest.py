@@ -77,7 +77,7 @@ def workbench_inst(mock_session, mocker):
     from unittest.mock import patch
 
     # Mock the version check to avoid actual API calls during initialization
-    mock_get_config = mocker.MagicMock(return_value={"version": "24.3.0"})
+    mock_get_config = mocker.MagicMock(return_value={"version": "2024.3.0"})
 
     with patch.object(WorkbenchClient, "_check_version_compatibility"):
         wb = WorkbenchClient(
