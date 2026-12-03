@@ -88,9 +88,7 @@ def stage_sources(
     Hardlinks are preferred when possible; falls back to copy.
     """
     if not relative_paths:
-        raise ValidationError(
-            "No first-party source files were found to stage."
-        )
+        raise ValidationError("No first-party source files were found to stage.")
 
     staging_dir = tempfile.mkdtemp(prefix="workbench_agent_src_")
     linked = 0

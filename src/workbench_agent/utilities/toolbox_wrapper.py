@@ -442,9 +442,7 @@ class ToolboxWrapper:
             logger.error(error_msg)
             raise ProcessError(error_msg)
 
-        logger.debug(
-            f"Toolbox {detected} satisfies minimum supported " f"version {minimum}"
-        )
+        logger.debug(f"Toolbox {detected} satisfies minimum supported " f"version {minimum}")
 
     def generate_hashes(
         self,
@@ -700,9 +698,7 @@ class ToolboxWrapper:
             ) from e
         except OSError as e:
             shutil.rmtree(output_dir, ignore_errors=True)
-            raise ProcessError(
-                f"Failed to run FossID Toolbox at '{self.toolbox_path}': {e}"
-            ) from e
+            raise ProcessError(f"Failed to run FossID Toolbox at '{self.toolbox_path}': {e}") from e
 
         if result.stdout:
             logger.debug("Toolbox DA stdout:\n%s", result.stdout)
@@ -725,11 +721,7 @@ class ToolboxWrapper:
                 f"not written under {output_dir}"
             )
 
-        sources_path = (
-            os.path.join(output_dir, DA_SOURCES_NAME)
-            if emit_source_files
-            else None
-        )
+        sources_path = os.path.join(output_dir, DA_SOURCES_NAME) if emit_source_files else None
 
         logger.debug("Toolbox DA %s scan wrote %s", mode_label, report_path)
         return DaPipelineResult(

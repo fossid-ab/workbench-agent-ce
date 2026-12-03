@@ -1,4 +1,5 @@
 import pytest
+
 """Test basic argument parsing functionality."""
 
 import os
@@ -153,10 +154,7 @@ class TestBasicCommandParsing:
     def test_parse_download_reports_26_3_options(self, args, arg_parser):
         """--spdx-omit-file-info and --cyclonedx-version are parsed."""
         cmd_args = (
-            args()
-            .download_reports(scope="project")
-            .project_name("TestProject")
-            .build()
+            args().download_reports(scope="project").project_name("TestProject").build()
         ) + ["--spdx-omit-file-info", "--cyclonedx-version", "1.7"]
         parsed = arg_parser(cmd_args)
 
@@ -247,10 +245,7 @@ class TestBasicCommandParsing:
 
     def test_parse_show_matches_flag(self, args, arg_parser, mock_path_exists):
         cmd_args = (
-            args()
-            .show_results(project="ShowProject", scan="ShowScan")
-            .show_matches()
-            .build()
+            args().show_results(project="ShowProject", scan="ShowScan").show_matches().build()
         )
         parsed = arg_parser(cmd_args)
 

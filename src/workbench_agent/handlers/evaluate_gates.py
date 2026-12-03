@@ -12,11 +12,11 @@ from workbench_agent.api.exceptions import (
     ProcessTimeoutError,
 )
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.pre_flight_checks import (
     evaluate_gates_pre_flight_check,
 )
 from workbench_agent.utilities.resolve_project_scan import resolve_project_and_scan
+from workbench_agent.utilities.section import print_section
 
 logger = logging.getLogger("workbench-agent")
 

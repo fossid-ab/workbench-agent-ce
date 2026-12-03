@@ -32,8 +32,7 @@ def validate_string_length(value: str, field: str, max_length: int) -> None:
     """Raise ``ValidationError`` when ``value`` exceeds ``max_length``."""
     if len(value) > max_length:
         raise ValidationError(
-            f"{field} exceeds maximum length of {max_length} characters "
-            f"(got {len(value)})"
+            f"{field} exceeds maximum length of {max_length} characters " f"(got {len(value)})"
         )
 
 
@@ -73,15 +72,9 @@ def validate_project_create_fields(
         customer_code=project_code,
     )
     validate_string_length(project_name, "project_name", name_limit)
-    validate_optional_string(
-        project_code, "project_code", PROJECT_CODE_MAX_LENGTH
-    )
-    validate_optional_string(
-        product_code, "product_code", PRODUCT_CODE_MAX_LENGTH
-    )
-    validate_optional_string(
-        product_name, "product_name", PRODUCT_NAME_MAX_LENGTH
-    )
+    validate_optional_string(project_code, "project_code", PROJECT_CODE_MAX_LENGTH)
+    validate_optional_string(product_code, "product_code", PRODUCT_CODE_MAX_LENGTH)
+    validate_optional_string(product_name, "product_name", PRODUCT_NAME_MAX_LENGTH)
     validate_optional_string(
         jira_project_key,
         "jira_project_key",
@@ -104,12 +97,8 @@ def validate_project_scan_target_fields(
             safe_max=PROJECT_NAME_SAFE_MAX_LENGTH,
             customer_code=project_code,
         )
-        validate_string_length(
-            project_name, "project_name", project_name_limit
-        )
-    validate_optional_string(
-        project_code, "project_code", PROJECT_CODE_MAX_LENGTH
-    )
+        validate_string_length(project_name, "project_name", project_name_limit)
+    validate_optional_string(project_code, "project_code", PROJECT_CODE_MAX_LENGTH)
     if scan_required:
         if scan_name:
             scan_name_limit = _effective_name_limit(
@@ -118,9 +107,7 @@ def validate_project_scan_target_fields(
                 customer_code=scan_code,
             )
             validate_string_length(scan_name, "scan_name", scan_name_limit)
-        validate_optional_string(
-            scan_code, "scan_code", SCAN_CODE_MAX_LENGTH
-        )
+        validate_optional_string(scan_code, "scan_code", SCAN_CODE_MAX_LENGTH)
 
 
 def validate_scan_create_data(data: Mapping[str, Any]) -> None:

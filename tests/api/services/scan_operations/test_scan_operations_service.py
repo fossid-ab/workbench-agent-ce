@@ -102,9 +102,7 @@ def test_start_scan_with_use_projectscan(scan_operations_service, mock_scans_cli
     assert call_args["use_projectscan"] == "1"
 
 
-def test_start_scan_without_use_projectscan_omits_field(
-    scan_operations_service, mock_scans_client
-):
+def test_start_scan_without_use_projectscan_omits_field(scan_operations_service, mock_scans_client):
     """Test that use_projectscan is omitted from payload when disabled."""
     mock_scans_client.run.return_value = None
 

@@ -173,9 +173,7 @@ class TestLegacyTranslation:
 
     def test_blind_scan_and_da_only_rejected(self):
         with pytest.raises(ValidationError, match="blind-scan"):
-            build_legacy_pipeline(
-                _legacy_argv("--blind_scan", "--run_only_dependency_analysis")
-            )
+            build_legacy_pipeline(_legacy_argv("--blind_scan", "--run_only_dependency_analysis"))
 
     @pytest.mark.parametrize(
         "legacy_flags,expected_scan_tokens,forbidden_scan_tokens",
@@ -310,9 +308,7 @@ class TestLegacyTranslation:
             )
 
     def test_get_scan_identified_components_maps_to_show(self):
-        pipeline = build_legacy_pipeline(
-            _legacy_argv("--get_scan_identified_components")
-        )
+        pipeline = build_legacy_pipeline(_legacy_argv("--get_scan_identified_components"))
         assert "--show-components" in pipeline.show_argv
         assert "--show-licenses" not in pipeline.show_argv
 

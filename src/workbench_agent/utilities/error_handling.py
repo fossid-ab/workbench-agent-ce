@@ -20,13 +20,13 @@ from workbench_agent.api.exceptions import (
     ScanNotFoundError,
     ScanWrongProjectError,
 )
-from workbench_agent.services.types import target_label
 from workbench_agent.exceptions import (
     ConfigurationError,
     FileSystemError,
     ValidationError,
     WorkbenchAgentError,
 )
+from workbench_agent.services.types import target_label
 
 logger = logging.getLogger("workbench-agent")
 

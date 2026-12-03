@@ -171,9 +171,7 @@ class TestExecuteScanWorkflow:
             {},
         )
 
-        assert (
-            mock_client.scan_operations.start_scan.call_args.kwargs["use_projectscan"] is True
-        )
+        assert mock_client.scan_operations.start_scan.call_args.kwargs["use_projectscan"] is True
 
     def test_create_scan_progress_callback_prints_status(self, capsys):
         callback = create_scan_progress_callback("SCAN123")

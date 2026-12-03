@@ -94,9 +94,7 @@ class TestBuildDaPipelineArgs:
         without = build_da_pipeline_args(input_path="/p", output_dir="/o")
         assert "--emit-source-files" not in without
 
-        with_flag = build_da_pipeline_args(
-            input_path="/p", output_dir="/o", emit_source_files=True
-        )
+        with_flag = build_da_pipeline_args(input_path="/p", output_dir="/o", emit_source_files=True)
         assert "--emit-source-files" in with_flag
 
 
@@ -150,9 +148,7 @@ class TestRunDaPipeline:
         assert os.path.isfile(result.sources_path)
 
     def test_no_sidecar_expected_without_the_flag(self, tmp_path):
-        result, _cmd = _run_with_outputs(
-            tmp_path, {"analyzer-result.json": "{}"}
-        )
+        result, _cmd = _run_with_outputs(tmp_path, {"analyzer-result.json": "{}"})
         assert result.sources_path is None
 
     def test_fossid_conf_is_global_flag_before_da(self, tmp_path):

@@ -82,9 +82,7 @@ def test_pipeline_kwargs_omits_unset_optionals():
 
 
 def test_pipeline_kwargs_forwards_set_toolbox_flags():
-    kwargs = da_pipeline_kwargs(
-        _params(bazel_path="/bin/bazel", bazel_mode="WORKSPACE")
-    )
+    kwargs = da_pipeline_kwargs(_params(bazel_path="/bin/bazel", bazel_mode="WORKSPACE"))
     assert kwargs["bazel_path"] == "/bin/bazel"
     assert kwargs["bazel_mode"] == "WORKSPACE"
 
@@ -123,9 +121,7 @@ def test_maven_prefers_cmd_wrapper_on_windows(tmp_path):
     (tmp_path / "mvnw").write_text("#!/bin/sh\n")
     (tmp_path / "mvnw.cmd").write_text("@echo off\n")
     params = _params(ecosystem="maven", bazel_target=None, path=str(tmp_path))
-    with patch(
-        "workbench_agent.utilities.analyze.ecosystems.maven.os.name", "nt"
-    ):
+    with patch("workbench_agent.utilities.analyze.ecosystems.maven.os.name", "nt"):
         validate_analyze_ecosystem(params)
     assert params.maven_path == "./mvnw.cmd"
 
@@ -133,9 +129,7 @@ def test_maven_prefers_cmd_wrapper_on_windows(tmp_path):
 def test_maven_falls_back_to_shell_wrapper_on_windows(tmp_path):
     (tmp_path / "mvnw").write_text("#!/bin/sh\n")
     params = _params(ecosystem="maven", bazel_target=None, path=str(tmp_path))
-    with patch(
-        "workbench_agent.utilities.analyze.ecosystems.maven.os.name", "nt"
-    ):
+    with patch("workbench_agent.utilities.analyze.ecosystems.maven.os.name", "nt"):
         validate_analyze_ecosystem(params)
     assert params.maven_path == "./mvnw"
 
@@ -185,16 +179,12 @@ def test_autodetect_rejects_multiple_tools(tmp_path):
     (tmp_path / "pom.xml").write_text("<project/>")
     (tmp_path / "WORKSPACE").write_text("")
     with pytest.raises(ValidationError, match="Several build tools"):
-        validate_analyze_ecosystem(
-            _params(ecosystem=None, path=str(tmp_path))
-        )
+        validate_analyze_ecosystem(_params(ecosystem=None, path=str(tmp_path)))
 
 
 def test_autodetect_rejects_empty_directory(tmp_path):
     with pytest.raises(ValidationError, match="No supported build tool"):
-        validate_analyze_ecosystem(
-            _params(ecosystem=None, bazel_target=None, path=str(tmp_path))
-        )
+        validate_analyze_ecosystem(_params(ecosystem=None, bazel_target=None, path=str(tmp_path)))
 
 
 def test_explicit_ecosystem_skips_autodetect(tmp_path, capsys):
@@ -207,6 +197,4 @@ def test_explicit_ecosystem_skips_autodetect(tmp_path, capsys):
 
 
 def test_scope_label_maven_is_ecosystem_name():
-    assert (
-        ecosystem_scope_label(_params(ecosystem="maven", bazel_target=None)) == "maven"
-    )
+    assert ecosystem_scope_label(_params(ecosystem="maven", bazel_target=None)) == "maven"

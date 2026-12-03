@@ -212,9 +212,7 @@ class TestMainFunctionExceptionHandling:
     def test_main_passes_parsed_args_to_error_formatter(self, mock_main_dependencies):
         """Handler failures should format errors with the parsed command args."""
         mock_args = MagicMock(command="scan", log="INFO")
-        mock_main_dependencies["handle_scan"].side_effect = ValidationError(
-            "bad name"
-        )
+        mock_main_dependencies["handle_scan"].side_effect = ValidationError("bad name")
 
         with (
             patch(

@@ -433,8 +433,8 @@ def mock_workbench_api(mocker):
     mock_client.projects = MagicMock()
     mock_client.projects.list_projects.return_value = list(_projects)
     mock_client.projects.get_information.return_value = {"project_code": "PRJ-MOCK"}
-    mock_client.projects.get_all_scans.side_effect = (
-        lambda project_code: list(_scans_by_project.get(project_code, []))
+    mock_client.projects.get_all_scans.side_effect = lambda project_code: list(
+        _scans_by_project.get(project_code, [])
     )
     mock_client.projects.create.return_value = "PRJ-MOCK"
 

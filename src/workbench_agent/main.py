@@ -116,9 +116,7 @@ def setup_logging(log_level: str) -> logging.Logger:
     return app_logger
 
 
-def _dispatch_command(
-    args, logger: logging.Logger, workbench: "WorkbenchClient"
-) -> int:
+def _dispatch_command(args, logger: logging.Logger, workbench: "WorkbenchClient") -> int:
     """Run a parsed command and return its exit code."""
     if getattr(args, "show_config", False):
         print_configuration(args, workbench)

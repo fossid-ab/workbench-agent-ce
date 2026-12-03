@@ -70,9 +70,7 @@ def _params(**overrides):
 def _stub_toolbox(mock_wrapper_cls, pipeline_result=None):
     mock_wrapper = mock_wrapper_cls.return_value
     mock_wrapper.get_version.return_value = "FossID Toolbox version 1.7.11"
-    mock_wrapper.run_da_pipeline.return_value = (
-        pipeline_result or _pipeline_result()
-    )
+    mock_wrapper.run_da_pipeline.return_value = pipeline_result or _pipeline_result()
     return mock_wrapper
 
 
@@ -187,9 +185,7 @@ class TestHandleAnalyze:
         mock_wrapper = _stub_toolbox(mock_wrapper_cls)
         mock_resolve.return_value = ("PROJ", "SCAN", True)
 
-        ok = handle_analyze(
-            MagicMock(), _params(ecosystem="maven", bazel_target=None)
-        )
+        ok = handle_analyze(MagicMock(), _params(ecosystem="maven", bazel_target=None))
 
         assert ok is True
         assert mock_wrapper.run_da_pipeline.call_args.kwargs["emit_source_files"] is False
@@ -231,9 +227,7 @@ class TestHandleAnalyze:
         mock_resolve.return_value = ("PROJ", "SCAN", True)
         client = MagicMock()
 
-        with patch(
-            "workbench_agent.handlers.analyze._run_upload_sources"
-        ) as mock_upload:
+        with patch("workbench_agent.handlers.analyze._run_upload_sources") as mock_upload:
             ok = handle_analyze(client, _params(blind_scan=True))
 
         assert ok is True
@@ -261,14 +255,14 @@ class TestHandleAnalyze:
         mock_resolve.return_value = ("PROJ", "SCAN", True)
         client = MagicMock()
 
-        with patch(
-            "workbench_agent.handlers.analyze.resolve_first_party",
-            return_value=ResolvedFirstParty(scan_root=None, owned=False),
-        ), patch(
-            "workbench_agent.handlers.analyze._run_upload_sources"
-        ) as mock_upload, patch(
-            "workbench_agent.handlers.analyze._run_blind_scan_sources"
-        ) as mock_blind:
+        with (
+            patch(
+                "workbench_agent.handlers.analyze.resolve_first_party",
+                return_value=ResolvedFirstParty(scan_root=None, owned=False),
+            ),
+            patch("workbench_agent.handlers.analyze._run_upload_sources") as mock_upload,
+            patch("workbench_agent.handlers.analyze._run_blind_scan_sources") as mock_blind,
+        ):
             ok = handle_analyze(client, _params())
 
         assert ok is True
@@ -296,13 +290,11 @@ class TestHandleAnalyze:
         mock_resolve.return_value = ("PROJ", "SCAN", True)
         client = MagicMock()
 
-        with patch(
-            "workbench_agent.handlers.analyze.resolve_first_party"
-        ) as mock_first_party, patch(
-            "workbench_agent.handlers.analyze._run_upload_sources"
-        ) as mock_upload, patch(
-            "workbench_agent.handlers.analyze._run_blind_scan_sources"
-        ) as mock_blind:
+        with (
+            patch("workbench_agent.handlers.analyze.resolve_first_party") as mock_first_party,
+            patch("workbench_agent.handlers.analyze._run_upload_sources") as mock_upload,
+            patch("workbench_agent.handlers.analyze._run_blind_scan_sources") as mock_blind,
+        ):
             ok = handle_analyze(client, _params(dependency_analysis_only=True))
 
         assert ok is True
@@ -383,9 +375,7 @@ class TestHandleAnalyze:
     @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
     @patch(
         "workbench_agent.handlers.analyze.resolve_first_party",
-        return_value=ResolvedFirstParty(
-            scan_root="/ws", owned=False, archive_exclusions={".git"}
-        ),
+        return_value=ResolvedFirstParty(scan_root="/ws", owned=False, archive_exclusions={".git"}),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")

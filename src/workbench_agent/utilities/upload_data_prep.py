@@ -74,9 +74,7 @@ def prepare_scan_target(
     if os.path.isdir(path):
         logger.debug("Target path is a directory; creating ZIP for upload")
         print("Compressing target path...")
-        archive_path = UploadArchivePrep.create_zip_archive(
-            path, exclusions=exclusions
-        )
+        archive_path = UploadArchivePrep.create_zip_archive(path, exclusions=exclusions)
         temp_dir = os.path.dirname(archive_path)
         print("✓ Archived target path")
         try:
@@ -297,9 +295,7 @@ class UploadArchivePrep:
                             logger.warning(f"Failed to archive {rel_file_path}: {e}")
                             continue
 
-                logger.debug(
-                    "%d files archived, %d excluded", files_added, files_excluded
-                )
+                logger.debug("%d files archived, %d excluded", files_added, files_excluded)
 
             # Verify the archive was created successfully
             if not os.path.exists(archive_path) or os.path.getsize(archive_path) == 0:

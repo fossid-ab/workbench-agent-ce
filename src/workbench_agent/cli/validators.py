@@ -128,9 +128,7 @@ def _validate_analyze_command(args: Namespace) -> None:
     if not os.path.exists(path):
         raise ValidationError(f"Path does not exist: {path}")
     if not os.path.isdir(path):
-        raise ValidationError(
-            f"analyze --path must be a project directory: {path}"
-        )
+        raise ValidationError(f"analyze --path must be a project directory: {path}")
 
     from workbench_agent.utilities.analyze.ecosystem import prepare_analyze_run
 
@@ -148,9 +146,7 @@ def _validate_analyze_command(args: Namespace) -> None:
     if toolbox_timeout is not None and toolbox_timeout <= 0:
         raise ValidationError("fossid-toolbox-timeout must be a positive integer.")
 
-    if getattr(args, "dependency_analysis_only", False) and getattr(
-        args, "blind_scan", False
-    ):
+    if getattr(args, "dependency_analysis_only", False) and getattr(args, "blind_scan", False):
         raise ValidationError(
             "--dependency-analysis-only cannot be combined with --blind-scan "
             "(there is no first-party source scan to hash)."

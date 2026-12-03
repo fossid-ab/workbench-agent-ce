@@ -129,9 +129,7 @@ class TestWaitIfActive:
 class TestErrorPolicy:
     def test_scan_swallows_probe_errors_and_continues(self):
         client = _client()
-        client.status_check.check_extract_archives_status.side_effect = RuntimeError(
-            "extract down"
-        )
+        client.status_check.check_extract_archives_status.side_effect = RuntimeError("extract down")
         client.status_check.check_scan_status.return_value = _idle()
         client.status_check.check_dependency_analysis_status.return_value = _idle()
 
@@ -150,9 +148,7 @@ class TestErrorPolicy:
     )
     def test_read_commands_propagate_timeout(self, preflight):
         client = _client()
-        client.status_check.check_scan_status.side_effect = ProcessTimeoutError(
-            "KB timed out"
-        )
+        client.status_check.check_scan_status.side_effect = ProcessTimeoutError("KB timed out")
 
         with pytest.raises(ProcessTimeoutError, match="KB timed out"):
             preflight(client, "SCAN", _params())

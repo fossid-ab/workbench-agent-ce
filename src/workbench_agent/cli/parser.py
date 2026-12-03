@@ -181,9 +181,7 @@ Examples:
             "(use --path to scope monorepos; --exclude for noise)\n\n"
             "By default those sources are uploaded (regular scan). Pass "
             "--blind-scan to hash with FossID Toolbox instead.\n\n"
-            "Supported ecosystems: "
-            + ", ".join(supported_ecosystems())
-            + "."
+            "Supported ecosystems: " + ", ".join(supported_ecosystems()) + "."
         ),
         formatter_class=RawTextHelpFormatter,
         parents=[
@@ -269,10 +267,7 @@ Examples:
     analyze_parser.add_argument(
         "--da-timeout",
         dest="da_timeout",
-        help=(
-            "Maximum seconds to wait for fossid-toolbox da --pipeline "
-            "(Default: 3600)"
-        ),
+        help=("Maximum seconds to wait for fossid-toolbox da --pipeline " "(Default: 3600)"),
         type=int,
         default=3600,
         metavar="SECONDS",
