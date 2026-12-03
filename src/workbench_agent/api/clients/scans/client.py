@@ -3,8 +3,6 @@
 import logging
 from typing import Any, Dict, List, Literal, Optional, Union
 
-PolicyWarningType = Literal["identifications", "dependencies", "all"]
-
 import requests
 
 from workbench_agent.api.exceptions import ApiError, ScanNotFoundError
@@ -13,6 +11,8 @@ from workbench_agent.api.validation.field_limits import validate_scan_create_dat
 from . import helpers
 
 logger = logging.getLogger("workbench-agent")
+
+PolicyWarningType = Literal["identifications", "dependencies", "all"]
 
 
 class ScansClient:
@@ -361,7 +361,8 @@ class ScansClient:
                 helpers.raise_scan_not_found(scan_code)
             else:
                 raise ApiError(
-                    f"Error getting dependency analysis results for scan '{scan_code}': {error_msg}",
+                    f"Error getting dependency analysis results for scan '{scan_code}': "
+                    f"{error_msg}",
                     details=response,
                 )
 

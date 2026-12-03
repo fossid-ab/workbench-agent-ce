@@ -15,7 +15,6 @@ from workbench_agent.api.exceptions import (
     ApiError,
     CompatibilityError,
     NetworkError,
-    ProjectNotFoundError,
     ScanNotFoundError,
 )
 from workbench_agent.api.utils.scan_type import (

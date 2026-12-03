@@ -322,7 +322,6 @@ class TestAuditorWorkflowPhase2Mutations:
             )
             assert edit_result.get("message")
 
-            done_before = _identifying_done(identification_service, after_restore)
             mark_result = identification_service.mark_as_identified(test_scan_code, path)
             assert mark_result.get("message") or mark_result.get("is_marked_identified")
             after_mark = identification_service.get_identification(test_scan_code, path)

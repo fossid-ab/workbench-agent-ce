@@ -44,15 +44,6 @@ test = [
     "requests>=2.25.1",
 ]
 
-[tool.flake8]
-max-line-length = 100
-# Keep compatible with Black formatting
-extend-ignore = ["E203", "W503"]
-# Tests are allowed a bit more leniency (common in many codebases)
-per-file-ignores = [
-  "tests/**.py:E501,F401,F811",
-]
-
 [tool.black]
 line-length = 100
 target-version = ['py311']

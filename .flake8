@@ -1,0 +1,9 @@
+[flake8]
+max-line-length = 100
+# Keep compatible with Black formatting
+extend-ignore = E203,W503
+exclude = .git,.venv,build,dist,inspiration
+# Tests are allowed a bit more leniency: long fixture strings, imports kept for
+# patching, and imports after sys.path setup.
+per-file-ignores =
+    tests/*:E501,F401,F811,E402

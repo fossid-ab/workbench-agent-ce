@@ -80,7 +80,8 @@ class SBOMValidator:
         file_ext = Path(file_path).suffix.lower()
         if file_ext not in SBOMValidator.SUPPORTED_EXTENSIONS:
             raise ValidationError(
-                f"Unsupported extension '{file_ext}'. Supported extensions: {', '.join(SBOMValidator.SUPPORTED_EXTENSIONS)}"
+                f"Unsupported extension '{file_ext}'. Supported extensions: "
+                f"{', '.join(SBOMValidator.SUPPORTED_EXTENSIONS)}"
             )
 
         logger.debug(f"Validating SBOM file: {file_path}")
@@ -261,7 +262,8 @@ class SBOMValidator:
             schema_version = version_mapping.get(spec_version)
             if not schema_version:
                 raise ValidationError(
-                    f"Unknown CycloneDX version {spec_version}. Supported versions: {', '.join(version_mapping.keys())}"
+                    f"Unknown CycloneDX version {spec_version}. Supported versions: "
+                    f"{', '.join(version_mapping.keys())}"
                 )
 
             # Validate using the official validator for the detected version.
@@ -285,7 +287,9 @@ class SBOMValidator:
             supported_upload_versions = ["1.4", "1.5", "1.6"]
             if spec_version not in supported_upload_versions:
                 raise ValidationError(
-                    f"Valid CycloneDX {spec_version} SBOM detected, but only versions {', '.join(supported_upload_versions)} are supported for import. Please convert your SBOM to a supported version."
+                    f"Valid CycloneDX {spec_version} SBOM detected, but only versions "
+                    f"{', '.join(supported_upload_versions)} are supported for import. Please "
+                    "convert your SBOM to a supported version."
                 )
 
             logger.debug(f"Successfully validated CycloneDX file, version {spec_version}")
@@ -349,7 +353,8 @@ class SBOMValidator:
             supported_versions = {"2.0", "2.1", "2.2", "2.3"}
             if version_str not in supported_versions:
                 raise ValidationError(
-                    f"SPDX {version_str} is not supported. Supported versions: {', '.join(supported_versions)}"
+                    f"SPDX {version_str} is not supported. Supported versions: "
+                    f"{', '.join(supported_versions)}"
                 )
 
             logger.debug(f"Successfully validated SPDX file, version {version_str}")
@@ -463,7 +468,8 @@ class SBOMValidator:
         This method is kept for backward compatibility.
         """
         logger.warning(
-            "This validate_sbom_file method is deprecated. Use the new validate_sbom_file or validate_and_prepare_sbom instead."
+            "This validate_sbom_file method is deprecated. Use the new validate_sbom_file or "
+            "validate_and_prepare_sbom instead."
         )
         format_name, version, metadata, _ = SBOMValidator.validate_sbom_file(file_path)
         return format_name, version, metadata

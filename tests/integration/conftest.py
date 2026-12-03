@@ -264,7 +264,7 @@ def mock_api_post(mocker):
                 import json
 
                 request_payload = json.loads(request_payload)
-            except:
+            except ValueError:
                 request_payload = {"raw_data": request_payload}
 
         # Get response based on the request
@@ -322,7 +322,7 @@ def mock_api_post(mocker):
 
     # Patch requests.Session.post globally for the test
     patcher = patch("requests.Session.post", side_effect=mock_post_side_effect)
-    mock_post = patcher.start()
+    patcher.start()
 
     yield setup_responses  # Provide the setup function to the test
 

@@ -61,11 +61,11 @@ class TestScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN] Step 1: ✓ Scan completed successfully")
+            print("[SCAN] Step 1: ✓ Scan completed successfully")
             scan_created = True
 
             # Step 2: Show Results
-            print(f"[SCAN] Step 2: Showing results")
+            print("[SCAN] Step 2: Showing results")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -90,10 +90,10 @@ class TestScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN] Step 2: ✓ Results displayed successfully")
+            print("[SCAN] Step 2: ✓ Results displayed successfully")
 
             # Step 3: Evaluate Gates
-            print(f"[SCAN] Step 3: Evaluating quality gates")
+            print("[SCAN] Step 3: Evaluating quality gates")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -112,10 +112,10 @@ class TestScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN] Step 3: ✓ Gates evaluated successfully")
+            print("[SCAN] Step 3: ✓ Gates evaluated successfully")
 
             # Step 4: Download Reports (Project Scope)
-            print(f"[SCAN] Step 4: Downloading project-level reports")
+            print("[SCAN] Step 4: Downloading project-level reports")
             project_reports_dir = temp_reports_dir / "project"
             project_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -139,10 +139,10 @@ class TestScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN] Step 4: ✓ Project reports downloaded successfully")
+            print("[SCAN] Step 4: ✓ Project reports downloaded successfully")
 
             # Step 5: Download Reports (Scan Scope)
-            print(f"[SCAN] Step 5: Downloading scan-level reports")
+            print("[SCAN] Step 5: Downloading scan-level reports")
             scan_reports_dir = temp_reports_dir / "scan"
             scan_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -168,8 +168,8 @@ class TestScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN] Step 5: ✓ Scan reports downloaded successfully")
-            print(f"[SCAN] ✓ Complete workflow passed!")
+            print("[SCAN] Step 5: ✓ Scan reports downloaded successfully")
+            print("[SCAN] ✓ Complete workflow passed!")
         finally:
             if scan_created:
                 print(f"\n[SCAN] Cleanup: Deleting scan '{unique_scan_name}'")

@@ -72,11 +72,11 @@ class TestBlindScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[BLIND-SCAN] Step 1: ✓ Blind scan completed successfully")
+            print("[BLIND-SCAN] Step 1: ✓ Blind scan completed successfully")
             scan_created = True
 
             # Step 2: Show Results
-            print(f"[BLIND-SCAN] Step 2: Showing results")
+            print("[BLIND-SCAN] Step 2: Showing results")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -101,10 +101,10 @@ class TestBlindScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[BLIND-SCAN] Step 2: ✓ Results displayed successfully")
+            print("[BLIND-SCAN] Step 2: ✓ Results displayed successfully")
 
             # Step 3: Evaluate Gates
-            print(f"[BLIND-SCAN] Step 3: Evaluating quality gates")
+            print("[BLIND-SCAN] Step 3: Evaluating quality gates")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -123,10 +123,10 @@ class TestBlindScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[BLIND-SCAN] Step 3: ✓ Gates evaluated successfully")
+            print("[BLIND-SCAN] Step 3: ✓ Gates evaluated successfully")
 
             # Step 4: Download Reports (Project Scope)
-            print(f"[BLIND-SCAN] Step 4: Downloading project-level reports")
+            print("[BLIND-SCAN] Step 4: Downloading project-level reports")
             project_reports_dir = temp_reports_dir / "project"
             project_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -179,8 +179,8 @@ class TestBlindScanWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[BLIND-SCAN] Step 5: ✓ Scan reports downloaded successfully")
-            print(f"[BLIND-SCAN] ✓ Complete workflow passed!")
+            print("[BLIND-SCAN] Step 5: ✓ Scan reports downloaded successfully")
+            print("[BLIND-SCAN] ✓ Complete workflow passed!")
         finally:
             if scan_created:
                 print(f"\n[BLIND-SCAN] Cleanup: Deleting scan '{unique_scan_name}'")

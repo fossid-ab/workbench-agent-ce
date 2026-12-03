@@ -68,11 +68,11 @@ class TestScanGitWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN-GIT] Step 1: ✓ Git scan completed successfully")
+            print("[SCAN-GIT] Step 1: ✓ Git scan completed successfully")
             scan_created = True
 
             # Step 2: Show Results
-            print(f"[SCAN-GIT] Step 2: Showing results")
+            print("[SCAN-GIT] Step 2: Showing results")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -97,10 +97,10 @@ class TestScanGitWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN-GIT] Step 2: ✓ Results displayed successfully")
+            print("[SCAN-GIT] Step 2: ✓ Results displayed successfully")
 
             # Step 3: Evaluate Gates
-            print(f"[SCAN-GIT] Step 3: Evaluating quality gates")
+            print("[SCAN-GIT] Step 3: Evaluating quality gates")
             result = subprocess.run(
                 [
                     "workbench-agent",
@@ -119,10 +119,10 @@ class TestScanGitWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN-GIT] Step 3: ✓ Gates evaluated successfully")
+            print("[SCAN-GIT] Step 3: ✓ Gates evaluated successfully")
 
             # Step 4: Download Reports (Project Scope)
-            print(f"[SCAN-GIT] Step 4: Downloading project-level reports")
+            print("[SCAN-GIT] Step 4: Downloading project-level reports")
             project_reports_dir = temp_reports_dir / "project"
             project_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -146,10 +146,10 @@ class TestScanGitWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN-GIT] Step 4: ✓ Project reports downloaded successfully")
+            print("[SCAN-GIT] Step 4: ✓ Project reports downloaded successfully")
 
             # Step 5: Download Reports (Scan Scope)
-            print(f"[SCAN-GIT] Step 5: Downloading scan-level reports")
+            print("[SCAN-GIT] Step 5: Downloading scan-level reports")
             scan_reports_dir = temp_reports_dir / "scan"
             scan_reports_dir.mkdir(parents=True, exist_ok=True)
 
@@ -175,8 +175,8 @@ class TestScanGitWorkflow:
                 f"STDOUT: {result.stdout}\n"
                 f"STDERR: {result.stderr}"
             )
-            print(f"[SCAN-GIT] Step 5: ✓ Scan reports downloaded successfully")
-            print(f"[SCAN-GIT] ✓ Complete workflow passed!")
+            print("[SCAN-GIT] Step 5: ✓ Scan reports downloaded successfully")
+            print("[SCAN-GIT] ✓ Complete workflow passed!")
         finally:
             if scan_created:
                 print(f"\n[SCAN-GIT] Cleanup: Deleting scan '{unique_scan_name}'")

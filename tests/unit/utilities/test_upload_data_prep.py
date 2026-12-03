@@ -318,7 +318,7 @@ def test_create_zip_archive_with_exclusions(
                 "_is_excluded_by_gitignore",
                 side_effect=mock_gitignore_exclude,
             ):
-                result = UploadArchivePrep.create_zip_archive("/source")
+                UploadArchivePrep.create_zip_archive("/source")
 
     # Verify only non-excluded files were added
     assert mock_zip_instance.write.call_count == 2  # Only .py and .txt files
