@@ -246,6 +246,14 @@ class ReportService:
         requested = {p.strip().lower() for p in raw.split(",") if p.strip()}
         removed = {rt for rt in requested if self.is_report_type_removed(rt)}
         for rt in sorted(removed):
+            # A removed type requested for the wrong scope is still a usage
+            # error, not something to skip quietly.
+            allowed = self.report_types_for_scope(scope)
+            if rt not in allowed:
+                raise ValidationError(
+                    f"Report type '{rt}' is not supported for {scope} reports. "
+                    f"Valid types: {', '.join(sorted(allowed))}"
+                )
             logger.warning(f"{self._removed_report_type_message(rt)}; skipping it.")
         requested -= removed
         for rt in requested:
@@ -445,11 +453,13 @@ class ReportService:
         if capabilities.get("supports_vex"):
             if self._is_field_supported("include_vex"):
                 payload_data["include_vex"] = include_vex
-            else:
+            elif not include_vex:
+                # Older servers have no VEX option; only worth a warning when
+                # the caller asked to leave VEX out.
                 logger.warning(
-                    f"include_vex requires Workbench >= "
+                    f"Omitting VEX requires Workbench >= "
                     f"{self.MIN_VERSION_FOR_FIELDS['include_vex']}; "
-                    f"field omitted (server: {self._workbench_version})"
+                    f"option ignored (server: {self._workbench_version})"
                 )
 
         if include_dep_det_info and capabilities.get("supports_dep_det_info"):

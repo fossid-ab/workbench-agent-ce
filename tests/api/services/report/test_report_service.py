@@ -1004,6 +1004,11 @@ class TestFileNoticesRemovedIn263:
     def test_explicit_only_file_notices_returns_empty(self):
         assert _svc("2026.3.0").resolve_report_types("scan", "file-notices") == set()
 
+    def test_explicit_file_notices_wrong_scope_raises(self):
+        """A removed type requested for the wrong scope is still a scope error."""
+        with pytest.raises(ValidationError, match="not supported for project reports"):
+            _svc("2026.3.0").resolve_report_types("project", "file-notices")
+
     def test_explicit_file_notices_before_263(self):
         result = _svc("2026.2.1").resolve_report_types("scan", "file-notices")
         assert result == {"file-notices"}
@@ -1158,3 +1163,23 @@ class TestCycloneDxNotExposedOptions:
         response.headers = {"content-type": "application/json"}
         path = _svc("2026.3.0").save_report(response, str(tmp_path), "scan1", "cyclone_dx")
         assert path.endswith("scan-scan1-cyclone_dx.json")
+
+
+class TestVexOnOlderServers:
+    """Before 2024.3.0 Workbench has no VEX option."""
+
+    def test_no_warning_by_default(self, caplog):
+        with caplog.at_level("WARNING"):
+            payload = _svc("2024.2.0").build_scan_report_payload("s1", "xlsx")
+        assert "include_vex" not in payload
+        assert "VEX" not in caplog.text
+
+    def test_warns_when_omitting(self, caplog):
+        with caplog.at_level("WARNING"):
+            payload = _svc("2024.2.0").build_scan_report_payload("s1", "xlsx", include_vex=False)
+        assert "include_vex" not in payload
+        assert "Omitting VEX requires Workbench >= 2024.3.0" in caplog.text
+
+    def test_sent_on_supported_servers(self):
+        payload = _svc("2024.3.0").build_scan_report_payload("s1", "xlsx", include_vex=False)
+        assert payload["include_vex"] is False
