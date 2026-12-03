@@ -184,6 +184,28 @@ class TestBasicCommandParsing:
         assert parsed.html_abbreviated is True
 
     @pytest.mark.parametrize(
+        "flags,expected",
+        [
+            ([], True),
+            (["--omit-vex"], False),
+            (["--no-include-vex"], False),
+            (["--include-vex"], True),
+        ],
+    )
+    def test_parse_download_reports_vex(self, args, arg_parser, flags, expected):
+        """VEX is included by default; --omit-vex (alias --no-include-vex) leaves it out."""
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        assert arg_parser(base + flags).include_vex is expected
+
+    def test_include_vex_hidden_from_help(self, args, arg_parser, capsys):
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        with pytest.raises(SystemExit):
+            arg_parser(base + ["--help"])
+        help_text = capsys.readouterr().out
+        assert "--omit-vex, --no-include-vex" in help_text
+        assert "--include-vex" not in help_text.replace("--no-include-vex", "")
+
+    @pytest.mark.parametrize(
         "flag",
         [["--cyclonedx-add-file-info"], ["--cyclonedx-format", "xml"]],
     )

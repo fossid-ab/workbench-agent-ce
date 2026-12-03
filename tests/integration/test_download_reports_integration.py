@@ -3,6 +3,8 @@
 import sys
 from unittest.mock import mock_open, patch
 
+import pytest
+
 from workbench_agent.main import main
 
 
@@ -376,6 +378,14 @@ class TestDownloadReports263Options:
             "report_content_type",
         ):
             assert key not in kwargs
+
+    @pytest.mark.parametrize("flags,expected", [([], True), (["--omit-vex"], False)])
+    def test_omit_vex(self, mock_workbench_api, tmp_path, flags, expected):
+        argv = _download_reports_argv(tmp_path, "--report-type", "cyclone_dx", *flags)
+        with patch.object(sys, "argv", argv):
+            assert main() == 0
+        kwargs = mock_workbench_api.reports.run_and_download_report.call_args.kwargs
+        assert kwargs["include_vex"] is expected
 
     def test_nothing_left_to_download_succeeds(self, mock_workbench_api, tmp_path, capsys):
         """Only file-notices requested on 2026.3.0+: resolved set is empty."""

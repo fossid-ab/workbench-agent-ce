@@ -627,10 +627,19 @@ Examples:
         metavar="TEXT",
     )
     gen_opts.add_argument(
-        "--include-vex",
-        help="Include VEX data in CycloneDX/Excel reports (Default: True).",
-        action=argparse.BooleanOptionalAction,
+        "--omit-vex",
+        "--no-include-vex",
+        dest="include_vex",
+        action="store_false",
         default=True,
+        help="Leave VEX data out of cyclone_dx, xlsx and html reports (Default: included).",
+    )
+    # Backwards compatibility: VEX is already included by default.
+    gen_opts.add_argument(
+        "--include-vex",
+        dest="include_vex",
+        action="store_true",
+        help=argparse.SUPPRESS,
     )
     gen_opts.add_argument(
         "--spdx-omit-file-info",

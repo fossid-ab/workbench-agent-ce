@@ -44,3 +44,14 @@ The command SHALL generate `cyclone_dx` reports as JSON and MUST NOT send Workbe
 #### Scenario: CycloneDX report
 - **WHEN** `--report-type cyclone_dx` is used
 - **THEN** the request carries neither `content_type` nor `based_on` and the report is saved with the `.json` extension
+
+### Requirement: Omitting VEX data
+VEX data SHALL be included by default. `--omit-vex`, and its alias `--no-include-vex`, SHALL leave VEX data out of the reports that support it. `--include-vex` MUST still be accepted for backwards compatibility and MUST NOT be shown in help.
+
+#### Scenario: Omit VEX
+- **WHEN** `--report-type cyclone_dx --omit-vex` is used
+- **THEN** the report is requested with `include_vex` set to false
+
+#### Scenario: Legacy include flag
+- **WHEN** `--include-vex` is used
+- **THEN** the command runs with VEX included, as by default

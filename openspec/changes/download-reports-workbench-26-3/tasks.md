@@ -15,6 +15,7 @@
 - [x] 2.3 Show the options in the config display and report summary
 - [x] 2.4 Add `--xlsx-include-dependency-details`, `--xlsx-abbreviated`, `--html-abbreviated`, forwarded only with their report type
 - [x] 2.5 Send the scan content type as `type`; generate CycloneDX as JSON only (no `content_type` or `based_on`)
+- [x] 2.6 Replace `--include-vex` / `--no-include-vex` with `--omit-vex` (alias `--no-include-vex`); keep `--include-vex` accepted but hidden
 
 ## 3. Tests
 
