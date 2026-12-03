@@ -13,14 +13,14 @@
 - [x] 2.1 Add `--spdx-omit-file-info` and `--cyclonedx-version` to `download-reports`
 - [x] 2.2 Forward them from the handler; succeed with a note when no types remain
 - [x] 2.3 Show the options in the config display and report summary
-- [x] 2.4 Add `--xlsx-include-dependency-details`, `--xlsx-abbreviated`, `--html-abbreviated`, `--cyclonedx-format`, forwarded only with their report type
-- [x] 2.5 Send the scan content type as `type`; save CycloneDX XML as `.xml`
+- [x] 2.4 Add `--xlsx-include-dependency-details`, `--xlsx-abbreviated`, `--html-abbreviated`, forwarded only with their report type
+- [x] 2.5 Send the scan content type as `type`; generate CycloneDX as JSON only (no `content_type` or `based_on`)
 
 ## 3. Tests
 
 - [x] 3.1 Report service tests for the removed type, both options, and version gating
 - [x] 3.2 Parser and integration tests for the flags and the empty selection
-- [x] 3.3 Tests for the content type field per scope, CycloneDX format and basis, and the XML extension
+- [x] 3.3 Tests for the content type field per scope, and that CycloneDX `content_type` and `based_on` are never sent
 - [x] 3.4 Functional tests that generate every report type and each report option against a live Workbench, run by a dedicated `report-tests.yml` workflow
 - [ ] 3.5 Run the report functional tests against Workbench 2026.3.0 and an older server
 

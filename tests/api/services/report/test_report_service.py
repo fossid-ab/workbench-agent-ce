@@ -1139,57 +1139,22 @@ class TestReportContentType:
             _svc("2026.3.0").build_scan_report_payload("s1", "xlsx", report_content_type="short")
 
 
-class TestCycloneDxContentOptions:
-    """CycloneDX content_type (JSON/XML)."""
+class TestCycloneDxNotExposedOptions:
+    """CycloneDX reports are JSON and components-only."""
 
-    @pytest.mark.parametrize("scope", ["scan", "project"])
-    def test_sent_when_set(self, scope):
-        svc = _svc("2026.2.1")
-        build = (
-            svc.build_scan_report_payload if scope == "scan" else svc.build_project_report_payload
-        )
-        payload = build("c1", "cyclone_dx", content_type="xml")
-        assert payload["content_type"] == "XML"
-        assert "based_on" not in payload
+    @pytest.mark.parametrize("kwarg", ["content_type", "based_on"])
+    def test_not_accepted(self, kwarg):
+        with pytest.raises(TypeError):
+            _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx", **{kwarg: "x"})
 
-    def test_not_sent_by_default(self):
+    def test_not_sent(self):
         payload = _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx")
         assert "content_type" not in payload
         assert "based_on" not in payload
 
-    def test_ignored_for_other_types(self):
-        payload = _svc("2026.3.0").build_scan_report_payload("s1", "xlsx", content_type="XML")
-        assert "content_type" not in payload
-
-    def test_invalid_format_raises(self):
-        with pytest.raises(ValidationError, match="format"):
-            _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx", content_type="yaml")
-
-    def test_based_on_not_accepted(self):
-        """CycloneDX reports are components-only; based_on is not exposed."""
-        with pytest.raises(TypeError):
-            _svc("2026.3.0").build_scan_report_payload(
-                "s1", "cyclone_dx", based_on="based_on_files"
-            )
-
-    @pytest.mark.parametrize("content_type,ext", [("XML", "xml"), ("JSON", None), (None, None)])
-    def test_xml_saved_with_xml_extension(self, content_type, ext):
-        svc = _svc("2026.3.0")
-        svc._scans.generate_report.return_value = 7
-        opts = {"content_type": content_type} if content_type else {}
-        with (
-            patch.object(svc, "check_scan_report_status"),
-            patch.object(svc, "download_scan_report"),
-            patch.object(svc, "save_report", return_value="/o/f") as save,
-        ):
-            svc.run_and_download_report("scan", "cyclone_dx", "/o", "n", scan_code="s", **opts)
-        assert save.call_args.kwargs["extension"] == ext
-
-    def test_save_report_uses_extension(self, tmp_path):
+    def test_saved_as_json(self, tmp_path):
         response = MagicMock(spec=requests.Response)
-        response.content = b"<bom/>"
-        response.headers = {"content-type": "application/xml"}
-        path = _svc("2026.3.0").save_report(
-            response, str(tmp_path), "scan1", "cyclone_dx", extension="xml"
-        )
-        assert path.endswith("scan-scan1-cyclone_dx.xml")
+        response.content = b"{}"
+        response.headers = {"content-type": "application/json"}
+        path = _svc("2026.3.0").save_report(response, str(tmp_path), "scan1", "cyclone_dx")
+        assert path.endswith("scan-scan1-cyclone_dx.json")

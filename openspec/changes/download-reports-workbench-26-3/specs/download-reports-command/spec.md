@@ -38,9 +38,9 @@ On Workbench 2026.3.0 or later, `file-notices` SHALL NOT be requested. `--report
 - **WHEN** `--report-type xlsx,html --xlsx-abbreviated` is used for a scan
 - **THEN** the `xlsx` report is requested abbreviated and the `html` report is requested in full
 
-### Requirement: CycloneDX format and file information
-`--cyclonedx-format` SHALL select JSON or XML output for `cyclone_dx` and MUST be forwarded only when set. The command MUST NOT send `based_on`: CycloneDX reports describe components only. A CycloneDX XML report MUST be saved with the `.xml` extension.
+### Requirement: CycloneDX reports are JSON and components-only
+The command SHALL generate `cyclone_dx` reports as JSON and MUST NOT send Workbench's `content_type` or `based_on` options: Workbench's CycloneDX XML is not valid CycloneDX XML, and CycloneDX reports describe components only.
 
-#### Scenario: CycloneDX XML
-- **WHEN** `--report-type cyclone_dx --cyclonedx-format xml` is used
-- **THEN** the report is requested as XML and saved with the `.xml` extension
+#### Scenario: CycloneDX report
+- **WHEN** `--report-type cyclone_dx` is used
+- **THEN** the request carries neither `content_type` nor `based_on` and the report is saved with the `.json` extension

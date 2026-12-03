@@ -36,9 +36,6 @@ def _report_type_options(report_type: str, params: argparse.Namespace) -> dict:
         cyclonedx_version = getattr(params, "cyclonedx_version", None)
         if cyclonedx_version is not None:
             opts["cdx_spec_version"] = cyclonedx_version
-        cyclonedx_format = getattr(params, "cyclonedx_format", None)
-        if cyclonedx_format is not None:
-            opts["content_type"] = cyclonedx_format.upper()
     if report_type == "xlsx":
         if getattr(params, "xlsx_include_dependency_details", False):
             opts["include_dep_det_info"] = True

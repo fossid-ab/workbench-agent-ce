@@ -59,7 +59,6 @@ class ReportService:
     REMOVED_IN_VERSION_FOR_REPORT_TYPES = report_definitions.REMOVED_IN_VERSION_FOR_REPORT_TYPES
     CDX_SPEC_VERSIONS = report_definitions.CDX_SPEC_VERSIONS
     REPORT_CONTENT_TYPES = report_definitions.REPORT_CONTENT_TYPES
-    CDX_CONTENT_TYPES = report_definitions.CDX_CONTENT_TYPES
     EXTENSION_MAP = report_definitions.EXTENSION_MAP
 
     def __init__(
@@ -277,7 +276,6 @@ class ReportService:
         report_content_type: Optional[str] = None,
         include_file_info: Optional[bool] = None,
         cdx_spec_version: Optional[str] = None,
-        content_type: Optional[str] = None,
     ) -> None:
         """
         Validate that parameters are supported by the report type.
@@ -296,7 +294,6 @@ class ReportService:
             report_content_type: Excel report content type
             include_file_info: SPDX file-level info flag (None = default)
             cdx_spec_version: CycloneDX specification version
-            content_type: CycloneDX output format (JSON or XML)
 
         Raises:
             ValidationError: If an option has a value Workbench does not accept
@@ -310,11 +307,6 @@ class ReportService:
             raise ValidationError(
                 f"Invalid report content type '{report_content_type}'. "
                 f"Expected one of: {', '.join(self.REPORT_CONTENT_TYPES)}"
-            )
-        if content_type is not None and content_type.upper() not in self.CDX_CONTENT_TYPES:
-            raise ValidationError(
-                f"Invalid CycloneDX format '{content_type}'. "
-                f"Expected one of: {', '.join(self.CDX_CONTENT_TYPES)}"
             )
 
         capabilities = self._report_capabilities(report_type)
@@ -367,12 +359,6 @@ class ReportService:
         if cdx_spec_version is not None and not capabilities.get("supports_cdx_spec_version"):
             logger.debug(
                 f"cdx_spec_version is only supported for CycloneDX reports, "
-                f"ignoring for '{report_type}'"
-            )
-
-        if content_type is not None and not capabilities.get("supports_cdx_content_options"):
-            logger.warning(
-                f"content_type is only supported for CycloneDX reports, "
                 f"ignoring for '{report_type}'"
             )
 
@@ -444,7 +430,6 @@ class ReportService:
         report_content_type: Optional[str] = None,
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
-        content_type: Optional[str] = None,
     ) -> None:
         """Mutates ``payload_data`` with optional fields when supported."""
         if selection_type and capabilities.get("supports_selection_type"):
@@ -503,9 +488,6 @@ class ReportService:
                     f"(it produces CycloneDX {self.CDX_SPEC_VERSIONS[0]})."
                 )
 
-        if content_type and capabilities.get("supports_cdx_content_options"):
-            payload_data["content_type"] = content_type.upper()
-
     def _build_payload(
         self,
         scope: str,
@@ -521,7 +503,6 @@ class ReportService:
         async_mode: Optional[bool] = None,
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
-        content_type: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Shared scan/project report payload builder.
@@ -555,7 +536,6 @@ class ReportService:
             report_content_type=report_content_type,
             include_file_info=include_file_info if include_file_info is not True else None,
             cdx_spec_version=cdx_spec_version,
-            content_type=content_type,
         )
 
         capabilities = self._report_capabilities(report_type)
@@ -596,7 +576,6 @@ class ReportService:
             report_content_type=report_content_type,
             include_file_info=include_file_info,
             cdx_spec_version=cdx_spec_version,
-            content_type=content_type,
         )
 
         # Scan reports read the content type from ``type``; project reports
@@ -620,7 +599,6 @@ class ReportService:
         include_dep_det_info: bool = False,
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
-        content_type: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Build payload for project report generation.
@@ -639,7 +617,6 @@ class ReportService:
                 out (Workbench >= 2026.3.0)
             cdx_spec_version: CycloneDX only; "1.5", "1.6" or "1.7"
                 (Workbench >= 2026.3.0). None uses the server default (1.5).
-            content_type: CycloneDX only; "JSON" (server default) or "XML"
 
         Returns:
             Dict containing the request payload data
@@ -659,7 +636,6 @@ class ReportService:
             report_content_type=report_content_type,
             include_file_info=include_file_info,
             cdx_spec_version=cdx_spec_version,
-            content_type=content_type,
         )
 
     def build_scan_report_payload(
@@ -675,7 +651,6 @@ class ReportService:
         async_mode: Optional[bool] = None,
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
-        content_type: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Build payload for scan report generation.
@@ -695,7 +670,6 @@ class ReportService:
                 out (Workbench >= 2026.3.0)
             cdx_spec_version: CycloneDX only; "1.5", "1.6" or "1.7"
                 (Workbench >= 2026.3.0). None uses the server default (1.5).
-            content_type: CycloneDX only; "JSON" (server default) or "XML"
 
         Returns:
             Dict containing the request payload data
@@ -716,7 +690,6 @@ class ReportService:
             async_mode=async_mode,
             include_file_info=include_file_info,
             cdx_spec_version=cdx_spec_version,
-            content_type=content_type,
         )
 
     # ===== REPORT GENERATION METHODS =====
@@ -816,7 +789,6 @@ class ReportService:
             "async_mode",
             "include_file_info",
             "cdx_spec_version",
-            "content_type",
         }
         return {k: v for k, v in options.items() if k in allowed}
 
@@ -930,20 +902,12 @@ class ReportService:
             else:
                 response = self.generate_scan_report(scan_code, report_type, **opts)
 
-        extension = None
-        if (
-            self._report_capabilities(report_type).get("supports_cdx_content_options")
-            and str(opts.get("content_type") or "").upper() == "XML"
-        ):
-            extension = "xml"
-
         return self.save_report(
             response,
             output_dir,
             name_component,
             report_type,
             scope=scope,
-            extension=extension,
         )
 
     # ===== REPORT DOWNLOAD AND SAVE METHODS =====
@@ -1126,7 +1090,6 @@ class ReportService:
         name_component: str,
         report_type: str,
         scope: str = "scan",
-        extension: Optional[str] = None,
     ) -> str:
         """
         Save report content to disk with proper formatting.
@@ -1137,8 +1100,6 @@ class ReportService:
             name_component: Name component (scan/project name)
             report_type: Type of report (xlsx, spdx, etc.)
             scope: Either "scan" or "project"
-            extension: File extension for downloaded reports; defaults to
-                the report type's (e.g. "xml" for CycloneDX XML)
 
         Returns:
             str: Path to saved file
@@ -1171,7 +1132,7 @@ class ReportService:
             safe_name = re.sub(r"[^\w\-]+", "_", name_component)
             safe_scope = scope
             safe_type = re.sub(r"[^\w\-]+", "_", report_type)
-            ext = extension or self.EXTENSION_MAP.get(report_type.lower(), "txt")
+            ext = self.EXTENSION_MAP.get(report_type.lower(), "txt")
             filename = f"{safe_scope}-{safe_name}-{safe_type}.{ext}"
 
             logger.debug(f"Generated filename: {filename}")

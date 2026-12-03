@@ -7,8 +7,6 @@ Used by ReportService and other callers that need capability metadata.
 from typing import Any, Dict
 
 # ``capabilities``: which optional generate parameters apply for this type.
-# ``supports_cdx_content_options`` covers the CycloneDX ``content_type``
-# (output format).
 REPORT_DEFS: Dict[str, Dict[str, Any]] = {
     "html": {
         "scopes": frozenset({"scan"}),
@@ -22,7 +20,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": True,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "dynamic_top_matched_components": {
@@ -37,7 +34,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "string_match": {
@@ -52,7 +48,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "file-notices": {
@@ -67,7 +62,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "component-notices": {
@@ -82,7 +76,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "aggregated-notices": {
@@ -97,7 +90,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "xlsx": {
@@ -112,7 +104,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": True,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "spdx": {
@@ -127,7 +118,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": True,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "spdx_lite": {
@@ -142,7 +132,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": False,
-            "supports_cdx_content_options": False,
         },
     },
     "cyclone_dx": {
@@ -157,7 +146,6 @@ REPORT_DEFS: Dict[str, Dict[str, Any]] = {
             "supports_report_content_type": False,
             "supports_file_info": False,
             "supports_cdx_spec_version": True,
-            "supports_cdx_content_options": True,
         },
     },
 }
@@ -203,10 +191,11 @@ CDX_SPEC_VERSIONS: tuple[str, ...] = ("1.5", "1.6", "1.7")
 # ``report_content_type`` for project reports.
 REPORT_CONTENT_TYPES: tuple[str, ...] = ("default", "abbreviated")
 
-# CycloneDX ``content_type`` (output format; Workbench default JSON).
-# CycloneDX reports describe components only; file-level information is not
-# part of them, so ``based_on`` is deliberately not exposed.
-CDX_CONTENT_TYPES: tuple[str, ...] = ("JSON", "XML")
+# CycloneDX reports are generated as JSON. Workbench's ``content_type`` (XML)
+# and ``based_on`` (file-level information) are deliberately not exposed:
+# its XML output is not valid CycloneDX XML (a generic encoding of the JSON
+# model under a <response> root), and CycloneDX reports describe components
+# only.
 
 # File extension mapping for saving reports
 EXTENSION_MAP: Dict[str, str] = {

@@ -82,10 +82,6 @@ def _format_report_parameters(
         cdx_version = getattr(params, "cyclonedx_version", None)
         param_parts.append(f"CycloneDX Version: {cdx_version or '1.5 (server default)'}")
 
-    if capabilities.get("supports_cdx_content_options"):
-        cdx_format = getattr(params, "cyclonedx_format", None) or "json"
-        param_parts.append(f"Format: {cdx_format.upper()}")
-
     if param_parts:
         return " (" + ", ".join(param_parts) + ")"
     return ""

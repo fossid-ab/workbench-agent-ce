@@ -651,12 +651,6 @@ Examples:
         metavar="VERSION",
     )
     gen_opts.add_argument(
-        "--cyclonedx-format",
-        help="Output format for cyclone_dx reports (Default: json).",
-        choices=["json", "xml"],
-        metavar="FORMAT",
-    )
-    gen_opts.add_argument(
         "--xlsx-include-dependency-details",
         help=(
             "Add the dependency path column to the Dependency Analysis sheet "
