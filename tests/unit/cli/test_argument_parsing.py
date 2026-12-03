@@ -1,3 +1,4 @@
+import pytest
 """Test basic argument parsing functionality."""
 
 import os
@@ -134,6 +135,72 @@ class TestBasicCommandParsing:
         assert parsed.scan_name == "TestScan"
         assert parsed.report_type == "ALL"  # Default
         assert parsed.report_save_path == "."  # Default
+
+    def test_parse_download_reports_26_3_options_default(self, args, arg_parser):
+        """SPDX file info and CycloneDX version default to server behaviour."""
+        cmd_args = (
+            args()
+            .download_reports(scope="scan")
+            .project_name("TestProject")
+            .scan_name("TestScan")
+            .build()
+        )
+        parsed = arg_parser(cmd_args)
+
+        assert parsed.spdx_omit_file_info is False
+        assert parsed.cyclonedx_version is None
+
+    def test_parse_download_reports_26_3_options(self, args, arg_parser):
+        """--spdx-omit-file-info and --cyclonedx-version are parsed."""
+        cmd_args = (
+            args()
+            .download_reports(scope="project")
+            .project_name("TestProject")
+            .build()
+        ) + ["--spdx-omit-file-info", "--cyclonedx-version", "1.7"]
+        parsed = arg_parser(cmd_args)
+
+        assert parsed.spdx_omit_file_info is True
+        assert parsed.cyclonedx_version == "1.7"
+
+    def test_parse_download_reports_report_type_options(self, args, arg_parser):
+        """Report-type-specific flags default off and parse when given."""
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        parsed = arg_parser(base)
+        assert parsed.cyclonedx_format is None
+        assert parsed.cyclonedx_add_file_info is False
+        assert parsed.xlsx_include_dependency_details is False
+        assert parsed.xlsx_abbreviated is False
+        assert parsed.html_abbreviated is False
+
+        parsed = arg_parser(
+            base
+            + [
+                "--cyclonedx-format",
+                "xml",
+                "--cyclonedx-add-file-info",
+                "--xlsx-include-dependency-details",
+                "--xlsx-abbreviated",
+                "--html-abbreviated",
+            ]
+        )
+        assert parsed.cyclonedx_format == "xml"
+        assert parsed.cyclonedx_add_file_info is True
+        assert parsed.xlsx_include_dependency_details is True
+        assert parsed.xlsx_abbreviated is True
+        assert parsed.html_abbreviated is True
+
+    def test_parse_download_reports_rejects_unknown_cyclonedx_format(self, args, arg_parser):
+        cmd_args = args().download_reports(scope="project").project_name("P").build()
+        with pytest.raises(SystemExit):
+            arg_parser(cmd_args + ["--cyclonedx-format", "yaml"])
+
+    def test_parse_download_reports_rejects_unknown_cyclonedx_version(self, args, arg_parser):
+        cmd_args = (
+            args().download_reports(scope="project").project_name("TestProject").build()
+        ) + ["--cyclonedx-version", "1.4"]
+        with pytest.raises(SystemExit):
+            arg_parser(cmd_args)
 
     def test_parse_download_reports_project_scope(self, args, arg_parser):
         """Test download-reports with project scope."""

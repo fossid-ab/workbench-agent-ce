@@ -51,7 +51,7 @@ def report_service(
         mock_scans_client,
         mock_downloads_client,
         status_check_service=mock_status_check,
-        workbench_version="25.1.0",
+        workbench_version="2025.1.0",
     )
 
 
@@ -462,7 +462,8 @@ class TestBuildScanReportPayload:
             "selection_view": "detailed",
             "include_vex": False,
             "include_dep_det_info": True,
-            "report_content_type": "abbreviated",
+            # Scan reports read the content type from ``type``.
+            "type": "abbreviated",
         }
         assert result == expected
 
@@ -784,24 +785,26 @@ class TestReportParameterValidation:
         assert payload["report_content_type"] == "abbreviated"
 
     def test_scan_excel_report_content_type(self, report_service):
-        """Test that scan Excel reports support report_content_type."""
+        """Scan Excel reports send the content type as ``type``."""
         payload = report_service.build_scan_report_payload(
             scan_code="scan123",
             report_type="xlsx",
             report_content_type="abbreviated",
         )
 
-        assert payload["report_content_type"] == "abbreviated"
+        assert payload["type"] == "abbreviated"
+        assert "report_content_type" not in payload
 
     def test_scan_html_report_content_type(self, report_service):
-        """Test that scan HTML reports support report_content_type."""
+        """Scan HTML reports send the content type as ``type``."""
         payload = report_service.build_scan_report_payload(
             scan_code="scan123",
             report_type="html",
             report_content_type="abbreviated",
         )
 
-        assert payload["report_content_type"] == "abbreviated"
+        assert payload["type"] == "abbreviated"
+        assert "report_content_type" not in payload
 
 
 class TestReportVersionGating:
@@ -816,7 +819,7 @@ class TestReportVersionGating:
             MagicMock(),
             MagicMock(),
             status_check_service=MagicMock(),
-            workbench_version="24.3.2",
+            workbench_version="2024.3.2",
         )
         with pytest.raises(ValidationError, match="aggregated-notices"):
             svc.validate_report_type("aggregated-notices", "scan")
@@ -830,7 +833,7 @@ class TestReportVersionGating:
             MagicMock(),
             MagicMock(),
             status_check_service=MagicMock(),
-            workbench_version="24.3.2",
+            workbench_version="2024.3.2",
         )
         payload = svc.build_scan_report_payload(
             scan_code="s1",
@@ -865,9 +868,9 @@ class TestResolveReportTypes:
             MagicMock(),
             MagicMock(),
             status_check_service=MagicMock(),
-            workbench_version="24.0.0",
+            workbench_version="2024.1.0",
         )
-        result = svc.resolve_report_types("scan", "ALL", server_version="24.0.0")
+        result = svc.resolve_report_types("scan", "ALL", server_version="2024.1.0")
         assert "aggregated-notices" not in result
         assert "html" in result
 
@@ -933,7 +936,7 @@ class TestRunAndDownloadReport:
             MagicMock(),
             MagicMock(),
             status_check_service=None,
-            workbench_version="25.1.0",
+            workbench_version="2025.1.0",
         )
         with pytest.raises(RuntimeError, match="status_check_service"):
             svc.run_and_download_report(
@@ -962,3 +965,231 @@ class TestRunAndDownloadReport:
         assert path == "/o/f.txt"
         mock_scans_client.notice_extract_run.assert_called_once()
         mock_scans_client.notice_extract_download.assert_called_once()
+
+
+# --- Workbench 2026.3.0 report changes ---
+def _svc(version: str) -> ReportService:
+    return ReportService(
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        status_check_service=MagicMock(),
+        workbench_version=version,
+    )
+
+
+class TestFileNoticesRemovedIn263:
+    """file-notices is not available from Workbench 2026.3.0."""
+
+    @pytest.mark.parametrize("version", ["2026.3.0", "2026.3.1", "2027.1.0"])
+    def test_all_skips_file_notices(self, version):
+        result = _svc(version).resolve_report_types("scan", "ALL")
+        assert "file-notices" not in result
+        assert {"component-notices", "aggregated-notices", "html"} <= result
+
+    def test_all_keeps_file_notices_before_263(self):
+        result = _svc("2026.2.1").resolve_report_types("scan", "ALL")
+        assert "file-notices" in result
+
+    def test_all_keeps_file_notices_when_version_unknown(self):
+        result = _svc("").resolve_report_types("scan", "ALL")
+        assert "file-notices" in result
+
+    def test_explicit_file_notices_is_dropped_not_raised(self, caplog):
+        with caplog.at_level("WARNING"):
+            result = _svc("2026.3.0").resolve_report_types("scan", "file-notices,html")
+        assert result == {"html"}
+        assert "file-notices" in caplog.text
+
+    def test_explicit_only_file_notices_returns_empty(self):
+        assert _svc("2026.3.0").resolve_report_types("scan", "file-notices") == set()
+
+    def test_explicit_file_notices_before_263(self):
+        result = _svc("2026.2.1").resolve_report_types("scan", "file-notices")
+        assert result == {"file-notices"}
+
+    def test_validate_raises_on_263(self):
+        with pytest.raises(ValidationError, match="file-notices"):
+            _svc("2026.3.0").validate_report_type("file-notices", "scan")
+
+    def test_run_and_download_raises_without_calling_api(self):
+        svc = _svc("2026.3.0")
+        with pytest.raises(ValidationError, match="file-notices"):
+            svc.run_and_download_report("scan", "file-notices", "/o", "n", scan_code="s")
+        svc._scans.notice_extract_run.assert_not_called()
+
+
+class TestSpdxIncludeFileInfo:
+    """include_file_info (SPDX only, Workbench 2026.3.0+)."""
+
+    @pytest.mark.parametrize("scope", ["scan", "project"])
+    def test_opt_out_sent_on_263(self, scope):
+        svc = _svc("2026.3.0")
+        build = (
+            svc.build_scan_report_payload if scope == "scan" else svc.build_project_report_payload
+        )
+        payload = build("c1", "spdx", include_file_info=False)
+        assert payload["include_file_info"] is False
+
+    def test_default_not_sent(self):
+        payload = _svc("2026.3.0").build_scan_report_payload("s1", "spdx")
+        assert "include_file_info" not in payload
+
+    def test_opt_out_refused_before_263(self):
+        """2026.2 ignores the field and would still write file-level data."""
+        with pytest.raises(ValidationError, match="2026.3.0"):
+            _svc("2026.2.1").build_scan_report_payload("s1", "spdx", include_file_info=False)
+
+    def test_default_allowed_before_263(self):
+        payload = _svc("2026.2.1").build_scan_report_payload("s1", "spdx")
+        assert "include_file_info" not in payload
+
+    @pytest.mark.parametrize("report_type", ["spdx_lite", "xlsx", "cyclone_dx"])
+    def test_ignored_for_other_types(self, report_type):
+        payload = _svc("2026.3.0").build_scan_report_payload(
+            "s1", report_type, include_file_info=False
+        )
+        assert "include_file_info" not in payload
+
+    def test_passed_through_run_and_download(self):
+        svc = _svc("2026.3.0")
+        svc._scans.generate_report.return_value = 7
+        with (
+            patch.object(svc, "check_scan_report_status"),
+            patch.object(svc, "download_scan_report"),
+            patch.object(svc, "save_report", return_value="/o/f"),
+        ):
+            svc.run_and_download_report(
+                "scan", "spdx", "/o", "n", scan_code="s", include_file_info=False
+            )
+        payload = svc._scans.generate_report.call_args[0][0]
+        assert payload["include_file_info"] is False
+
+
+class TestCycloneDxSpecVersion:
+    """cdx_spec_version (CycloneDX only, Workbench 2026.3.0+)."""
+
+    @pytest.mark.parametrize("scope", ["scan", "project"])
+    @pytest.mark.parametrize("cdx", ["1.5", "1.6", "1.7"])
+    def test_sent_on_263(self, scope, cdx):
+        svc = _svc("2026.3.0")
+        build = (
+            svc.build_scan_report_payload if scope == "scan" else svc.build_project_report_payload
+        )
+        payload = build("c1", "cyclone_dx", cdx_spec_version=cdx)
+        assert payload["cdx_spec_version"] == cdx
+
+    def test_default_not_sent(self):
+        payload = _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx")
+        assert "cdx_spec_version" not in payload
+
+    @pytest.mark.parametrize("cdx", ["1.6", "1.7"])
+    def test_newer_version_refused_before_263(self, cdx):
+        with pytest.raises(ValidationError, match="2026.3.0"):
+            _svc("2026.2.1").build_scan_report_payload("s1", "cyclone_dx", cdx_spec_version=cdx)
+
+    def test_1_5_allowed_before_263_without_sending(self):
+        """Older servers always produce 1.5, so asking for it is fine."""
+        payload = _svc("2026.2.1").build_scan_report_payload(
+            "s1", "cyclone_dx", cdx_spec_version="1.5"
+        )
+        assert "cdx_spec_version" not in payload
+
+    def test_ignored_for_other_types(self):
+        payload = _svc("2026.3.0").build_scan_report_payload("s1", "spdx", cdx_spec_version="1.7")
+        assert "cdx_spec_version" not in payload
+
+    def test_invalid_version_raises(self):
+        with pytest.raises(ValidationError, match="CycloneDX version"):
+            _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx", cdx_spec_version="1.4")
+
+
+class TestReportContentType:
+    """report_content_type: ``type`` for scan, ``report_content_type`` for project."""
+
+    @pytest.mark.parametrize("report_type", ["xlsx", "html"])
+    def test_scan_sends_type(self, report_type):
+        payload = _svc("2026.3.0").build_scan_report_payload(
+            "s1", report_type, report_content_type="abbreviated"
+        )
+        assert payload["type"] == "abbreviated"
+        assert "report_content_type" not in payload
+
+    def test_project_sends_report_content_type(self):
+        payload = _svc("2026.3.0").build_project_report_payload(
+            "p1", "xlsx", report_content_type="abbreviated"
+        )
+        assert payload["report_content_type"] == "abbreviated"
+        assert "type" not in payload
+
+    def test_not_sent_by_default(self):
+        payload = _svc("2026.3.0").build_scan_report_payload("s1", "xlsx")
+        assert "type" not in payload
+        assert "report_content_type" not in payload
+
+    def test_ignored_for_unsupported_type(self):
+        payload = _svc("2026.3.0").build_scan_report_payload(
+            "s1", "spdx", report_content_type="abbreviated"
+        )
+        assert "type" not in payload
+        assert "report_content_type" not in payload
+
+    def test_invalid_value_raises(self):
+        with pytest.raises(ValidationError, match="content type"):
+            _svc("2026.3.0").build_scan_report_payload("s1", "xlsx", report_content_type="short")
+
+
+class TestCycloneDxContentOptions:
+    """CycloneDX content_type (JSON/XML) and based_on."""
+
+    @pytest.mark.parametrize("scope", ["scan", "project"])
+    def test_sent_when_set(self, scope):
+        svc = _svc("2026.2.1")
+        build = (
+            svc.build_scan_report_payload if scope == "scan" else svc.build_project_report_payload
+        )
+        payload = build("c1", "cyclone_dx", content_type="xml", based_on="based_on_files")
+        assert payload["content_type"] == "XML"
+        assert payload["based_on"] == "based_on_files"
+
+    def test_not_sent_by_default(self):
+        payload = _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx")
+        assert "content_type" not in payload
+        assert "based_on" not in payload
+
+    def test_ignored_for_other_types(self):
+        payload = _svc("2026.3.0").build_scan_report_payload(
+            "s1", "xlsx", content_type="XML", based_on="based_on_files"
+        )
+        assert "content_type" not in payload
+        assert "based_on" not in payload
+
+    @pytest.mark.parametrize(
+        "kwargs,match",
+        [({"content_type": "yaml"}, "format"), ({"based_on": "files"}, "based_on")],
+    )
+    def test_invalid_values_raise(self, kwargs, match):
+        with pytest.raises(ValidationError, match=match):
+            _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx", **kwargs)
+
+    @pytest.mark.parametrize("content_type,ext", [("XML", "xml"), ("JSON", None), (None, None)])
+    def test_xml_saved_with_xml_extension(self, content_type, ext):
+        svc = _svc("2026.3.0")
+        svc._scans.generate_report.return_value = 7
+        opts = {"content_type": content_type} if content_type else {}
+        with (
+            patch.object(svc, "check_scan_report_status"),
+            patch.object(svc, "download_scan_report"),
+            patch.object(svc, "save_report", return_value="/o/f") as save,
+        ):
+            svc.run_and_download_report("scan", "cyclone_dx", "/o", "n", scan_code="s", **opts)
+        assert save.call_args.kwargs["extension"] == ext
+
+    def test_save_report_uses_extension(self, tmp_path):
+        response = MagicMock(spec=requests.Response)
+        response.content = b"<bom/>"
+        response.headers = {"content-type": "application/xml"}
+        path = _svc("2026.3.0").save_report(
+            response, str(tmp_path), "scan1", "cyclone_dx", extension="xml"
+        )
+        assert path.endswith("scan-scan1-cyclone_dx.xml")
