@@ -28,7 +28,7 @@ class ResolvedTargets:
 
 
 def target_label(
-    params: argparse.Namespace,
+    params: Optional[argparse.Namespace],
     entity: Literal["project", "scan"],
 ) -> str:
     """Human-readable label for terminal output (name preferred over code)."""

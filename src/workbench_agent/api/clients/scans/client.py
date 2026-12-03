@@ -62,7 +62,6 @@ class ScansClient:
             logger.warning("API returned success for list_scans but no 'data' key found.")
             return []
         helpers.raise_on_failed_response(response, error_context="Failed to list scans")
-        return []
 
     def get_information(self, scan_code: str) -> Dict[str, Any]:
         """

@@ -1,7 +1,7 @@
 """Scans API error handling and response normalization."""
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, NoReturn, Optional
 
 from workbench_agent.api.exceptions import ApiError, ScanNotFoundError
 
@@ -23,7 +23,7 @@ def is_scan_not_found(error_msg: str) -> bool:
     return any(marker in error_msg for marker in SCAN_NOT_FOUND_MARKERS)
 
 
-def raise_scan_not_found(scan_code: str) -> None:
+def raise_scan_not_found(scan_code: str) -> NoReturn:
     raise ScanNotFoundError(f"Scan '{scan_code}' not found")
 
 
@@ -31,7 +31,7 @@ def raise_on_failed_response(
     response: Dict[str, Any],
     *,
     error_context: str,
-) -> None:
+) -> NoReturn:
     error_msg = response.get("error", f"Unexpected response: {response}")
     raise ApiError(f"{error_context}: {error_msg}", details=response)
 

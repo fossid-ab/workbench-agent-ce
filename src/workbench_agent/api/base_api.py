@@ -3,7 +3,7 @@ import logging
 import os
 from typing import cast
 
-import requests  # type: ignore[import-untyped]
+import requests
 
 from workbench_agent.api.exceptions import (
     ApiError,
@@ -201,9 +201,10 @@ class BaseAPI:
         except requests.exceptions.ConnectionError as e:
             raise NetworkError(f"Connection error: {e}")
         except requests.exceptions.HTTPError as e:
-            if e.response.status_code == 401:
+            status_code = e.response.status_code if e.response is not None else None
+            if status_code == 401:
                 raise AuthenticationError("Invalid credentials or expired token")
-            raise NetworkError(f"HTTP error {e.response.status_code}: {e}")
+            raise NetworkError(f"HTTP error {status_code}: {e}")
         except Exception as e:
             if isinstance(e, (ApiError, AuthenticationError, NetworkError)):
                 raise

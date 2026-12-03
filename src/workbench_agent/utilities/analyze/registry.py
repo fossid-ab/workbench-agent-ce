@@ -11,7 +11,7 @@ import logging
 import os
 from argparse import ArgumentParser, Namespace, _ArgumentGroup
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from workbench_agent.exceptions import ValidationError
 from workbench_agent.utilities.analyze.first_party import FirstPartyStrategy
@@ -54,8 +54,8 @@ class AnalyzeEcosystem:
         if self.prepare is not None:
             self.prepare(params)
 
-    def pipeline_kwargs(self, params: Namespace) -> Dict[str, object]:
-        kwargs: Dict[str, object] = {"ecosystem": self.name}
+    def pipeline_kwargs(self, params: Namespace) -> Dict[str, Any]:
+        kwargs: Dict[str, Any] = {"ecosystem": self.name}
         for attr in self.pipeline_attrs:
             value = getattr(params, attr, None)
             if isinstance(value, bool):
@@ -196,7 +196,7 @@ def validate_analyze_ecosystem(params: Namespace) -> AnalyzeEcosystem:
     return spec
 
 
-def da_pipeline_kwargs(params: Namespace) -> Dict[str, object]:
+def da_pipeline_kwargs(params: Namespace) -> Dict[str, Any]:
     """Keyword args to pass through to ``ToolboxWrapper.run_da_pipeline``."""
     return resolve_analyze_ecosystem(params).pipeline_kwargs(params)
 

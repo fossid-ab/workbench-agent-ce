@@ -237,7 +237,7 @@ def display_results(collected_results: Dict[str, Any], params: argparse.Namespac
 
         if kb_licenses_found:
             print("Unique Licenses in Identified Components):")
-            for lic in kb_licenses_data:
+            for lic in kb_licenses_data or []:
                 identifier = lic.get("identifier", "N/A")
                 name = lic.get("name", "N/A")
                 print(f"  - {identifier}:{name}")

@@ -57,7 +57,6 @@ class ProjectsClient:
             return []
 
         helpers.raise_on_failed_response(response, error_context="Failed to list projects")
-        return []
 
     def get_information(self, project_code: str) -> Dict[str, Any]:
         """

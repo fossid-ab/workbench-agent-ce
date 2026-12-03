@@ -5,7 +5,7 @@ LinksService - Create links to the Workbench UI.
 from __future__ import annotations
 
 import logging
-from typing import Dict
+from typing import Dict, Optional
 
 from packaging import version as packaging_version
 
@@ -42,7 +42,7 @@ class WorkbenchLinks:
         except packaging_version.InvalidVersion:
             return False
 
-    def _build_link(self, view_param: str = None, message: str = "") -> Dict[str, str]:
+    def _build_link(self, view_param: Optional[str] = None, message: str = "") -> Dict[str, str]:
         url = (
             f"{self._base_url}/index.html?"
             f"form=main_interface&action=scanview&sid={self._scan_id}"

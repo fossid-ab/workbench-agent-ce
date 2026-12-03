@@ -10,7 +10,7 @@ from typing import Any, Dict, Tuple
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
 from packaging import version as packaging_version
-from spdx_tools.spdx.model import Document, Version
+from spdx_tools.spdx.model import Document
 from spdx_tools.spdx.parser.parse_anything import parse_file
 from spdx_tools.spdx.validation.document_validator import (
     validate_full_spdx_document,
@@ -343,11 +343,8 @@ class SBOMValidator:
                 )  # Show first 5 errors
 
             # Get version
-            spdx_version = document.creation_info.spdx_version
-            if isinstance(spdx_version, Version):
-                version_str = spdx_version.value.replace("SPDX-", "")
-            else:
-                version_str = str(spdx_version).replace("SPDX-", "")
+            # creation_info.spdx_version is a string such as "SPDX-2.3".
+            version_str = str(document.creation_info.spdx_version).replace("SPDX-", "")
 
             # Check if version is supported (2.0-2.3)
             supported_versions = {"2.0", "2.1", "2.2", "2.3"}

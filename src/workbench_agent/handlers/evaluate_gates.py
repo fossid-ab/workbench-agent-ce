@@ -81,10 +81,10 @@ def _extract_policy_count(policy_data: Any) -> int:
 
     # Handle nested data structure
     if "data" in policy_data and isinstance(policy_data["data"], dict):
-        return int(policy_data["data"].get("policy_warnings_total", 0))
+        return int(policy_data["data"].get("policy_warnings_total") or 0)
 
     # Handle flat structure with fallback
-    return int(policy_data.get("policy_warnings_total", policy_data.get("total", 0)))
+    return int(policy_data.get("policy_warnings_total", policy_data.get("total")) or 0)
 
 
 def _display_vulnerability_breakdown(vuln_counts: Dict[str, int]) -> None:

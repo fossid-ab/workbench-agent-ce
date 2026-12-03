@@ -201,7 +201,7 @@ def format_and_print_error(
         print("\n💡 Please check:")
         print("   • File permissions are correct")
         print("   • All specified paths exist")
-        if hasattr(params, "path"):
+        if params is not None and hasattr(params, "path"):
             print(f"   • Path specified: {params.path}")
 
     elif isinstance(error, ValidationError):

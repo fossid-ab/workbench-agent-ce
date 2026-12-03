@@ -79,7 +79,9 @@ skip = ["inspiration"]
 
 [tool.mypy]
 python_version = "3.11"
-warn_return_any = true
+# API clients return decoded JSON (Any) from functions typed with the
+# expected shape; flagging every such return adds noise, not safety.
+warn_return_any = false
 warn_unused_configs = true
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
