@@ -85,7 +85,7 @@ jobs:
           WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
           WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
         run: |
-          pytest tests/functional/ -v -m functional -n 4 --tb=short --junit-xml=functional-test-results.xml
+          pytest tests/functional/ -v -m "functional and not reports" -n 4 --tb=short --junit-xml=functional-test-results.xml
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

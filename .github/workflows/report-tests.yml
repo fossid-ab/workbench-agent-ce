@@ -1,0 +1,79 @@
+# .github/workflows/report-tests.yml
+name: Report Tests
+
+# Functional tests for download-reports: every report type and report option,
+# run against a live Workbench. Triggered by changes to the report code (which
+# tests.yml skips for src/workbench_agent/api/**) and on demand.
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'src/workbench_agent/api/services/report_service.py'
+      - 'src/workbench_agent/api/utils/report_definitions.py'
+      - 'src/workbench_agent/api/clients/download_api.py'
+      - 'src/workbench_agent/handlers/download_reports.py'
+      - 'src/workbench_agent/cli/parser.py'
+      - 'tests/functional/test_download_reports_options.py'
+      - '.github/workflows/report-tests.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/workbench_agent/api/services/report_service.py'
+      - 'src/workbench_agent/api/utils/report_definitions.py'
+      - 'src/workbench_agent/api/clients/download_api.py'
+      - 'src/workbench_agent/handlers/download_reports.py'
+      - 'src/workbench_agent/cli/parser.py'
+      - 'tests/functional/test_download_reports_options.py'
+      - '.github/workflows/report-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: report-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+# Uses the same repository secrets as tests.yml (WORKBENCH_URL,
+# WORKBENCH_USER, WORKBENCH_TOKEN). The tests skip when they are not set.
+jobs:
+  report_tests:
+    name: Report Functional Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[test]"
+      - name: Run report tests
+        env:
+          WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+          WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+          WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
+          REPORTS_OUTPUT_DIR: ${{ github.workspace }}/downloaded-reports
+        # One scan is shared by the whole module, so the tests run in a
+        # single process rather than with pytest-xdist.
+        run: |
+          pytest tests/functional/test_download_reports_options.py -v -m reports --tb=short --junit-xml=report-test-results.xml
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: report-test-results
+          path: report-test-results.xml
+          if-no-files-found: ignore
+      - name: Upload downloaded reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: downloaded-reports
+          path: downloaded-reports/
+          retention-days: 7
+          if-no-files-found: ignore
