@@ -657,15 +657,6 @@ Examples:
         metavar="FORMAT",
     )
     gen_opts.add_argument(
-        "--cyclonedx-add-file-info",
-        help=(
-            "Add file-level identifications to cyclone_dx reports "
-            "(Default: components only). Can be large for big scans."
-        ),
-        action="store_true",
-        default=False,
-    )
-    gen_opts.add_argument(
         "--xlsx-include-dependency-details",
         help=(
             "Add the dependency path column to the Dependency Analysis sheet "

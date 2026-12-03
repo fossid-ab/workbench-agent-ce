@@ -39,8 +39,6 @@ def _report_type_options(report_type: str, params: argparse.Namespace) -> dict:
         cyclonedx_format = getattr(params, "cyclonedx_format", None)
         if cyclonedx_format is not None:
             opts["content_type"] = cyclonedx_format.upper()
-        if getattr(params, "cyclonedx_add_file_info", False):
-            opts["based_on"] = "based_on_files"
     if report_type == "xlsx":
         if getattr(params, "xlsx_include_dependency_details", False):
             opts["include_dep_det_info"] = True

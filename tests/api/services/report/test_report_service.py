@@ -1140,7 +1140,7 @@ class TestReportContentType:
 
 
 class TestCycloneDxContentOptions:
-    """CycloneDX content_type (JSON/XML) and based_on."""
+    """CycloneDX content_type (JSON/XML)."""
 
     @pytest.mark.parametrize("scope", ["scan", "project"])
     def test_sent_when_set(self, scope):
@@ -1148,9 +1148,9 @@ class TestCycloneDxContentOptions:
         build = (
             svc.build_scan_report_payload if scope == "scan" else svc.build_project_report_payload
         )
-        payload = build("c1", "cyclone_dx", content_type="xml", based_on="based_on_files")
+        payload = build("c1", "cyclone_dx", content_type="xml")
         assert payload["content_type"] == "XML"
-        assert payload["based_on"] == "based_on_files"
+        assert "based_on" not in payload
 
     def test_not_sent_by_default(self):
         payload = _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx")
@@ -1158,19 +1158,19 @@ class TestCycloneDxContentOptions:
         assert "based_on" not in payload
 
     def test_ignored_for_other_types(self):
-        payload = _svc("2026.3.0").build_scan_report_payload(
-            "s1", "xlsx", content_type="XML", based_on="based_on_files"
-        )
+        payload = _svc("2026.3.0").build_scan_report_payload("s1", "xlsx", content_type="XML")
         assert "content_type" not in payload
-        assert "based_on" not in payload
 
-    @pytest.mark.parametrize(
-        "kwargs,match",
-        [({"content_type": "yaml"}, "format"), ({"based_on": "files"}, "based_on")],
-    )
-    def test_invalid_values_raise(self, kwargs, match):
-        with pytest.raises(ValidationError, match=match):
-            _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx", **kwargs)
+    def test_invalid_format_raises(self):
+        with pytest.raises(ValidationError, match="format"):
+            _svc("2026.3.0").build_scan_report_payload("s1", "cyclone_dx", content_type="yaml")
+
+    def test_based_on_not_accepted(self):
+        """CycloneDX reports are components-only; based_on is not exposed."""
+        with pytest.raises(TypeError):
+            _svc("2026.3.0").build_scan_report_payload(
+                "s1", "cyclone_dx", based_on="based_on_files"
+            )
 
     @pytest.mark.parametrize("content_type,ext", [("XML", "xml"), ("JSON", None), (None, None)])
     def test_xml_saved_with_xml_extension(self, content_type, ext):

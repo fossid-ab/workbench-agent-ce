@@ -7,8 +7,8 @@ Used by ReportService and other callers that need capability metadata.
 from typing import Any, Dict
 
 # ``capabilities``: which optional generate parameters apply for this type.
-# ``supports_cdx_content_options`` covers CycloneDX ``content_type`` and
-# ``based_on``.
+# ``supports_cdx_content_options`` covers the CycloneDX ``content_type``
+# (output format).
 REPORT_DEFS: Dict[str, Dict[str, Any]] = {
     "html": {
         "scopes": frozenset({"scan"}),
@@ -203,11 +203,10 @@ CDX_SPEC_VERSIONS: tuple[str, ...] = ("1.5", "1.6", "1.7")
 # ``report_content_type`` for project reports.
 REPORT_CONTENT_TYPES: tuple[str, ...] = ("default", "abbreviated")
 
-# CycloneDX ``content_type`` (output format; Workbench default JSON) and
-# ``based_on`` (Workbench default components; files adds file-level
-# identifications).
+# CycloneDX ``content_type`` (output format; Workbench default JSON).
+# CycloneDX reports describe components only; file-level information is not
+# part of them, so ``based_on`` is deliberately not exposed.
 CDX_CONTENT_TYPES: tuple[str, ...] = ("JSON", "XML")
-CDX_BASED_ON: tuple[str, ...] = ("based_on_components", "based_on_files")
 
 # File extension mapping for saving reports
 EXTENSION_MAP: Dict[str, str] = {

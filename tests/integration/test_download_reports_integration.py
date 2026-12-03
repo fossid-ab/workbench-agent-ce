@@ -332,7 +332,6 @@ class TestDownloadReports263Options:
             "1.6",
             "--cyclonedx-format",
             "xml",
-            "--cyclonedx-add-file-info",
             "--xlsx-include-dependency-details",
             "--xlsx-abbreviated",
             "--html-abbreviated",
@@ -358,7 +357,6 @@ class TestDownloadReports263Options:
         assert new_opts(by_type["cyclone_dx"]) == {
             "cdx_spec_version": "1.6",
             "content_type": "XML",
-            "based_on": "based_on_files",
         }
         assert new_opts(by_type["xlsx"]) == {
             "include_dep_det_info": True,

@@ -85,8 +85,6 @@ def _format_report_parameters(
     if capabilities.get("supports_cdx_content_options"):
         cdx_format = getattr(params, "cyclonedx_format", None) or "json"
         param_parts.append(f"Format: {cdx_format.upper()}")
-        add_files = getattr(params, "cyclonedx_add_file_info", False)
-        param_parts.append(f"File Info: {'Yes' if add_files else 'No'}")
 
     if param_parts:
         return " (" + ", ".join(param_parts) + ")"

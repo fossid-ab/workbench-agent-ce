@@ -13,7 +13,7 @@
 - [x] 2.1 Add `--spdx-omit-file-info` and `--cyclonedx-version` to `download-reports`
 - [x] 2.2 Forward them from the handler; succeed with a note when no types remain
 - [x] 2.3 Show the options in the config display and report summary
-- [x] 2.4 Add `--xlsx-include-dependency-details`, `--xlsx-abbreviated`, `--html-abbreviated`, `--cyclonedx-format`, `--cyclonedx-add-file-info`, forwarded only with their report type
+- [x] 2.4 Add `--xlsx-include-dependency-details`, `--xlsx-abbreviated`, `--html-abbreviated`, `--cyclonedx-format`, forwarded only with their report type
 - [x] 2.5 Send the scan content type as `type`; save CycloneDX XML as `.xml`
 
 ## 3. Tests

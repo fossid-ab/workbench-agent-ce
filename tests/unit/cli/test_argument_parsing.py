@@ -168,7 +168,6 @@ class TestBasicCommandParsing:
         base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
         parsed = arg_parser(base)
         assert parsed.cyclonedx_format is None
-        assert parsed.cyclonedx_add_file_info is False
         assert parsed.xlsx_include_dependency_details is False
         assert parsed.xlsx_abbreviated is False
         assert parsed.html_abbreviated is False
@@ -178,17 +177,21 @@ class TestBasicCommandParsing:
             + [
                 "--cyclonedx-format",
                 "xml",
-                "--cyclonedx-add-file-info",
                 "--xlsx-include-dependency-details",
                 "--xlsx-abbreviated",
                 "--html-abbreviated",
             ]
         )
         assert parsed.cyclonedx_format == "xml"
-        assert parsed.cyclonedx_add_file_info is True
         assert parsed.xlsx_include_dependency_details is True
         assert parsed.xlsx_abbreviated is True
         assert parsed.html_abbreviated is True
+
+    def test_cyclonedx_add_file_info_not_offered(self, args, arg_parser):
+        """CycloneDX reports have no file-level information option."""
+        base = args().download_reports(scope="scan").project_name("P").scan_name("S").build()
+        with pytest.raises(SystemExit):
+            arg_parser(base + ["--cyclonedx-add-file-info"])
 
     def test_parse_download_reports_rejects_unknown_cyclonedx_format(self, args, arg_parser):
         cmd_args = args().download_reports(scope="project").project_name("P").build()

@@ -60,7 +60,6 @@ class ReportService:
     CDX_SPEC_VERSIONS = report_definitions.CDX_SPEC_VERSIONS
     REPORT_CONTENT_TYPES = report_definitions.REPORT_CONTENT_TYPES
     CDX_CONTENT_TYPES = report_definitions.CDX_CONTENT_TYPES
-    CDX_BASED_ON = report_definitions.CDX_BASED_ON
     EXTENSION_MAP = report_definitions.EXTENSION_MAP
 
     def __init__(
@@ -279,7 +278,6 @@ class ReportService:
         include_file_info: Optional[bool] = None,
         cdx_spec_version: Optional[str] = None,
         content_type: Optional[str] = None,
-        based_on: Optional[str] = None,
     ) -> None:
         """
         Validate that parameters are supported by the report type.
@@ -299,7 +297,6 @@ class ReportService:
             include_file_info: SPDX file-level info flag (None = default)
             cdx_spec_version: CycloneDX specification version
             content_type: CycloneDX output format (JSON or XML)
-            based_on: CycloneDX content basis
 
         Raises:
             ValidationError: If an option has a value Workbench does not accept
@@ -318,11 +315,6 @@ class ReportService:
             raise ValidationError(
                 f"Invalid CycloneDX format '{content_type}'. "
                 f"Expected one of: {', '.join(self.CDX_CONTENT_TYPES)}"
-            )
-        if based_on is not None and based_on not in self.CDX_BASED_ON:
-            raise ValidationError(
-                f"Invalid CycloneDX based_on '{based_on}'. "
-                f"Expected one of: {', '.join(self.CDX_BASED_ON)}"
             )
 
         capabilities = self._report_capabilities(report_type)
@@ -378,12 +370,11 @@ class ReportService:
                 f"ignoring for '{report_type}'"
             )
 
-        for name, value in (("content_type", content_type), ("based_on", based_on)):
-            if value is not None and not capabilities.get("supports_cdx_content_options"):
-                logger.warning(
-                    f"{name} is only supported for CycloneDX reports, "
-                    f"ignoring for '{report_type}'"
-                )
+        if content_type is not None and not capabilities.get("supports_cdx_content_options"):
+            logger.warning(
+                f"content_type is only supported for CycloneDX reports, "
+                f"ignoring for '{report_type}'"
+            )
 
     def validate_project_report_type(self, report_type: str) -> None:
         """
@@ -454,7 +445,6 @@ class ReportService:
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
         content_type: Optional[str] = None,
-        based_on: Optional[str] = None,
     ) -> None:
         """Mutates ``payload_data`` with optional fields when supported."""
         if selection_type and capabilities.get("supports_selection_type"):
@@ -515,8 +505,6 @@ class ReportService:
 
         if content_type and capabilities.get("supports_cdx_content_options"):
             payload_data["content_type"] = content_type.upper()
-        if based_on and capabilities.get("supports_cdx_content_options"):
-            payload_data["based_on"] = based_on
 
     def _build_payload(
         self,
@@ -534,7 +522,6 @@ class ReportService:
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
         content_type: Optional[str] = None,
-        based_on: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Shared scan/project report payload builder.
@@ -569,7 +556,6 @@ class ReportService:
             include_file_info=include_file_info if include_file_info is not True else None,
             cdx_spec_version=cdx_spec_version,
             content_type=content_type,
-            based_on=based_on,
         )
 
         capabilities = self._report_capabilities(report_type)
@@ -611,7 +597,6 @@ class ReportService:
             include_file_info=include_file_info,
             cdx_spec_version=cdx_spec_version,
             content_type=content_type,
-            based_on=based_on,
         )
 
         # Scan reports read the content type from ``type``; project reports
@@ -636,7 +621,6 @@ class ReportService:
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
         content_type: Optional[str] = None,
-        based_on: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Build payload for project report generation.
@@ -656,8 +640,6 @@ class ReportService:
             cdx_spec_version: CycloneDX only; "1.5", "1.6" or "1.7"
                 (Workbench >= 2026.3.0). None uses the server default (1.5).
             content_type: CycloneDX only; "JSON" (server default) or "XML"
-            based_on: CycloneDX only; "based_on_components" (server default)
-                or "based_on_files" to add file-level identifications
 
         Returns:
             Dict containing the request payload data
@@ -678,7 +660,6 @@ class ReportService:
             include_file_info=include_file_info,
             cdx_spec_version=cdx_spec_version,
             content_type=content_type,
-            based_on=based_on,
         )
 
     def build_scan_report_payload(
@@ -695,7 +676,6 @@ class ReportService:
         include_file_info: bool = True,
         cdx_spec_version: Optional[str] = None,
         content_type: Optional[str] = None,
-        based_on: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Build payload for scan report generation.
@@ -716,8 +696,6 @@ class ReportService:
             cdx_spec_version: CycloneDX only; "1.5", "1.6" or "1.7"
                 (Workbench >= 2026.3.0). None uses the server default (1.5).
             content_type: CycloneDX only; "JSON" (server default) or "XML"
-            based_on: CycloneDX only; "based_on_components" (server default)
-                or "based_on_files" to add file-level identifications
 
         Returns:
             Dict containing the request payload data
@@ -739,7 +717,6 @@ class ReportService:
             include_file_info=include_file_info,
             cdx_spec_version=cdx_spec_version,
             content_type=content_type,
-            based_on=based_on,
         )
 
     # ===== REPORT GENERATION METHODS =====
@@ -840,7 +817,6 @@ class ReportService:
             "include_file_info",
             "cdx_spec_version",
             "content_type",
-            "based_on",
         }
         return {k: v for k, v in options.items() if k in allowed}
 

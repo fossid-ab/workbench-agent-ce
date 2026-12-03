@@ -269,19 +269,6 @@ class TestReportOptions:
         _assert_succeeded(result)
         _assert_report_saved(save_dir, "cyclone_dx", "xml")
 
-    def test_cyclonedx_add_file_info(self, scope, report_scan, project_name, reports_root):
-        save_dir = reports_root / scope / "cyclonedx-file-info"
-        result = self._download(
-            scope,
-            project_name,
-            report_scan,
-            save_dir,
-            ["cyclone_dx"],
-            "--cyclonedx-add-file-info",
-        )
-        _assert_succeeded(result)
-        _assert_report_saved(save_dir, "cyclone_dx", "json")
-
     def test_xlsx_include_dependency_details(
         self, scope, server_version, report_scan, project_name, reports_root
     ):
@@ -326,7 +313,6 @@ class TestReportOptions:
             "1.7",
             "--cyclonedx-format",
             "xml",
-            "--cyclonedx-add-file-info",
             "--xlsx-include-dependency-details",
             "--xlsx-abbreviated",
             "--html-abbreviated",
