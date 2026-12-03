@@ -24,6 +24,7 @@ from workbench_agent.api.clients import (
 )
 from workbench_agent.api.exceptions import ApiError, CompatibilityError, NetworkError
 from workbench_agent.api.services import (
+    ComponentApprovalService,
     ComponentService,
     DependencyService,
     IdentificationService,
@@ -196,6 +197,12 @@ class WorkbenchClient:
             scans_client=self.scans,
             projects_client=self.projects,
             downloads_client=self.downloads,
+        )
+
+        self.approvals = ComponentApprovalService(
+            scans_client=self.scans,
+            projects_client=self.projects,
+            workbench_version=self._workbench_version,
         )
 
         self.links = LinksService(

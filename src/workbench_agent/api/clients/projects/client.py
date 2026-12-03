@@ -172,6 +172,66 @@ class ProjectsClient:
             details=response,
         )
 
+    def get_components_and_approvals(
+        self,
+        project_code: str,
+        *,
+        page: int = 1,
+        records_per_page: int = 500,
+        approval_statuses: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """
+        One page of the project's components with their approval status
+        (``projects.get_project_components_and_approvals``, Workbench 2026.3.0+).
+
+        Args:
+            project_code: Target project code.
+            page: 1-based page number.
+            records_per_page: Page size; Workbench caps it at 500.
+            approval_statuses: Optional filter: ``approved``, ``rejected``,
+                ``pending`` and/or ``not_requested``.
+
+        Returns:
+            Dict with ``list`` (component rows, each with ``id`` and
+            ``approval_status``), ``count_results`` (total matching the filter)
+            and ``orphaned_approvals_count``.
+
+        Raises:
+            ApiError: On API failure, including no permission (the user must be
+                a project member or creator, or have PROJECT_UPDATE_ANY) and
+                Workbench versions without this action.
+        """
+        data: Dict[str, Any] = {
+            "project_code": project_code,
+            "page": page,
+            "records_per_page": records_per_page,
+        }
+        if approval_statuses:
+            data["approval_statuses"] = list(approval_statuses)
+        logger.debug(
+            "Fetching components and approvals for project '%s' (page %s)", project_code, page
+        )
+        # base_api raises ApiError on status "0" for this action.
+        response = self._api._send_request(
+            {
+                "group": "projects",
+                "action": "get_project_components_and_approvals",
+                "data": data,
+            }
+        )
+        payload = response.get("data")
+        if not isinstance(payload, dict):
+            raise ApiError(
+                f"Unexpected components and approvals response for project '{project_code}'",
+                details=response,
+            )
+        rows = payload.get("list")
+        return {
+            "list": rows if isinstance(rows, list) else [],
+            "count_results": int(payload.get("count_results") or 0),
+            "orphaned_approvals_count": int(payload.get("orphaned_approvals_count") or 0),
+        }
+
     def get_all_scans(self, project_code: str) -> List[Dict[str, Any]]:
         """
         List scans in a project.

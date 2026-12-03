@@ -5,6 +5,28 @@ from argparse import RawTextHelpFormatter
 
 from workbench_agent import __version__
 
+#: Statuses ``--fail-on-approval-status`` accepts. ``approved`` is not one.
+GATEABLE_APPROVAL_STATUSES = ("pending", "rejected", "not_requested")
+
+
+def approval_statuses(value: str) -> list:
+    """Parse a comma-separated list of approval statuses, e.g. ``pending,rejected``."""
+    statuses = []
+    for item in value.split(","):
+        status = item.strip().lower().replace("-", "_")
+        if not status:
+            continue
+        if status not in GATEABLE_APPROVAL_STATUSES:
+            raise argparse.ArgumentTypeError(
+                f"invalid approval status {item.strip()!r}; "
+                f"choose from {', '.join(GATEABLE_APPROVAL_STATUSES)}"
+            )
+        if status not in statuses:
+            statuses.append(status)
+    if not statuses:
+        raise argparse.ArgumentTypeError("give at least one approval status")
+    return statuses
+
 
 def parse_cmdline_args(argv=None):
     """
@@ -480,6 +502,11 @@ Examples:
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-vuln-severity high --ignore-vex
 
+  # Fail when any component of the scan is pending, rejected or not
+  # requested for approval (Workbench 2026.3.0+)
+  workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
+      --fail-on-approval-status pending,rejected,not_requested
+
   # Multiple gate conditions
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-policy --fail-on-pending --fail-on-vuln-severity critical
@@ -511,6 +538,18 @@ Examples:
         "--fail-on-policy",
         help="Fail the gate if any policy violations are found.",
         action="store_true",
+    )
+    evaluate_gates_parser.add_argument(
+        "--fail-on-approval-status",
+        help=(
+            "Fail if any component of the scan has one of these project approval "
+            "statuses (comma-separated): pending, rejected, not_requested. "
+            "Approval is requested for the scan's components first. "
+            "Workbench 2026.3.0+."
+        ),
+        type=approval_statuses,
+        default=None,
+        metavar="STATUSES",
     )
 
     # --- 'download-reports' Subcommand ---

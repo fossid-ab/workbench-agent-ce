@@ -6,11 +6,13 @@ from unittest.mock import MagicMock
 import pytest
 
 from workbench_agent.api.exceptions import ApiError
+from workbench_agent.api.services.component_approval_service import ScanApprovals
 from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.handlers.evaluate_gates import (
     VEX_SUPPRESSING_STATES,
     GateResult,
     GateResults,
+    _check_approvals_gate,
     _check_vulnerabilities_gate,
     _print_gate_summary,
 )
@@ -183,7 +185,7 @@ def _summary(vulns, threshold="high"):
         fail_on_pending=False, fail_on_policy=False, fail_on_vuln_severity=threshold
     )
     other = GateResult(passed=True, count=0, message="")
-    _print_gate_summary(params, GateResults(other, other, vulns))
+    _print_gate_summary(params, GateResults(other, other, vulns, other))
 
 
 @pytest.mark.unit
@@ -204,3 +206,137 @@ class TestGateSummary:
     def test_informational_line_shows_suppressed(self, capsys):
         _summary(GateResult(passed=True, count=1, message="", suppressed=2), threshold=None)
         assert "Vulnerabilities: 1, 2 suppressed by VEX ⚠️" in capsys.readouterr().out
+
+
+# --- Component approvals gate ---
+
+
+def _approval_row(component_id, status, **extra):
+    row = {"id": component_id, "name": f"lib{component_id}", "version": "1.0"}
+    row["approval_status"] = status
+    row.update(extra)
+    return row
+
+
+def _approvals_client(rows=(), supported=True, request_error=None, read_error=None):
+    client = MagicMock()
+    client.approvals.is_supported.return_value = supported
+    if request_error is not None:
+        client.approvals.request_approvals.side_effect = request_error
+    else:
+        client.approvals.request_approvals.return_value = []
+    if read_error is not None:
+        client.approvals.get_scan_approvals.side_effect = read_error
+    else:
+        client.approvals.get_scan_approvals.return_value = ScanApprovals(components=list(rows))
+    return client
+
+
+def _approvals_gate(client, fail_on=None):
+    params = argparse.Namespace(fail_on_approval_status=fail_on)
+    return _check_approvals_gate(client, "PROJ", "SCAN", params)
+
+
+@pytest.mark.unit
+class TestApprovalsGate:
+    ROWS = [
+        _approval_row(1, "approved"),
+        _approval_row(2, "rejected", approver_username="jdoe", approval_comment="GPL"),
+        _approval_row(3, "pending"),
+        _approval_row(4, "not_requested"),
+    ]
+
+    def test_requests_before_reading(self):
+        client = _approvals_client(self.ROWS)
+        _approvals_gate(client)
+        client.approvals.request_approvals.assert_called_once_with("SCAN")
+        client.approvals.get_scan_approvals.assert_called_once_with("PROJ", "SCAN")
+        names = [c[0] for c in client.approvals.method_calls]
+        assert names.index("request_approvals") < names.index("get_scan_approvals")
+
+    def test_informational_shows_counts_and_passes(self, capsys):
+        result = _approvals_gate(_approvals_client(self.ROWS))
+        out = capsys.readouterr().out
+        assert result.passed is True
+        assert result.by_status == {"approved": 1, "pending": 1, "rejected": 1, "not_requested": 1}
+        assert " - NOT REQUESTED: 1" in out
+        assert "--fail-on-approval-status not specified" in out
+
+    def test_fails_on_listed_status_and_names_components(self, capsys):
+        result = _approvals_gate(_approvals_client(self.ROWS), fail_on=["rejected", "pending"])
+        out = capsys.readouterr().out
+        assert result.passed is False
+        assert result.message == "❌ Gate Failed: 2 components (REJECTED 1, PENDING 1)"
+        assert "lib2 1.0 [REJECTED] by jdoe: GPL" in out
+        assert "lib4" not in out
+
+    def test_passes_when_no_listed_status(self):
+        rows = [_approval_row(1, "approved"), _approval_row(2, "pending")]
+        assert _approvals_gate(_approvals_client(rows), fail_on=["rejected"]).passed is True
+
+    def test_unsupported_version_skips_or_fails(self, capsys):
+        client = _approvals_client(supported=False)
+        assert _approvals_gate(client).passed is True
+        assert "not supported for Workbench versions before 2026.3.0" in capsys.readouterr().out
+        assert _approvals_gate(client, fail_on=["pending"]).passed is False
+        client.approvals.request_approvals.assert_not_called()
+
+    def test_request_error_still_reads(self):
+        client = _approvals_client(self.ROWS, request_error=ApiError("boom"))
+        result = _approvals_gate(client, fail_on=["not_requested"])
+        assert result.passed is False
+        client.approvals.get_scan_approvals.assert_called_once()
+
+    def test_read_error_fails_only_with_flag(self):
+        client = _approvals_client(read_error=ApiError("no permission"))
+        assert _approvals_gate(client).passed is True
+        assert _approvals_gate(client, fail_on=["pending"]).passed is False
+
+    def test_summary_line(self, capsys):
+        params = argparse.Namespace(
+            fail_on_pending=False,
+            fail_on_policy=False,
+            fail_on_vuln_severity=None,
+            fail_on_approval_status=["rejected"],
+        )
+        other = GateResult(passed=True, count=0, message="")
+        approvals = GateResult(
+            passed=False,
+            count=2,
+            message="",
+            by_status={"approved": 1, "pending": 0, "rejected": 1, "not_requested": 0},
+        )
+        _print_gate_summary(params, GateResults(other, other, other, approvals))
+        assert (
+            "Component Approvals Gate: ❌ FAILED (Fail on: rejected; 1 approved, 1 rejected)"
+            in capsys.readouterr().out
+        )
+
+
+@pytest.mark.unit
+class TestApprovalStatusFlag:
+    def _parse(self, value):
+        return parse_cmdline_args(
+            [
+                "evaluate-gates",
+                *GLOBAL,
+                "--project",
+                "P",
+                "--scan",
+                "S",
+                "--fail-on-approval-status",
+                value,
+            ]
+        )
+
+    def test_parses_comma_separated(self):
+        assert self._parse("pending, Rejected,not-requested").fail_on_approval_status == [
+            "pending",
+            "rejected",
+            "not_requested",
+        ]
+
+    @pytest.mark.parametrize("value", ["approved", "pending,bogus", " , "])
+    def test_rejects_invalid(self, value):
+        with pytest.raises(SystemExit):
+            self._parse(value)
