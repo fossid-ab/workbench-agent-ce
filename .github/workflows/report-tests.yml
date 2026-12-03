@@ -2,8 +2,10 @@
 name: Report Tests
 
 # Functional tests for download-reports: every report type and report option,
-# run against a live Workbench. Triggered by changes to the report code (which
-# tests.yml skips for src/workbench_agent/api/**) and on demand.
+# run against a live Workbench. They only read the SDK-TEST-DND fixture project
+# (as the live API tests do), so they create no scans and do not interfere with
+# the functional tests in tests.yml. Triggered by changes to the report code
+# (which tests.yml skips for src/workbench_agent/api/**) and on demand.
 on:
   pull_request:
     branches: [ main ]
@@ -34,8 +36,10 @@ concurrency:
   group: report-tests-${{ github.ref }}
   cancel-in-progress: true
 
-# Uses the same repository secrets as tests.yml (WORKBENCH_URL,
-# WORKBENCH_USER, WORKBENCH_TOKEN). The tests skip when they are not set.
+# Uses the same repository secrets as tests.yml and api-tests.yml
+# (WORKBENCH_URL, WORKBENCH_USER, WORKBENCH_TOKEN). The tests skip when they
+# are not set, or when the SDK-TEST-DND project or its IDENTIFIED-WITH-DA scan
+# is missing.
 jobs:
   report_tests:
     name: Report Functional Tests
@@ -58,8 +62,8 @@ jobs:
           WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
           WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
           REPORTS_OUTPUT_DIR: ${{ github.workspace }}/downloaded-reports
-        # One scan is shared by the whole module, so the tests run in a
-        # single process rather than with pytest-xdist.
+        # Run in a single process: concurrent report jobs on the same scan
+        # are de-duplicated by Workbench, so parallel tests could collide.
         run: |
           pytest tests/functional/test_download_reports_options.py -v -m reports --tb=short --junit-xml=report-test-results.xml
       - name: Upload test results

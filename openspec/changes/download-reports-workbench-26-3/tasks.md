@@ -22,7 +22,7 @@
 - [x] 3.1 Report service tests for the removed type, both options, and version gating
 - [x] 3.2 Parser and integration tests for the flags and the empty selection
 - [x] 3.3 Tests for the content type field per scope, and that CycloneDX `content_type` and `based_on` are never sent
-- [x] 3.4 Functional tests that generate every report type and each report option against a live Workbench, run by a dedicated `report-tests.yml` workflow
+- [x] 3.4 Functional tests that generate every report type and each report option against a live Workbench, run by a dedicated `report-tests.yml` workflow; they read the read-only SDK-TEST-DND fixture project (IDENTIFIED-WITH-DA scan) instead of creating a scan
 - [ ] 3.5 Run the report functional tests against Workbench 2026.3.0 and an older server
 
 ## 4. Documentation

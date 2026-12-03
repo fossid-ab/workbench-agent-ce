@@ -1,32 +1,43 @@
 """
 Functional tests for download-reports: report generation and report options.
 
-One scan is created for the module, then ``download-reports`` is run against
-it for each report type and each report option. The tests check that
-Workbench generated the report and the agent saved it (exit code, no per-report
-errors, a non-empty file with the expected extension). They do not inspect the
-report contents.
+``download-reports`` is run against the read-only SDK-TEST-DND fixture project
+(the one the live API tests use) for each report type and each report option:
+scan reports from its IDENTIFIED-WITH-DA scan, which has identified
+components, dependency analysis and vulnerabilities, and project reports from
+the whole project. Nothing is created or changed on the server apart from the
+generated reports. The tests check that Workbench generated the report and the
+agent saved it (exit code, no per-report errors, a non-empty file with the
+expected extension). They do not inspect the report contents.
+
+The project and scan names follow the API tests' overrides:
+``WORKBENCH_TEST_PROJECT_NAME`` and ``WORKBENCH_TEST_IDENTIFIED_WITH_DA_SCAN_NAME``
+(or ``WORKBENCH_TEST_DA_SCAN_NAME``). The tests skip when either is missing.
 
 Options that need a newer Workbench are skipped on older servers; where the
 agent is expected to refuse an option on an older server, that is tested
 instead.
 
 Set ``REPORTS_OUTPUT_DIR`` to keep the downloaded reports (CI uploads them as
-an artifact); otherwise they go to pytest's temporary directory.
+an artifact); each run gets its own subfolder there. Otherwise they go to
+pytest's temporary directory.
 """
 
 import os
 import re
 import subprocess
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Iterable, Optional
 
 import pytest
 
-from tests.functional.cli_helpers import assert_delete_scan_succeeded, run_delete_scan_workbench
-
 pytestmark = [pytest.mark.functional, pytest.mark.reports, pytest.mark.requires_workbench]
+
+# Same defaults and overrides as tests/api/conftest.py.
+DEFAULT_TEST_PROJECT_NAME = "SDK-TEST-DND"
+DEFAULT_REPORT_SCAN_NAME = "IDENTIFIED-WITH-DA"
 
 V2025_1 = (2025, 1, 0)
 V2026_3 = (2026, 3, 0)
@@ -81,46 +92,52 @@ def server_version(workbench_config) -> tuple:
 def reports_root(tmp_path_factory) -> Path:
     custom = os.environ.get("REPORTS_OUTPUT_DIR")
     if custom:
-        root = Path(custom)
-        root.mkdir(parents=True, exist_ok=True)
+        # A fresh subfolder per run, so reports from an earlier run can never
+        # satisfy this run's assertions.
+        run_id = f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
+        root = Path(custom) / run_id
+        root.mkdir(parents=True)
         return root
     return tmp_path_factory.mktemp("reports")
 
 
 @pytest.fixture(scope="module")
-def report_scan(workbench_config, project_name, tmp_path_factory):
-    """Create one scan (with dependency analysis) for all report tests."""
-    source = tmp_path_factory.mktemp("report-source")
-    (source / "main.py").write_text("print('Hello, World!')\n")
-    (source / "README.md").write_text("# Report Test Project\n")
-    (source / "requirements.txt").write_text("requests==2.28.0\n")
+def project_name() -> str:
+    """The read-only fixture project (overrides the functional default)."""
+    return os.environ.get("WORKBENCH_TEST_PROJECT_NAME", DEFAULT_TEST_PROJECT_NAME)
 
-    scan_name = f"TestDownloadReports-{str(uuid.uuid4())[:8]}"
-    print(f"\n[REPORTS] Creating scan '{scan_name}'")
-    result = subprocess.run(
-        [
-            "workbench-agent",
-            "scan",
-            "--project-name",
-            project_name,
-            "--scan-name",
-            scan_name,
-            "--path",
-            str(source),
-            "--run-dependency-analysis",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, (
-        f"Scan for report tests failed with exit code {result.returncode}\n"
-        f"STDOUT: {result.stdout}\nSTDERR: {result.stderr}"
-    )
-    yield scan_name
 
-    print(f"\n[REPORTS] Deleting scan '{scan_name}'")
-    cleanup = run_delete_scan_workbench(project_name, scan_name)
-    assert_delete_scan_succeeded(cleanup, project_name, scan_name)
+@pytest.fixture(scope="module")
+def report_scan(workbench_config, project_name) -> str:
+    """Name of the existing scan to report on; skips if it is not on the server."""
+    from workbench_agent.api import WorkbenchClient
+    from workbench_agent.api.exceptions import (
+        NetworkError,
+        ProjectNotFoundError,
+        ScanNotFoundError,
+    )
+    from workbench_agent.services.resolver_service import ResolverService
+
+    scan_name = (
+        os.environ.get("WORKBENCH_TEST_IDENTIFIED_WITH_DA_SCAN_NAME")
+        or os.environ.get("WORKBENCH_TEST_DA_SCAN_NAME")
+        or DEFAULT_REPORT_SCAN_NAME
+    )
+    try:
+        client = WorkbenchClient(
+            api_url=workbench_config["url"],
+            api_user=workbench_config["user"],
+            api_token=workbench_config["token"],
+        )
+        resolver = ResolverService(client.projects, client.scans)
+        project_code = resolver.find_project(project_name)
+        resolver.find_scan(name=scan_name, project_code=project_code)
+    except (ProjectNotFoundError, ScanNotFoundError) as exc:
+        pytest.skip(f"Report fixture {project_name!r} / {scan_name!r} not found: {exc}")
+    except NetworkError as exc:
+        pytest.skip(f"Workbench unavailable for functional tests: {exc}")
+    print(f"\n[REPORTS] Using project '{project_name}', scan '{scan_name}'")
+    return scan_name
 
 
 def _run_download(
@@ -183,7 +200,7 @@ class TestReportGeneration:
 
     @pytest.mark.parametrize("report_type", sorted(PROJECT_REPORTS))
     def test_project_report(self, report_scan, project_name, reports_root, report_type):
-        # report_scan ensures the project has a scan to report on.
+        # report_scan skips the test when the fixture project is missing.
         save_dir = reports_root / "project-defaults" / report_type
         result = _run_download(project_name, None, "project", [report_type], save_dir)
         _assert_succeeded(result)
