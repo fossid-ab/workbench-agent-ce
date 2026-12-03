@@ -28,13 +28,15 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    # Lint tools are pinned so a new release cannot turn the lint check red;
+    # bump them deliberately.
     "pytest>=7.0.0",
     "pytest-mock>=3.10.0",
     "pytest-xdist>=3.0.0",
-    "flake8>=5.0.0",
-    "black>=22.0.0",
-    "isort>=5.0.0",
-    "mypy>=1.0.0",
+    "flake8==7.5.0",
+    "black==26.10.1",
+    "isort==9.0.2",
+    "mypy==2.4.1",
     "pylint>=2.15.0",
 ]
 test = [
