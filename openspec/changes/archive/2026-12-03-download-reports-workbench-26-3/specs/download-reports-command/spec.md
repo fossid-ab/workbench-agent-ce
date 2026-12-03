@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Report types removed in newer Workbench
-On Workbench 2026.3.0 or later, `file-notices` SHALL NOT be requested. `--report-type ALL` MUST leave it out with a warning, and an explicit `file-notices` MUST be dropped with a warning instead of failing validation; the other requested types still run. When the server version is unknown, `file-notices` is requested as before.
+On Workbench 2026.3.0 or later, `file-notices` SHALL NOT be requested. `--report-type ALL` MUST leave it out with a warning, and an explicit `file-notices` MUST be dropped with a warning instead of failing validation; the other requested types still run. Requesting `file-notices` for project scope MUST still fail with the scope error. When the server version is unknown, `file-notices` is requested as before.
 
 #### Scenario: Explicit file-notices on 2026.3.0
 - **WHEN** `--report-type file-notices,html` is used against Workbench 2026.3.0

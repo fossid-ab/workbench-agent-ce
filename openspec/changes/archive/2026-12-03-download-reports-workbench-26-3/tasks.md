@@ -16,6 +16,7 @@
 - [x] 2.4 Add `--xlsx-include-dependency-details`, `--xlsx-abbreviated`, `--html-abbreviated`, forwarded only with their report type
 - [x] 2.5 Send the scan content type as `type`; generate CycloneDX as JSON only (no `content_type` or `based_on`)
 - [x] 2.6 Replace `--include-vex` / `--no-include-vex` with `--omit-vex` (alias `--no-include-vex`); keep `--include-vex` accepted but hidden
+- [x] 2.7 Before 2024.3.0, warn about VEX only when `--omit-vex` is used; a removed report type requested for the wrong scope still fails with the scope error
 
 ## 3. Tests
 
@@ -23,7 +24,7 @@
 - [x] 3.2 Parser and integration tests for the flags and the empty selection
 - [x] 3.3 Tests for the content type field per scope, and that CycloneDX `content_type` and `based_on` are never sent
 - [x] 3.4 Functional tests that generate every report type and each report option against a live Workbench, run by a dedicated `report-tests.yml` workflow; they read the read-only SDK-TEST-DND fixture project (IDENTIFIED-WITH-DA scan) instead of creating a scan
-- [ ] 3.5 Run the report functional tests against Workbench 2026.3.0 and an older server
+- [x] 3.5 Run the report functional tests against Workbench 2026.3.0 (pre-release server and CI). No older server was available; the older-server behaviour is covered by the unit and integration tests
 
 ## 4. Documentation
 
