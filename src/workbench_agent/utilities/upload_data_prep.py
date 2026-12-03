@@ -340,8 +340,8 @@ class UploadArchivePrep:
 
         try:
             with open(gitignore_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
+                for raw_line in f:
+                    line = raw_line.strip()
                     # Skip empty lines and comments
                     if line and not line.startswith("#"):
                         patterns.append(line)
@@ -424,8 +424,8 @@ class UploadArchivePrep:
             logger.debug(f"Excluded '{path}' - matched common directory pattern")
             return True
 
-        for pattern in gitignore_patterns:
-            pattern = pattern.replace(os.sep, "/")
+        for raw_pattern in gitignore_patterns:
+            pattern = raw_pattern.replace(os.sep, "/")
 
             # Case 1: Direct matches
             if path == pattern or (is_dir and dir_path == pattern):

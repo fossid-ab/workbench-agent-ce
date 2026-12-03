@@ -186,9 +186,9 @@ class SBOMValidator:
                 with open(file_path, "r", encoding="latin-1") as f:
                     content_preview = f.read(8192)
             except Exception as e:
-                raise ValidationError(f"Unable to read file content: {e}")
+                raise ValidationError(f"Unable to read file content: {e}") from e
         except Exception as e:
-            raise ValidationError(f"Unable to read file: {e}")
+            raise ValidationError(f"Unable to read file: {e}") from e
 
         content_lower = content_preview.lower()
 
@@ -306,8 +306,8 @@ class SBOMValidator:
 
         except json.JSONDecodeError as e:
             raise ValidationError(f"Invalid JSON format: {e}") from e
-        except FileNotFoundError:
-            raise FileSystemError(f"SBOM file not found: {file_path}")
+        except FileNotFoundError as e:
+            raise FileSystemError(f"SBOM file not found: {file_path}") from e
         except ValidationError:
             raise  # Re-raise validation errors as-is
         except Exception as e:
@@ -368,8 +368,8 @@ class SBOMValidator:
 
         except ValidationError:
             raise  # Re-raise validation errors as-is
-        except FileNotFoundError:
-            raise FileSystemError(f"SBOM file not found: {file_path}")
+        except FileNotFoundError as e:
+            raise FileSystemError(f"SBOM file not found: {file_path}") from e
         except Exception as e:
             logger.error(
                 f"Unexpected error validating SPDX file '{file_path}': {e}",

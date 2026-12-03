@@ -1150,7 +1150,7 @@ class ReportService:
             try:
                 content_to_write = response.content
             except Exception as e:
-                raise FileSystemError(f"Failed to read content from response object: {e}")
+                raise FileSystemError(f"Failed to read content from response object: {e}") from e
 
             content_type = response.headers.get("content-type", "").lower()
             if "text" in content_type or "json" in content_type or "html" in content_type:
@@ -1180,7 +1180,7 @@ class ReportService:
             except TypeError as e:
                 raise ValidationError(
                     f"Failed to serialize provided dictionary/list to " f"JSON: {e}"
-                )
+                ) from e
 
         elif isinstance(response_or_content, str):
             # Handle direct string content

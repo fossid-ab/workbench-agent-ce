@@ -242,8 +242,8 @@ def validate_fossid_file(file_path: str) -> None:
 
     required_fields = {"path": str, "size": int, "hashes_ffm": list}
 
-    for line_num, line in enumerate(lines, start=1):
-        line = line.strip()
+    for line_num, raw_line in enumerate(lines, start=1):
+        line = raw_line.strip()
         if not line:
             continue
 
@@ -393,7 +393,6 @@ class ToolboxWrapper:
         self,
         version_string: str,
         minimum: str = MINIMUM_TOOLBOX_VERSION,
-        purpose: str = "this agent",
     ) -> None:
         """
         Validate that the Toolbox version is supported by this agent.
@@ -407,7 +406,6 @@ class ToolboxWrapper:
             version_string: Raw version output from get_version()
             minimum: Minimum supported version (defaults to
                 MINIMUM_TOOLBOX_VERSION)
-            purpose: Feature name used in the error message
 
         Raises:
             ProcessError: If the detected version is below the minimum
@@ -436,7 +434,7 @@ class ToolboxWrapper:
 
             error_msg = (
                 f"FossID Toolbox {detected} is not supported. Workbench Agent "
-                f"CE {__version__} requires Toolbox {minimum} or later."
+                f"CE {__version__} requires Toolbox {minimum} or later. "
                 f"Please download a newer version of Toolbox."
             )
             logger.error(error_msg)

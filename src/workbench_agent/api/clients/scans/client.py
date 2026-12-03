@@ -816,7 +816,7 @@ class ScansClient:
                 raise ScanNotFoundError(
                     f"Scan '{scan_code}' not found",
                     details=getattr(e, "details", None),
-                )
+                ) from e
             raise
 
     def delete(
@@ -1013,7 +1013,7 @@ class ScansClient:
                 )
                 error_msg = f"Failed to remove content from scan '{scan_code}': Unexpected error"
 
-            raise ApiError(error_msg, details={"error": str(e)})
+            raise ApiError(error_msg, details={"error": str(e)}) from e
 
     def extract_archives(self, payload_data: Dict[str, Any]) -> bool:
         """

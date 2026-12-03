@@ -8,5 +8,8 @@
   "scripts": {
     "openspec": "openspec",
     "openspec:validate": "openspec validate --all --strict"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
   }
 }
