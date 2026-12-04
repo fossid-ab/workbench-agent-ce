@@ -12,6 +12,7 @@ from packaging import version as packaging_version
 
 from workbench_agent.api.base_api import BaseAPI
 from workbench_agent.api.clients import (
+    ComponentApprovalClient,
     ComponentsClient,
     DownloadClient,
     FilesAndFoldersClient,
@@ -150,6 +151,7 @@ class WorkbenchClient:
         self.quick_scan = QuickScanClient(self._base_api)
         self.users = UsersClient(self._base_api)
         self.components = ComponentsClient(self._base_api)
+        self.component_approval = ComponentApprovalClient(self._base_api)
         self.files_and_folders = FilesAndFoldersClient(self._base_api)
 
         self.component_catalog = ComponentService(components_client=self.components)
@@ -202,6 +204,7 @@ class WorkbenchClient:
         self.approvals = ComponentApprovalService(
             scans_client=self.scans,
             projects_client=self.projects,
+            component_approval_client=self.component_approval,
             workbench_version=self._workbench_version,
         )
 

@@ -21,6 +21,7 @@ Legend: **R** = required in API `data`, **O** = optional.
 | `generate_report` | `generate_report()` | Yes |
 | `check_status` | `check_status()` | Yes |
 | `get_policy_warnings_info` | `get_policy_warnings_info()` | Yes |
+| `get_project_components_and_approvals` | `get_components_and_approvals()` | Yes (2026.3.0+) |
 
 ---
 
@@ -66,6 +67,39 @@ Project detail dict (`id`, `project_code`, `project_name`, `owner_email`, …).
 ### Response `data`
 
 Array of scan objects (`id`, `code`, `name`, …). Unknown project → client returns `[]`.
+
+---
+
+## `get_project_components_and_approvals`
+
+Workbench 2026.3.0+. The project's components across its active scans (identified
+components plus dependencies included in reports), each with its approval status.
+
+### Request (`data`)
+
+| Field | API | Client param |
+|-------|-----|--------------|
+| `project_code` | **R** (or `project_id`) | `project_code` |
+| `page` | O (default 1) | `page` |
+| `records_per_page` | O (default 25, max 500) | `records_per_page` (client default 500) |
+| `approval_statuses` | O | `approval_statuses`: `approved`, `rejected`, `pending`, `not_requested` |
+
+Also accepts `order_by`, `direction`, `origin`, `license_categories`,
+`license_identifiers`, `search_value`, `supplier_name` (not used by the client).
+An unknown filter value is a request error, not an empty list.
+
+### Response `data`
+
+| Field | Notes |
+|-------|-------|
+| `list` | Rows: `id` (the component id), `name`, `version`, `purl`, `origin` (`identified` / `dependency`), `approval_status`, `approval_comment`, `approver_username`, vulnerability counts, … |
+| `count_results` | Total rows matching the filter |
+| `orphaned_approvals_count` | Approvals whose component left the project; not in `list` |
+
+`approval_status` `not_requested` is synthetic: the component has no approval request.
+Needs project edit access (member, creator or `PROJECT_UPDATE_ANY`), not only view access.
+Approval requests are created by `component_approval.approval_request_generation`
+(see `../component_approval/quirks.md`), not by a `scans` action.
 
 ---
 

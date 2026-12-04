@@ -183,38 +183,6 @@ class ScansClient:
                 details=response,
             )
 
-    def request_component_approvals(self, scan_code: str) -> List[int]:
-        """
-        Request project approval for the scan's components (``approval_request_generation``).
-
-        Creates a request in the scan's project for every identified component
-        (on files marked identified) and every reportable dependency that has
-        none yet. License policy can set the new request straight to approved
-        or rejected; otherwise it is pending. Workbench notifies project
-        approvers about new requests. Calling it again creates nothing new.
-
-        Returns:
-            The component ids of the requests just created; empty when every
-            component already had one.
-
-        Raises:
-            ApiError: On API failure, e.g. the scan has no project.
-            NetworkError: If there are network issues.
-        """
-        payload = {
-            "group": "scans",
-            "action": "approval_request_generation",
-            "data": {"scan_code": scan_code},
-        }
-        # base_api raises ApiError on status "0" for this action.
-        response = self._api._send_request(payload)
-        data = response.get("data")
-        if isinstance(data, dict):
-            data = list(data.keys())
-        if not isinstance(data, list):
-            return []
-        return [int(component_id) for component_id in data if str(component_id).isdigit()]
-
     def get_scan_identified_licenses(
         self, scan_code: str, unique: bool = True
     ) -> List[Dict[str, Any]]:

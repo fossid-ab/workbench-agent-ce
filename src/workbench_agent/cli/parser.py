@@ -507,6 +507,10 @@ Examples:
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-approval-status pending,rejected,not_requested
 
+  # Request approval for the scan's components first, then check them
+  workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
+      --request-approvals --fail-on-approval-status pending,rejected
+
   # Multiple gate conditions
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-policy --fail-on-pending --fail-on-vuln-severity critical
@@ -544,12 +548,20 @@ Examples:
         help=(
             "Fail if any component of the scan has one of these project approval "
             "statuses (comma-separated): pending, rejected, not_requested. "
-            "Approval is requested for the scan's components first. "
             "Workbench 2026.3.0+."
         ),
         type=approval_statuses,
         default=None,
         metavar="STATUSES",
+    )
+    evaluate_gates_parser.add_argument(
+        "--request-approvals",
+        help=(
+            "Before checking approvals, request project approval for the scan's "
+            "components that have none yet (this writes to Workbench and can notify "
+            "approvers). Without it, evaluate-gates only reads. Workbench 2026.3.0+."
+        ),
+        action="store_true",
     )
 
     # --- 'download-reports' Subcommand ---

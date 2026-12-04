@@ -38,6 +38,11 @@ APPROVAL_STATUSES = ("approved", "pending", "rejected", "not_requested")
 PAGE_SIZE = 500
 
 
+def approval_status(row: Dict[str, Any]) -> str:
+    """A row's approval status, lower-cased; a missing one is ``not_requested``."""
+    return str(row.get("approval_status") or "not_requested").strip().lower()
+
+
 @dataclass
 class ScanApprovals:
     """Approval status of the components of one scan."""
@@ -53,7 +58,7 @@ class ScanApprovals:
         """Components per approval status; unknown statuses are kept as they come."""
         counts = {status: 0 for status in APPROVAL_STATUSES}
         for row in self.components:
-            status = str(row.get("approval_status") or "not_requested").strip().lower()
+            status = approval_status(row)
             counts[status] = counts.get(status, 0) + 1
         return counts
 
@@ -61,9 +66,16 @@ class ScanApprovals:
 class ComponentApprovalService:
     """Request and read project component approvals for a scan."""
 
-    def __init__(self, scans_client, projects_client, workbench_version: str = "") -> None:
+    def __init__(
+        self,
+        scans_client,
+        projects_client,
+        component_approval_client,
+        workbench_version: str = "",
+    ) -> None:
         self._scans = scans_client
         self._projects = projects_client
+        self._component_approval = component_approval_client
         self._workbench_version = workbench_version
         logger.debug("ComponentApprovalService initialized")
 
@@ -78,7 +90,7 @@ class ComponentApprovalService:
 
     def request_approvals(self, scan_code: str) -> List[int]:
         """Request approval for the scan's components that have no request yet."""
-        return self._scans.request_component_approvals(scan_code)
+        return self._component_approval.approval_request_generation(scan_code)
 
     def get_scan_component_ids(self, scan_code: str) -> Set[int]:
         """Ids of the scan's identified components and reportable dependencies."""
@@ -96,18 +108,34 @@ class ComponentApprovalService:
         return ids
 
     def list_project_components(self, project_code: str) -> List[Dict[str, Any]]:
-        """Every component of the project with its approval status, all pages."""
+        """
+        Every component of the project with its approval status, all pages.
+
+        Pages until ``count_results`` rows are read or a page comes back empty,
+        so a server that caps the page size below ``PAGE_SIZE`` is still read
+        in full.
+        """
         rows: List[Dict[str, Any]] = []
         page = 1
+        expected = 0
         while True:
             result = self._projects.get_components_and_approvals(
                 project_code, page=page, records_per_page=PAGE_SIZE
             )
             batch = result["list"]
+            expected = max(expected, result["count_results"])
             rows.extend(batch)
-            if not batch or len(rows) >= result["count_results"] or len(batch) < PAGE_SIZE:
-                return rows
+            if not batch or (expected and len(rows) >= expected):
+                break
+            if not expected and len(batch) < PAGE_SIZE:
+                # No total to go by: a short page is the last one.
+                break
             page += 1
+        if len(rows) < expected:
+            logger.warning(
+                "Read %d of %d components of project '%s'.", len(rows), expected, project_code
+            )
+        return rows
 
     def get_scan_approvals(self, project_code: str, scan_code: str) -> ScanApprovals:
         """Approval status of every component of the scan."""
