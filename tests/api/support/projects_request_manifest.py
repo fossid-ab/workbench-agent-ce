@@ -11,6 +11,10 @@ PROJECTS_REQUEST_MANIFEST: Dict[str, Tuple[FrozenSet[str], FrozenSet[str]]] = {
     "list_projects": (frozenset(), frozenset()),
     "get_information": (frozenset({"project_code"}), frozenset()),
     "get_all_scans": (frozenset({"project_code"}), frozenset()),
+    "get_components_and_approvals": (
+        frozenset({"project_code", "page", "records_per_page"}),
+        frozenset({"approval_statuses"}),
+    ),
     "create": (
         frozenset({"project_name"}),
         frozenset(

@@ -24,9 +24,16 @@ class WorkbenchLinks:
 
     """
 
-    def __init__(self, api_url: str, scan_id: int, workbench_version: str = ""):
+    def __init__(
+        self,
+        api_url: str,
+        scan_id: int,
+        workbench_version: str = "",
+        project_id: Optional[int] = None,
+    ):
         self._api_url = api_url
         self._scan_id = scan_id
+        self._project_id = project_id
         self._base_url = api_url.replace("/api.php", "").rstrip("/")
         self._nui = self._should_use_nui(workbench_version)
 
@@ -54,6 +61,29 @@ class WorkbenchLinks:
     def _build_nui_link(self, path: str, message: str = "") -> Dict[str, str]:
         url = f"{self._base_url}/nui/scans/{self._scan_id}/{path}"
         return {"url": url, "message": message}
+
+    def _build_nui_project_link(self, path: str, message: str) -> Optional[Dict[str, str]]:
+        """Project page link; None without a project id or before the new UI."""
+        if not self._nui or not self._project_id:
+            return None
+        url = f"{self._base_url}/nui/project/{self._project_id}/{path}"
+        return {"url": url, "message": message}
+
+    @property
+    def project_scans(self) -> Optional[Dict[str, str]]:
+        """The project's scan list, where each scan's menu has Request approvals."""
+        return self._build_nui_project_link(
+            "scans/active",
+            message="Request approvals for this scan in Workbench (scan menu > Request approvals)",
+        )
+
+    @property
+    def project_components(self) -> Optional[Dict[str, str]]:
+        """The project's Components tab, where approvers review components."""
+        return self._build_nui_project_link(
+            "components",
+            message="Review component approvals in Workbench",
+        )
 
     @property
     def scan(self) -> Dict[str, str]:
@@ -141,12 +171,13 @@ class LinksService:
         self._workbench_version = workbench_version
         logger.debug("LinksService initialized")
 
-    def workbench_links(self, scan_id: int) -> WorkbenchLinks:
-        """Return link properties for a numeric scan id."""
+    def workbench_links(self, scan_id: int, project_id: Optional[int] = None) -> WorkbenchLinks:
+        """Return link properties for a numeric scan id (and its project, if known)."""
         return WorkbenchLinks(
             self._api_url,
             scan_id,
             workbench_version=self._workbench_version,
+            project_id=project_id,
         )
 
     def get_workbench_links(self, scan_code: str) -> WorkbenchLinks:

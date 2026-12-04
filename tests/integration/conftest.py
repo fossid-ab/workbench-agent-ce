@@ -6,6 +6,8 @@ from unittest.mock import MagicMock, Mock, call, patch
 import pytest
 import requests
 
+from workbench_agent.api.services.component_approval_service import ScanApprovals
+
 # Add a fallback mocker fixture for environments where pytest-mock is not installed
 if importlib.util.find_spec("pytest_mock") is None:
 
@@ -504,6 +506,10 @@ def mock_workbench_api(mocker):
     mock_client.identification.get_pending_files.return_value = {}
     mock_client.vulnerability = MagicMock()
     mock_client.vulnerability.list_scan_vulnerabilities.return_value = []
+    mock_client.approvals = MagicMock()
+    mock_client.approvals.is_supported.return_value = True
+    mock_client.approvals.request_approvals.return_value = []
+    mock_client.approvals.get_scan_approvals.return_value = ScanApprovals()
 
     # --- Mock Reports Service ---
     mock_client.reports = MagicMock()

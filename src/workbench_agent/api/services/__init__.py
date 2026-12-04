@@ -4,6 +4,7 @@ Services - Orchestration layer for complex workflows.
 Services coordinate multiple clients to accomplish higher-level tasks.
 """
 
+from .component_approval_service import ComponentApprovalService
 from .component_service import ComponentService
 from .dependency_service import DependencyService
 from .identification_service import IdentificationService
@@ -18,6 +19,7 @@ from .user_permissions import UserPermissionsService
 from .vulnerability_service import VulnerabilityService
 
 __all__ = [
+    "ComponentApprovalService",
     "ComponentService",
     "DependencyService",
     "IdentificationService",

@@ -20,6 +20,7 @@ clients/<domain>/
 
 | Package | Notes |
 |---------|--------|
+| `component_approval/` | Lighter clone of the workbench-python-sdk client; `approval_request_generation` only |
 | `components/` | Catalog CRUD; `get_information` may return `null` without error |
 | `files_and_folders/` | Path base64 via `helpers.path_for_action`; plain path for `remove_component_identification` |
 | `projects/` | Not-found mapping; `get_all_scans` → `[]` for unknown project |

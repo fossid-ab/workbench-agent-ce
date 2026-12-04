@@ -4,12 +4,17 @@ import argparse
 import logging
 from collections import Counter
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from workbench_agent.api.exceptions import (
     ApiError,
     NetworkError,
     ProcessTimeoutError,
+)
+from workbench_agent.api.services.component_approval_service import (
+    APPROVAL_STATUSES,
+    MIN_APPROVALS_VERSION,
+    approval_status,
 )
 from workbench_agent.utilities.error_handling import handler_error_wrapper
 from workbench_agent.utilities.pre_flight_checks import (
@@ -35,6 +40,9 @@ VEX_SUPPRESSING_STATES = frozenset(
     {"not_affected", "false_positive", "resolved", "resolved_with_pedigree", "fixed"}
 )
 
+#: Components listed when the approvals gate fails; the rest are only counted.
+APPROVAL_LIST_LIMIT = 20
+
 
 @dataclass
 class GateResult:
@@ -45,6 +53,12 @@ class GateResult:
     message: str
     #: Vulnerabilities left out by VEX (vulnerability gate only).
     suppressed: int = 0
+    #: Components per approval status (approvals gate only).
+    by_status: Optional[Dict[str, int]] = None
+    #: The gate could not run on this Workbench version.
+    unsupported: bool = False
+    #: The check failed with an API or network error.
+    errored: bool = False
 
 
 @dataclass
@@ -54,6 +68,7 @@ class GateResults:
     pending_files: GateResult
     policy_warnings: GateResult
     vulnerabilities: GateResult
+    approvals: GateResult
 
     @property
     def all_passed(self) -> bool:
@@ -61,6 +76,7 @@ class GateResults:
             self.pending_files.passed
             and self.policy_warnings.passed
             and self.vulnerabilities.passed
+            and self.approvals.passed
         )
 
 
@@ -349,6 +365,137 @@ def _check_vulnerabilities_gate(
     )
 
 
+def _components(n: int) -> str:
+    """``1 component``, ``2 components``."""
+    return f"{n} component" if n == 1 else f"{n} components"
+
+
+def _status_label(status: str) -> str:
+    return status.replace("_", " ").upper()
+
+
+def _describe_component(row: Dict[str, Any]) -> str:
+    """For example ``openssl 1.1.1 [REJECTED] by jdoe: GPL not allowed``."""
+    name = " ".join(str(part) for part in (row.get("name"), row.get("version")) if part)
+    status = approval_status(row)
+    line = f"{name or 'unknown component'} [{_status_label(status)}]"
+    approver = row.get("approver_username")
+    if approver and status in ("approved", "rejected"):
+        line += f" by {approver}"
+    comment = str(row.get("approval_comment") or "").strip()
+    if comment:
+        line += f": {comment}"
+    return line
+
+
+def _check_approvals_gate(
+    client: "WorkbenchClient",
+    project_code: str,
+    scan_code: str,
+    params: "argparse.Namespace",
+) -> GateResult:
+    """
+    Check the component approvals gate for the scan's components.
+
+    Reads the approval status of each component of the scan from the project
+    list. With ``--request-approvals`` it first requests approval for the scan's
+    components that have none yet; otherwise it only reads. ``--fail-on-approval-status``
+    fails the gate when any component has one of the given statuses. Needs
+    Workbench 2026.3.0 or later.
+    """
+    print("\nChecking component approvals...")
+    fail_on: List[str] = list(getattr(params, "fail_on_approval_status", None) or [])
+    approvals = client.approvals
+
+    if not approvals.is_supported():
+        message = (
+            "The component approvals gate is not supported for Workbench versions "
+            f"before {MIN_APPROVALS_VERSION}"
+        )
+        print(f"\n⚠️ {message}.")
+        if fail_on:
+            return GateResult(
+                passed=False, count=0, message=f"❌ Gate Failed: {message}", unsupported=True
+            )
+        return GateResult(passed=True, count=0, message=message, unsupported=True)
+
+    request_approvals = bool(getattr(params, "request_approvals", False))
+    request_failed = False
+    if request_approvals:
+        try:
+            created = approvals.request_approvals(scan_code)
+            if created:
+                print(f"Requested approval for {_components(len(created))} of this scan.")
+            else:
+                print("No new approval requests were needed for this scan.")
+        except (ApiError, NetworkError) as e:
+            # Keep going: the components without a request show as not requested.
+            request_failed = True
+            print(f"\n⚠️ Warning: Failed to request component approvals: {e}")
+            logger.debug(f"Error requesting component approvals for scan '{scan_code}': {e}")
+
+    try:
+        scan_approvals = approvals.get_scan_approvals(project_code, scan_code)
+    except (ApiError, NetworkError) as e:
+        print(f"\n⚠️ Warning: Failed to check component approvals: {e}")
+        logger.debug(f"Error checking component approvals for scan '{scan_code}': {e}")
+        if fail_on:
+            return GateResult(
+                passed=False,
+                count=0,
+                message="❌ Gate Failed: Unable to verify component approvals due to API error",
+                errored=True,
+            )
+        return GateResult(
+            passed=True, count=0, message="Component approvals check failed", errored=True
+        )
+
+    if scan_approvals.missing_ids:
+        print(
+            f"\n⚠️ Warning: {_components(len(scan_approvals.missing_ids))} of this scan "
+            "not found in the project's component list; not counted."
+        )
+
+    counts = scan_approvals.counts()
+    total = len(scan_approvals.components)
+    if total == 0:
+        print("\n✅ This scan has no components to approve.")
+        return GateResult(passed=True, count=0, message="No components", by_status=counts)
+
+    print(f"\nComponent approvals for this scan ({_components(total)}):")
+    for status, n in counts.items():
+        print(f" - {_status_label(status)}: {n}")
+    not_requested = counts.get("not_requested", 0)
+    if not_requested and request_failed:
+        print("Note: approval could not be requested, so these components show as NOT REQUESTED.")
+    elif not_requested and not request_approvals:
+        print(
+            f"Note: {_components(not_requested)} without an approval request. Request "
+            "approvals in Workbench, or re-run with --request-approvals."
+        )
+
+    if not fail_on:
+        print("\nNote: Gate is not set to fail (--fail-on-approval-status not specified).")
+        return GateResult(passed=True, count=total, message=_components(total), by_status=counts)
+
+    failing = {status: counts.get(status, 0) for status in fail_on if counts.get(status)}
+    if not failing:
+        statuses = ", ".join(_status_label(s) for s in fail_on)
+        print(f"\n✅ No components of this scan are {statuses}.")
+        return GateResult(passed=True, count=total, message=_components(total), by_status=counts)
+
+    detail = ", ".join(f"{_status_label(s)} {n}" for s, n in failing.items())
+    message = f"❌ Gate Failed: {_components(sum(failing.values()))} ({detail})"
+    print(f"\n{message}")
+    rows = [r for r in scan_approvals.components if approval_status(r) in failing]
+    rows.sort(key=lambda r: (fail_on.index(approval_status(r)), str(r.get("name") or "")))
+    for row in rows[:APPROVAL_LIST_LIMIT]:
+        print(f" - {_describe_component(row)}")
+    if len(rows) > APPROVAL_LIST_LIMIT:
+        print(f" ... and {len(rows) - APPROVAL_LIST_LIMIT} more")
+    return GateResult(passed=False, count=total, message=message, by_status=counts)
+
+
 def _print_next_steps(
     workbench_links,
     params: "argparse.Namespace",
@@ -380,6 +527,22 @@ def _print_next_steps(
     if not results.vulnerabilities.passed:
         # Use link for vulnerabilities to direct users to Vulnerable Tab
         next_steps.append(workbench_links.vulnerabilities)
+
+    # Approvals gate - point at where each failing status is acted on
+    if not results.approvals.passed:
+        fail_on = getattr(params, "fail_on_approval_status", None) or []
+        by_status = results.approvals.by_status or {}
+        failing = {status for status in fail_on if by_status.get(status)}
+        if "not_requested" in failing:
+            link = workbench_links.project_scans
+            if link:
+                if not getattr(params, "request_approvals", False):
+                    link = dict(
+                        link, message=f"{link['message']}, or re-run with --request-approvals"
+                    )
+                next_steps.append(link)
+        if failing & {"pending", "rejected"} and workbench_links.project_components:
+            next_steps.append(workbench_links.project_components)
 
     # Only show Next Steps if there are failed gates or actionable items
     if next_steps:
@@ -432,6 +595,29 @@ def _print_gate_summary(params: "argparse.Namespace", results: GateResults) -> N
         icon = "✅" if vulns.count == 0 else "⚠️"
         print(f"Vulnerabilities: {vulns.count}{vex} {icon}")
 
+    # Component approvals summary
+    approvals = results.approvals
+    fail_on = getattr(params, "fail_on_approval_status", None) or []
+    by_status = approvals.by_status or {}
+    breakdown = ", ".join(
+        f"{by_status[s]} {s.replace('_', ' ')}" for s in APPROVAL_STATUSES if by_status.get(s)
+    )
+    if approvals.unsupported:
+        detail = f"requires Workbench {MIN_APPROVALS_VERSION}+"
+    elif approvals.errored:
+        detail = "check failed"
+    else:
+        detail = breakdown or _components(approvals.count)
+    if fail_on:
+        status = "✅ PASSED" if approvals.passed else "❌ FAILED"
+        print(f"Component Approvals Gate: {status} (Fail on: {', '.join(fail_on)}; {detail})")
+    else:
+        unapproved = sum(n for s, n in by_status.items() if s != "approved")
+        icon = (
+            "✅" if unapproved == 0 and not (approvals.unsupported or approvals.errored) else "⚠️"
+        )
+        print(f"Component Approvals: {detail} {icon}")
+
     print("=" * 50)
     status = "✅ PASSED" if results.all_passed else "❌ FAILED"
     print(f"Overall Gate Status: {status}")
@@ -447,6 +633,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     - Pending files (unidentified files)
     - License policy warnings
     - Security vulnerabilities (with severity thresholds)
+    - Component approvals of the scan's components (Workbench 2026.3.0+)
 
     Gates can be configured to pass/fail based on command line flags,
     making this useful for CI/CD integration.
@@ -485,7 +672,10 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     # Generate all Workbench links once for use throughout the handler
     workbench_links = None
     try:
-        workbench_links = client.links.workbench_links(scan_id)
+        project_id = scan_info.get("project_id")
+        workbench_links = client.links.workbench_links(
+            scan_id, project_id=int(project_id) if project_id else None
+        )
     except Exception as e:
         logger.debug(f"Failed to generate Workbench links: {e}")
 
@@ -494,6 +684,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
         pending_files=_check_pending_files_gate(client, scan_code, params),
         policy_warnings=_check_policy_warnings_gate(client, scan_code, params),
         vulnerabilities=_check_vulnerabilities_gate(client, scan_code, params),
+        approvals=_check_approvals_gate(client, targets.project_code, scan_code, params),
     )
 
     # Print final summary

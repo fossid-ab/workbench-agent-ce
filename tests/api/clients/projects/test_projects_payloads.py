@@ -55,6 +55,22 @@ def test_get_all_scans_payload(mock_send, projects_client):
 
 
 @patch.object(BaseAPI, "_send_request")
+def test_get_components_and_approvals_payload(mock_send, projects_client):
+    mock_send.return_value = {
+        "status": "1",
+        "data": {"list": [], "count_results": 0, "orphaned_approvals_count": 0},
+    }
+    projects_client.get_components_and_approvals("P1")
+    required, optional = PROJECTS_REQUEST_MANIFEST["get_components_and_approvals"]
+    data = _data_from_call(mock_send)
+    assert required == data.keys()
+    projects_client.get_components_and_approvals("P1", approval_statuses=["pending"])
+    data = _data_from_call(mock_send)
+    assert data.keys() == required | optional
+    assert data["approval_statuses"] == ["pending"]
+
+
+@patch.object(BaseAPI, "_send_request")
 def test_create_required_and_optional_fields(mock_send, projects_client):
     mock_send.return_value = {
         "status": "1",

@@ -174,3 +174,28 @@ class TestLinksServiceResolution:
         service = LinksService(scans, api_url=TEST_API_URL)
         with pytest.raises(ApiError, match="has no ID"):
             service.get_workbench_links("SCAN1")
+
+
+class TestProjectLinks:
+    def test_project_links_use_project_id(self):
+        links = WorkbenchLinks(
+            TEST_API_URL, TEST_SCAN_ID, workbench_version="2026.3.0", project_id=213
+        )
+        assert links.project_scans["url"] == f"{TEST_BASE_URL}/nui/project/213/scans/active"
+        assert "Request approvals" in links.project_scans["message"]
+        assert links.project_components["url"] == f"{TEST_BASE_URL}/nui/project/213/components"
+
+    def test_no_project_links_without_project_id(self):
+        links = WorkbenchLinks(TEST_API_URL, TEST_SCAN_ID, workbench_version="2026.3.0")
+        assert links.project_scans is None
+        assert links.project_components is None
+
+    def test_no_project_links_before_nui(self):
+        links = WorkbenchLinks(
+            TEST_API_URL, TEST_SCAN_ID, workbench_version="2025.2.0", project_id=213
+        )
+        assert links.project_scans is None
+
+    def test_service_passes_project_id(self, mock_links_service):
+        links = mock_links_service.workbench_links(TEST_SCAN_ID, project_id=5)
+        assert links._project_id == 5
