@@ -1,5 +1,6 @@
 # workbench_agent/cli/validators.py
 
+import importlib.util
 import os
 from argparse import Namespace
 from typing import Optional
@@ -117,8 +118,24 @@ def _validate_command_specific_args(args: Namespace) -> None:
         _validate_project_scan_target(args, scan_required=True)
     elif command == "evaluate-gates":
         _validate_project_scan_target(args, scan_required=True)
+        _require_gitlab_component(args)
     elif command == "quick-scan":
         _validate_quick_scan_command(args)
+
+
+def _require_gitlab_component(args: Namespace) -> None:
+    """
+    The GitLab report flags need the optional ``workbench_agent.gitlab``
+    package, which a smaller build can leave out.
+    """
+    for flag in ("gitlab_code_quality", "gitlab_code_quality_fast"):
+        if getattr(args, flag, None):
+            if importlib.util.find_spec("workbench_agent.gitlab") is None:
+                raise ValidationError(
+                    f"--{flag.replace('_', '-')} needs the GitLab component, which is not "
+                    "included in this build of workbench-agent."
+                )
+            return
 
 
 def _validate_analyze_command(args: Namespace) -> None:

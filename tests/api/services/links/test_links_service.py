@@ -199,3 +199,21 @@ class TestProjectLinks:
     def test_service_passes_project_id(self, mock_links_service):
         links = mock_links_service.workbench_links(TEST_SCAN_ID, project_id=5)
         assert links._project_id == 5
+
+
+class TestFileLink:
+    def test_nui_opens_the_file_in_the_audit_view(self):
+        links = WorkbenchLinks("http://localhost:8081/api.php", 26, workbench_version="2026.1.0")
+        assert links.file(".gitlab-ci.yml") == {
+            "url": "http://localhost:8081/nui/scans/26/audit/all?path=LmdpdGxhYi1jaS55bWw%3D",
+            "message": "Identify this file in Workbench",
+        }
+
+    def test_nui_encodes_paths_with_slashes_and_spaces(self):
+        links = WorkbenchLinks(TEST_API_URL, TEST_SCAN_ID, workbench_version="2026.1.0")
+        url = links.file("vendor/my file.c")["url"]
+        assert url.endswith("audit/all?path=dmVuZG9yL215IGZpbGUuYw%3D%3D")
+
+    def test_legacy_falls_back_to_the_pending_list(self):
+        links = WorkbenchLinks(TEST_API_URL, TEST_SCAN_ID, workbench_version="2025.2.0")
+        assert links.file("a.c") == links.pending
