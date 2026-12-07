@@ -514,6 +514,12 @@ Examples:
   # Multiple gate conditions
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-policy --fail-on-pending --fail-on-vuln-severity critical
+
+  # Also write a GitLab Code Quality report of pending files and policy
+  # warnings, grading pending files by the license of their top KB match
+  workbench-agent evaluate-gates --project "MyProj" --scan "MR-12" \\
+      --fail-on-pending --fail-on-policy \\
+      --gitlab-code-quality fossid-code-quality.json
 """,
     )
     evaluate_gates_parser.add_argument(
@@ -562,6 +568,24 @@ Examples:
             "approvers). Without it, evaluate-gates only reads. Workbench 2026.3.0+."
         ),
         action="store_true",
+    )
+    gitlab_report = evaluate_gates_parser.add_mutually_exclusive_group()
+    gitlab_report.add_argument(
+        "--gitlab-code-quality",
+        help=(
+            "Write a GitLab Code Quality report of pending files and policy warnings to "
+            "PATH, naming each pending file's top KB match and license: critical for "
+            "copyleft, minor otherwise. One Workbench call per pending file."
+        ),
+        metavar="PATH",
+    )
+    gitlab_report.add_argument(
+        "--gitlab-code-quality-fast",
+        help=(
+            "Write the GitLab Code Quality report to PATH without top matches: pending "
+            "files are major. No Workbench calls beyond the gates' own."
+        ),
+        metavar="PATH",
     )
 
     # --- 'download-reports' Subcommand ---

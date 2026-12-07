@@ -3,7 +3,7 @@
 import argparse
 import logging
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from workbench_agent.api.exceptions import (
@@ -59,6 +59,8 @@ class GateResult:
     unsupported: bool = False
     #: The check failed with an API or network error.
     errored: bool = False
+    #: Pending file paths (pending-files gate only), for the GitLab report.
+    items: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -175,11 +177,13 @@ def _check_pending_files_gate(
     print("\nChecking for pending files...")
     pending_files = {}
     count = 0
+    errored = False
 
     try:
         pending_files = client.identification.get_pending_files(scan_code)
         count = len(pending_files)
     except (ApiError, NetworkError) as e:
+        errored = True
         print(f"\n⚠️ Warning: Failed to check for pending files: {e}")
         logger.warning(f"Error checking pending files for scan '{scan_code}': {e}")
 
@@ -190,6 +194,7 @@ def _check_pending_files_gate(
                 message=(
                     "❌ Gate Failed: Unable to verify pending files " "status due to API error"
                 ),
+                errored=True,
             )
 
     # Determine gate result
@@ -200,6 +205,7 @@ def _check_pending_files_gate(
                 passed=False,
                 count=count,
                 message=(f"❌ Gate Failed: {count} files with " f"pending identifications."),
+                items=list(pending_files.values()),
             )
         else:
             print("\nNote: Gate is not set to fail " "(--fail-on-pending not specified).")
@@ -207,10 +213,11 @@ def _check_pending_files_gate(
                 passed=True,
                 count=count,
                 message=f"Found {count} pending files",
+                items=list(pending_files.values()),
             )
     else:
         print("\n✅ No pending files found - all files have been identified.")
-        return GateResult(passed=True, count=0, message="No pending files found")
+        return GateResult(passed=True, count=0, message="No pending files found", errored=errored)
 
 
 def _check_policy_warnings_gate(
@@ -263,9 +270,10 @@ def _check_policy_warnings_gate(
                 message=(
                     "❌ Gate Failed: Unable to verify policy warnings " "status due to API error"
                 ),
+                errored=True,
             )
         else:
-            return GateResult(passed=True, count=0, message="Policy check failed")
+            return GateResult(passed=True, count=0, message="Policy check failed", errored=True)
 
 
 def _count_by_severity(vulnerabilities: List[Dict[str, Any]]) -> Dict[str, int]:
@@ -554,6 +562,46 @@ def _print_next_steps(
         print("=" * 50)
 
 
+def _write_gitlab_code_quality(
+    client: "WorkbenchClient",
+    scan_code: str,
+    params: "argparse.Namespace",
+    targets: Any,
+    results: GateResults,
+    workbench_links: Any,
+) -> None:
+    """
+    Write the pending-files and policy gate results as a GitLab Code Quality
+    report, through the GitLab component. Imported here, not at module level,
+    so evaluate-gates works in builds without that component; the CLI
+    validator has already checked it is present when a report is requested.
+    """
+    from workbench_agent.gitlab.code_quality import GitLabCodeQuality
+    from workbench_agent.gitlab.collector import look_up_top_matches, scan_findings
+
+    path = params.gitlab_code_quality or params.gitlab_code_quality_fast
+    if results.pending_files.errored or results.policy_warnings.errored:
+        print(
+            "\n⚠️ Warning: GitLab Code Quality report not written: pending files or "
+            "policy warnings could not be read."
+        )
+        return
+
+    graded = bool(params.gitlab_code_quality)
+    paths = results.pending_files.items
+    top_matches = look_up_top_matches(client, scan_code, paths) if graded else None
+    findings = scan_findings(
+        project=getattr(params, "project_name", None) or targets.project_code,
+        scan=getattr(params, "scan_name", None) or scan_code,
+        pending_paths=paths,
+        policy_warnings=results.policy_warnings.count,
+        workbench_links=workbench_links,
+        top_matches=top_matches,
+    )
+    count = GitLabCodeQuality(findings, grade_by_license=graded).write(path)
+    print(f"\nGitLab Code Quality report: {count} finding(s) written to {path}")
+
+
 def _print_gate_summary(params: "argparse.Namespace", results: GateResults) -> None:
     """
     Print the final gate evaluation summary.
@@ -692,5 +740,11 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
 
     # Show Next Steps section with relevant Workbench links
     _print_next_steps(workbench_links, params, results)
+
+    # Write the GitLab Code Quality report of what the gates found
+    if getattr(params, "gitlab_code_quality", None) or getattr(
+        params, "gitlab_code_quality_fast", None
+    ):
+        _write_gitlab_code_quality(client, scan_code, params, targets, results, workbench_links)
 
     return results.all_passed
