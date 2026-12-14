@@ -3,9 +3,10 @@
 ## 1. Open questions (against a live Workbench; not blocking v1)
 
 - [ ] 1.1 Find a call that lists the files behind scan policy warnings; until then policy findings are per rule
-- [ ] 1.2 Check whether `scans.get_dependency_analysis_results` rows give the manifest path; until then component findings have no location
-- [ ] 1.3 Check whether `scans.get_results` rows carry file and component license categories; if so, use it instead of per-file lookups
-- [ ] 1.4 Confirm snippet highlight ranges line up with the checked-out file, and how often `local_file` is filled
+- [x] 1.2 Check whether `scans.get_dependency_analysis_results` rows give the manifest path: rarely (1 of 538 on 2026.3.1); component findings keep no location
+- [x] 1.3 Check whether `scans.get_results` rows carry file and component license categories: no (10 rows, no categories); per-file lookups stay
+- [x] 1.4 Confirm snippet highlight ranges line up with the checked-out file, and how often `local_file` is filled: they agree in regular scans; blind scans have neither
+- [ ] 1.5 Check the paths a CI blind scan (`--path .`) reports
 
 ## 2. Gate results model
 
@@ -31,4 +32,4 @@
 - [x] 5.1 Document `--gate-result-save-path` in the evaluate-gates wiki page (published when this merges); add the new modules to `openspec/README.md`
 - [x] 5.2 `pytest tests/unit tests/integration`, `pytest tests/api`, linters as in `linters.yml`
 - [x] 5.3 `npx openspec validate gate-results-output --type change --strict`
-- [ ] 5.4 Run against a live Workbench and check the JSON for each gate
+- [x] 5.4 Run against a live Workbench (2026.3.1, regular and blind scans of `projectmix`) and check the JSON for each gate

@@ -114,6 +114,8 @@ When a pending file's top match is `partial`, its finding is located at the line
 2. **`files_and_folders.get_matched_lines`** with the match's id as `client_result_id`: the `local_file` line map. `mirror_file` holds lines of the *matched* component file and is never used for the location. On 2026.1 `local_file` is often empty, which is why highlighting comes first.
 3. Otherwise line 1.
 
+Verified on Workbench 2026.3.1 (`projectmix`): in a regular scan both sources agree for every snippet top match, including matches split into several blocks; highlight byte ranges differ from character ranges in files with multibyte characters, which is why byte ranges are used. A blind scan has neither: no local highlight blocks and an empty `local_file`, since Workbench never receives the file's content, so its snippets stay at line 1.
+
 Ranges are merged into contiguous blocks. `location` is the first block (GitLab Code Quality takes one location per finding; GitHub annotations take a line span); `details.matched_ranges` lists every block and `details.line_source` says which source was used (`highlighting`, `matched_lines` or `unavailable`). A `full` match needs no lines and stays at line 1. Only the top match is placed; other matches in the same file are not.
 
 ### 7. CLI
@@ -134,10 +136,11 @@ Kept: `TopMatch` fields and parsing, parallel lookups, `WorkbenchLinks.file(path
 
 ## Open Questions
 
-1. **Per-file policy warnings.** `policy.get_scan_identification_policy_warnings_info` returns rules with a finding count, not files. Find a call that lists the files (or derive them from identified files and their licenses).
-2. **Manifest paths.** Whether `scans.get_dependency_analysis_results` rows give the manifest a dependency was declared in, to anchor vulnerability and approval findings.
-3. **Whole-scan matches.** Whether `scans.get_results` rows carry file and component license categories, which would replace per-file lookups.
-4. **Snippet lines on a live Workbench.** Confirm that `local_highlight` byte ranges line up with the checked-out file, and how often `local_file` is filled, on current versions.
+1. **Per-file policy warnings.** (Not yet tested live: the test project has no policy.) `policy.get_scan_identification_policy_warnings_info` returns rules with a finding count, not files. Find a call that lists the files (or derive them from identified files and their licenses).
+2. **Manifest paths.** `scans.get_dependency_analysis_results` rows have `manifest_path`, but on 2026.3.1 it was set on 1 of 538 rows, as a JSON list of server upload paths (`/fossid/uploads/files/scans/<id>/...`) with line numbers. Too sparse to anchor component findings yet; worth revisiting for direct dependencies.
+3. **Whole-scan matches.** Answered: no. On 2026.3.1 `scans.get_results` returned 10 rows for a 661-file scan and carries no license categories or highlighting. Per-file lookups stay.
+4. **Snippet lines on a live Workbench.** Answered for 2026.3.1 (decision 6). Re-check on other supported versions.
+5. **Blind-scan paths.** A blind scan of `../projectmix` reports paths as `projectmix/...` (the hashed folder's name first), while a regular scan of the same folder reports `Files with Snippets/...`. Annotators need repository-relative paths; check what `blind-scan --path .` produces in CI.
 
 ## Risks / Trade-offs
 
