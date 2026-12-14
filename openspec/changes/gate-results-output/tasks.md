@@ -6,7 +6,7 @@
 - [x] 1.2 Check whether `scans.get_dependency_analysis_results` rows give the manifest path: rarely (1 of 538 on 2026.3.1); component findings keep no location
 - [x] 1.3 Check whether `scans.get_results` rows carry file and component license categories: no (10 rows, no categories); per-file lookups stay
 - [x] 1.4 Confirm snippet highlight ranges line up with the checked-out file, and how often `local_file` is filled: they agree in regular scans; blind scans have neither
-- [ ] 1.5 Check the paths a CI blind scan (`--path .`) reports
+- [x] 1.5 Check the paths blind scans report: as given to the toolbox, less a leading `/` or `../`; normalized to repository-relative
 
 ## 2. Gate results model
 
@@ -15,6 +15,8 @@
 - [x] 2.3 Add `services/gate_results/builder.py`: findings per gate, VEX handling, `check_error` findings, policy rule findings with the total fallback, sorting, bounded parallel top-match lookups (from PR #53's collector)
 - [x] 2.4 Add `WorkbenchLinks.file(path)` (from PR #53) with its tests
 - [x] 2.5 Add `services/gate_results/snippets.py`: snippet line ranges from highlight blocks, then `local_file` matched lines; tests including the captured 2026.1 rows
+- [x] 2.6 Group vulnerability findings by severity, with VEX-suppressed counts, and approval findings by status (after the live run)
+- [x] 2.7 Add `services/gate_results/paths.py`: repository-relative paths for blind scans
 
 ## 3. Annotator interface
 

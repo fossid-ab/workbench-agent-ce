@@ -56,7 +56,7 @@ Each finding:
 | `component` | `{name, version}` or `null` |
 | `license` | `{identifier, category}` or `null` |
 | `links[]` | `{url, label}`, the Workbench page where it is resolved |
-| `details` | Kind-specific: `top_match` (pending), `rule` (policy), `cves[]` (vulnerability), `approval` (status, approver, comment), `gate` and `error` (check error) |
+| `details` | Kind-specific: `top_match` (pending), `rule` (policy), `severity`, `suppressed_by_vex` and `components[]` with their CVEs (vulnerability), `status` and `components[]` with approver and comment (approval), `workbench_path` when the location path differs from Workbench's, `gate` and `error` (check error) |
 
 The JSON is a debug artifact: it records what annotators are given. `schema_version` changes when a field is removed or changes meaning.
 
@@ -66,13 +66,19 @@ The JSON is a debug artifact: it records what annotators are given. `schema_vers
 |---|---|---|
 | Pending files | Pending file | The file: a snippet's first matched block (decision 6), otherwise line 1 |
 | Policy warnings | File with a policy warning, when Workbench reports the file; otherwise policy rule with findings (`policy.get_scan_policy_warnings_info_all`) | The file, line 1; `null` for a rule |
-| Vulnerabilities | Component with counted CVEs (CVEs listed in `details.cves`) | The component's manifest when Workbench gives it; otherwise `null` |
-| Component approvals | Component whose status is not `approved` | As for vulnerabilities |
+| Vulnerabilities | Severity: the components whose highest counted CVE has it (`details.components[]`, CVEs per component) | `null` |
+| Component approvals | Status among `rejected`, `pending` and any status gated by `--fail-on-approval-status` | `null` |
 | Any gate whose read failed | One `check_error` finding | `null` |
 
 v1 has no source for per-file policy warnings or manifest paths (Open Questions 1 and 2), so policy findings are per rule and component findings have no location. If the per-rule read fails while the gate's count succeeded, one policy finding carries the total, so warnings the gate counted are never dropped.
 
-VEX-suppressed CVEs are kept in `details.cves` with their state but do not count toward the component's risk or blocking; a component whose CVEs are all suppressed produces no finding. This mirrors the gate (and `--ignore-vex` turns suppression off for both).
+Component findings are grouped because they have no file to point at: annotators place them all at the whole-report location, where 538 per-component approval findings (the live `projectmix` run, almost all `not_requested`) or 59 per-component vulnerability findings would bury the file findings and exceed GitHub's per-level annotation limits. A component appears once, under its highest counted severity, with its per-severity breakdown in the message (at most `COMPONENT_MESSAGE_LIMIT` components; all are in the details). Ungated `not_requested` components only show in the gate's counts.
+
+A grouped finding's fingerprint is its severity or status plus its sorted component list, so GitLab shows a merge request that adds a vulnerable or rejected component as a new finding. The cost: any change in the list, including a CVE published between the base and the merge request, shows as one finding resolved and one new.
+
+VEX-suppressed CVEs are kept in each component's CVEs with their state, but never place a component in a group or make a finding blocking. Each severity finding states how many CVEs of its severity were suppressed ("54 Critical CVEs are suppressed by VEX."); suppressed severities without a group go into one non-blocking `info` finding, "Vulnerabilities suppressed by VEX". This mirrors the gate (and `--ignore-vex` turns suppression off for both).
+
+Paths are made repository-relative (`paths.repository_path`), because a blind scan stores them as given to `fossid-toolbox hash` less a leading `/` or `../`: `--path .` gives `./src/a.c`, an absolute path gives `home/runner/work/repo/repo/src/a.c`. Workbench's path stays in `details.workbench_path` and is used for links and lookups.
 
 A `check_error` finding makes a failed read visible, so an empty report never looks like a clean scan. It is blocking when its gate's `--fail-on-*` option is set, since the gate fails on read errors then. An unsupported gate (approvals before 2026.3.0) has status `not_supported` and no finding.
 
@@ -84,7 +90,7 @@ A `check_error` finding makes a failed read visible, so an empty report never lo
 |---|---|
 | `pending_identification` | `--fail-on-pending` |
 | `policy_warning` | `--fail-on-policy` |
-| `vulnerability` | A counted CVE is at or above `--fail-on-vuln-severity` (`other` never qualifies) |
+| `vulnerability` | Its severity is at or above `--fail-on-vuln-severity` (`other` and the VEX finding never qualify) |
 | `component_approval` | Its status is in `--fail-on-approval-status` |
 | `check_error` | Its gate's option is set |
 
@@ -94,7 +100,7 @@ A `check_error` finding makes a failed read visible, so an empty report never lo
 |---|---|
 | `pending_identification` | `high` when the top match's file or component license category is `STRONG_COPYLEFT` or `WEAK_COPYLEFT`; `low` otherwise, including no match or no lookup |
 | `policy_warning` | `medium` |
-| `vulnerability` | Highest counted CVE severity: `critical`, `high`, `medium`, `low`; `other` → `info` |
+| `vulnerability` | Its severity: `critical`, `high`, `medium`, `low`; `other` and the VEX finding → `info` |
 | `component_approval` | `rejected` → `high`; `pending`, `not_requested` and any other status → `low` |
 | `check_error` | `medium` |
 
@@ -140,7 +146,7 @@ Kept: `TopMatch` fields and parsing, parallel lookups, `WorkbenchLinks.file(path
 2. **Manifest paths.** `scans.get_dependency_analysis_results` rows have `manifest_path`, but on 2026.3.1 it was set on 1 of 538 rows, as a JSON list of server upload paths (`/fossid/uploads/files/scans/<id>/...`) with line numbers. Too sparse to anchor component findings yet; worth revisiting for direct dependencies.
 3. **Whole-scan matches.** Answered: no. On 2026.3.1 `scans.get_results` returned 10 rows for a 661-file scan and carries no license categories or highlighting. Per-file lookups stay.
 4. **Snippet lines on a live Workbench.** Answered for 2026.3.1 (decision 6). Re-check on other supported versions.
-5. **Blind-scan paths.** A blind scan of `../projectmix` reports paths as `projectmix/...` (the hashed folder's name first), while a regular scan of the same folder reports `Files with Snippets/...`. Annotators need repository-relative paths; check what `blind-scan --path .` produces in CI.
+5. **Blind-scan paths.** Answered: stored as given to the toolbox, less a leading `/` or `../` (`./a.c`, `Users/.../a.c`, `projectmix/a.c`). Normalized in decision 3.
 
 ## Risks / Trade-offs
 

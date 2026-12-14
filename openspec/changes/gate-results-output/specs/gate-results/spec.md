@@ -17,7 +17,7 @@ Each finding MUST have an `id`, `kind`, `risk`, `blocking`, `title`, `message` a
 - **THEN** the blocking finding is listed first
 
 ### Requirement: Stable fingerprints
-A finding's `id` MUST be derived only from its kind and subject: the file path, the component name and version, or the policy rule. It MUST NOT depend on message, risk or blocking.
+A finding's `id` MUST be derived only from its kind and subject: the repository-relative file path, the policy rule, or for a grouped component finding its severity or approval status and the sorted names and versions of its components. It MUST NOT depend on message, risk or blocking.
 
 #### Scenario: Option changes blocking
 - **WHEN** the same pending file is reported once with `--fail-on-pending` and once without
@@ -51,23 +51,33 @@ Snippet lines MUST come from the match's local highlight blocks read against the
 - **WHEN** the file is not in the working directory and `get_matched_lines` returns an empty `local_file` and a non-empty `mirror_file`
 - **THEN** the finding is located at line 1 and records the lines as unavailable
 
-### Requirement: Component-level findings
-The builder SHALL produce one `vulnerability` finding per component with counted vulnerabilities, listing its CVEs, and one `component_approval` finding per scan component whose approval status is not `approved`. A component finding MUST be located at the component's manifest when Workbench gives it, and have a null location otherwise.
+### Requirement: Vulnerability findings by severity
+The builder SHALL produce one `vulnerability` finding per severity, titled "Components with <Severity> Severity Vulnerabilities", listing the components whose highest counted CVE has that severity, each once, with its CVEs in the details. Vulnerability findings MUST have a null location and link to the scan's security review page.
 
 #### Scenario: Two CVEs in one component
 - **WHEN** a component has a critical and a medium counted vulnerability
-- **THEN** the results hold one `vulnerability` finding for it, with risk `critical`, listing both CVEs
+- **THEN** it is listed only in the critical finding, with both CVEs
 
-#### Scenario: Approved component
-- **WHEN** a scan component is `approved`
-- **THEN** it has no `component_approval` finding
+### Requirement: Approval findings by status
+The builder SHALL produce one `component_approval` finding per approval status among `rejected`, `pending` and the statuses in `--fail-on-approval-status`, listing its components with approver and comment. `approved` components and ungated `not_requested` ones MUST NOT produce a finding. Approval findings MUST have a null location.
+
+#### Scenario: Approved and unrequested components
+- **WHEN** one scan component is `approved` and another `not_requested`, without `--fail-on-approval-status not_requested`
+- **THEN** the results hold no `component_approval` finding
 
 ### Requirement: VEX in findings
-A vulnerability the vulnerability gate does not count because of its VEX state MUST NOT raise its component's risk or make it blocking, and SHALL be listed in that finding's details with its state. A component whose vulnerabilities are all suppressed MUST NOT produce a finding. With `--ignore-vex`, VEX MUST NOT change findings.
+A CVE the vulnerability gate does not count because of its VEX state MUST NOT place a component in a severity group or make a finding blocking. Each severity finding SHALL state how many CVEs of that severity VEX suppressed; suppressed severities with no group SHALL be reported in one non-blocking `info` finding. With `--ignore-vex`, VEX MUST NOT change findings.
 
-#### Scenario: All CVEs suppressed
-- **WHEN** a component's only vulnerability has VEX state `not_affected`
-- **THEN** the results hold no `vulnerability` finding for it
+#### Scenario: Suppressed CVEs
+- **WHEN** one component has a counted critical CVE and 54 critical CVEs elsewhere have VEX state `not_affected`
+- **THEN** the critical finding lists one component and says "54 Critical CVEs are suppressed by VEX"
+
+### Requirement: Repository-relative paths
+File findings MUST be located at the path relative to the working directory: a leading `./` dropped, a path that read as absolute lies in the working directory made relative to it, or a first folder named like the working directory dropped when the rest exists there. A changed path SHALL keep Workbench's in the details, which Workbench links and lookups use.
+
+#### Scenario: Blind scan with an absolute path
+- **WHEN** a blind scan of `/repo` stores `repo/src/a.c` and evaluate-gates runs in `/repo`
+- **THEN** the finding is located at `src/a.c`
 
 ### Requirement: Read errors are findings
 When a gate's read fails, its entry MUST have status `failed` and the results MUST hold one `check_error` finding for it with a null location, blocking when that gate's `--fail-on-*` option is given. An unsupported gate MUST have status `not_supported` and produce no finding.
@@ -77,14 +87,14 @@ When a gate's read fails, its entry MUST have status `failed` and the results MU
 - **THEN** the policy gate entry has status `failed` and the results hold a blocking `check_error` finding
 
 ### Requirement: Blocking follows the gate options
-A finding MUST be blocking exactly when it fails its gate under the options given: pending files with `--fail-on-pending`; policy warnings with `--fail-on-policy`; a vulnerability finding when a counted CVE is at or above `--fail-on-vuln-severity`; a component approval when its status is in `--fail-on-approval-status`.
+A finding MUST be blocking exactly when it fails its gate under the options given: pending files with `--fail-on-pending`; policy warnings with `--fail-on-policy`; a vulnerability finding when its severity is at or above `--fail-on-vuln-severity`; an approval finding when its status is in `--fail-on-approval-status`.
 
 #### Scenario: Below the vulnerability threshold
 - **WHEN** a component's highest counted CVE is `medium` and `--fail-on-vuln-severity high` is set
 - **THEN** its finding is not blocking and has risk `medium`
 
 ### Requirement: Risk follows content
-Risk MUST NOT depend on gate options. A pending file MUST be `high` when its top match's file or component license category is `STRONG_COPYLEFT` or `WEAK_COPYLEFT`, and `low` otherwise, including when it has no match or was not looked up. A policy warning and a check error MUST be `medium`. A vulnerability finding MUST take its highest counted CVE severity, with `other` as `info`. A component approval MUST be `high` when `rejected` and `low` when `pending` or `not_requested`.
+Risk MUST NOT depend on gate options. A pending file MUST be `high` when its top match's file or component license category is `STRONG_COPYLEFT` or `WEAK_COPYLEFT`, and `low` otherwise, including when it has no match or was not looked up. A policy warning and a check error MUST be `medium`. A vulnerability finding MUST take its severity, with `other` and the VEX finding as `info`. An approval finding MUST be `high` when `rejected` and `low` when `pending` or `not_requested`.
 
 #### Scenario: Copyleft match
 - **WHEN** a pending file's top match is licensed `GPL-2.0-only` (`STRONG_COPYLEFT`)
@@ -98,7 +108,7 @@ The builder SHALL look up the top KB match of at most 100 pending files, at most
 - **THEN** 100 are looked up and 150 are reported without a top match, with risk `low`
 
 ### Requirement: Workbench links
-Each finding SHALL link to the Workbench page where it is resolved when links are available: a pending file to that file in the audit view on Workbench 2026.1 or later and to the scan's pending list before that; policy warnings to the policy review page; vulnerabilities to the scan's vulnerability page; component approvals to the project's Components tab.
+Each finding SHALL link to the Workbench page where it is resolved when links are available: a pending file to that file in the audit view on Workbench 2026.1 or later and to the scan's pending list before that; policy warnings to the policy review page; vulnerabilities to the scan's security review page; component approvals to the project's Components tab.
 
 #### Scenario: Pending file on 2026.1
 - **WHEN** a file is pending and Workbench is 2026.1 or later

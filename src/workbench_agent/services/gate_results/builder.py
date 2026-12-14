@@ -44,6 +44,7 @@ from workbench_agent.services.gate_results.model import (
     Target,
     TopMatch,
 )
+from workbench_agent.services.gate_results.paths import repository_path
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient
@@ -54,8 +55,8 @@ logger = logging.getLogger("workbench-agent")
 TOP_MATCH_LIMIT = 100
 #: Lookups in flight at once. Below the requests session's pool of 10 per host.
 TOP_MATCH_WORKERS = 8
-#: CVEs written into a vulnerability finding's message; all are in its details.
-CVE_MESSAGE_LIMIT = 20
+#: Components written into a grouped finding's message; all are in its details.
+COMPONENT_MESSAGE_LIMIT = 20
 
 GATE_LABELS = {
     GATE_PENDING: "pending files",
@@ -191,7 +192,8 @@ def _snippet_ranges(
     row: Dict[str, Any],
     source_root: str,
 ) -> Tuple[List[snippets.LineRange], str]:
-    ranges = snippets.ranges_from_highlighting(row, source_root, path)
+    local_path = repository_path(path, source_root)
+    ranges = snippets.ranges_from_highlighting(row, source_root, local_path)
     if ranges:
         return ranges, snippets.SOURCE_HIGHLIGHTING
     if match_id:
@@ -312,12 +314,14 @@ def _pending_findings(
     lookups: Dict[str, MatchLookup],
     options: GateOptions,
     workbench_links: Any,
+    source_root: Optional[str] = None,
 ) -> List[Finding]:
     findings = []
-    for path in sorted({p for p in paths if p}):
-        found = lookups.get(path)
+    for workbench_path in sorted({p for p in paths if p}):
+        found = lookups.get(workbench_path)
         match = found.top_match if found else None
-        links = [link for link in (_file_link(workbench_links, path),) if link]
+        links = [link for link in (_file_link(workbench_links, workbench_path),) if link]
+        path = repository_path(workbench_path, source_root)
         title = f"Pending identification: {path}"
         lines = [f"FossID found a file that needs identification: `{path}`."]
         component = None
@@ -336,6 +340,8 @@ def _pending_findings(
             "or mark it as your own code."
         )
         details: Dict[str, Any] = {}
+        if path != workbench_path:
+            details["workbench_path"] = workbench_path
         if match:
             details["top_match"] = match
         if found and found.line_source:
@@ -467,85 +473,205 @@ def _cve(row: Dict[str, Any], suppressed: bool) -> Dict[str, Any]:
     }
 
 
+_SEVERITY_ORDER = rules.VULN_SEVERITIES + ("other",)
+
+
+def _severity_label(severity: str) -> str:
+    return "Unscored" if severity == "other" else severity.capitalize()
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _breakdown(cves: List[Dict[str, Any]]) -> str:
+    """``1 critical, 2 high`` for a component's counted CVEs."""
+    counts = {s: sum(1 for c in cves if c["severity"] == s) for s in _SEVERITY_ORDER}
+    return ", ".join(f"{n} {'unscored' if s == 'other' else s}" for s, n in counts.items() if n)
+
+
+def _vex_line(severity: str, n: int) -> str:
+    label = _severity_label(severity)
+    return f"{_plural(n, f'{label} CVE is', f'{label} CVEs are')} suppressed by VEX."
+
+
 def _vulnerability_findings(
     counted: List[Dict[str, Any]],
     suppressed: List[Dict[str, Any]],
     options: GateOptions,
     workbench_links: Any,
 ) -> List[Finding]:
-    groups: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
+    """
+    One finding per severity: the components whose highest counted CVE has it.
+
+    Each component appears once, under its highest severity. CVEs that VEX took
+    out of the gate are counted by their own severity, in the group of that
+    severity or, when it has no components, in one non-blocking VEX finding.
+    """
+    components: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
     for rows, key in ((counted, "counted"), (suppressed, "suppressed")):
         for row in rows:
-            group = groups.setdefault(_vuln_component(row), {"counted": [], "suppressed": []})
-            group[key].append(row)
+            group = components.setdefault(_vuln_component(row), {"counted": [], "suppressed": []})
+            group[key].append(_cve(row, key == "suppressed"))
+    by_severity: Dict[str, List[Dict[str, Any]]] = {s: [] for s in _SEVERITY_ORDER}
+    for (name, version), group in components.items():
+        cves = sorted(
+            group["counted"] + group["suppressed"],
+            key=lambda c: (c["suppressed"], _SEVERITY_ORDER.index(c["severity"]), c["cve"]),
+        )
+        if group["counted"]:
+            worst = min(_SEVERITY_ORDER.index(c["severity"]) for c in group["counted"])
+            by_severity[_SEVERITY_ORDER[worst]].append(
+                {
+                    "name": name or "unknown component",
+                    "version": version,
+                    "counted": len(group["counted"]),
+                    "breakdown": _breakdown(group["counted"]),
+                    "cves": cves,
+                }
+            )
+    vex_counts = {
+        s: sum(1 for r in suppressed if rules.vuln_severity(r) == s) for s in _SEVERITY_ORDER
+    }
     links = [link for link in (_links_attr(workbench_links, "vulnerabilities"),) if link]
+
     findings = []
-    for (name, version), group in groups.items():
-        if not group["counted"]:
-            continue  # every CVE suppressed by VEX: not a finding, as in the gate
-        severities = [rules.vuln_severity(r) for r in group["counted"]]
-        risk = rules.vulnerability_risk(severities)
-        label = _component_label(name, version)
-        cves = [_cve(r, False) for r in group["counted"]] + [
-            _cve(r, True) for r in group["suppressed"]
+    leftover_vex = {}
+    for severity in _SEVERITY_ORDER:
+        group_rows = by_severity[severity]
+        if not group_rows:
+            if vex_counts[severity]:
+                leftover_vex[severity] = vex_counts[severity]
+            continue
+        group_rows.sort(key=lambda c: (-c["counted"], c["name"], c["version"]))
+        label = _severity_label(severity)
+        n = len(group_rows)
+        total = sum(c["counted"] for c in group_rows)
+        kind_label = "Unscored" if severity == "other" else f"{label} Severity"
+        lines = [
+            f"{_plural(n, 'component has', 'components have')} {kind_label.lower()} "
+            f"vulnerabilities ({_plural(total, 'counted CVE', 'counted CVEs')} in all):"
         ]
-        order = rules.VULN_SEVERITIES + ("other",)
-        cves.sort(key=lambda c: (c["suppressed"], order.index(c["severity"]), c["cve"]))
-        n = len(group["counted"])
-        title = f"{label}: {n} vulnerabilit{'y' if n == 1 else 'ies'} (highest {risk.upper()})"
-        shown = [c for c in cves if not c["suppressed"]][:CVE_MESSAGE_LIMIT]
-        lines = [f"**{label}** has {n} counted vulnerabilit{'y' if n == 1 else 'ies'}:"]
-        lines.append("\n".join(f"- {c['cve']} ({c['severity'].upper()})" for c in shown))
+        shown = group_rows[:COMPONENT_MESSAGE_LIMIT]
+        lines.append(
+            "\n".join(
+                f"- {_component_label(c['name'], c['version'])}: {c['breakdown']}" for c in shown
+            )
+        )
         if n > len(shown):
             lines.append(f"... and {n - len(shown)} more.")
-        if group["suppressed"]:
-            lines.append(f"{len(group['suppressed'])} more suppressed by VEX.")
+        if vex_counts[severity]:
+            lines.append(_vex_line(severity, vex_counts[severity]))
+        risk = rules.vulnerability_risk([severity])
         findings.append(
             Finding(
-                id=rules.fingerprint(KIND_VULNERABILITY, name, version),
+                id=rules.fingerprint(
+                    KIND_VULNERABILITY,
+                    severity,
+                    *sorted(f"{c['name']}@{c['version']}" for c in group_rows),
+                ),
                 kind=KIND_VULNERABILITY,
                 risk=risk,
-                blocking=rules.vulnerability_blocking(severities, options.vuln_threshold),
-                title=title,
+                blocking=rules.vulnerability_blocking([severity], options.vuln_threshold),
+                title=f"Components with {kind_label} Vulnerabilities",
                 message=_with_link(lines, links),
-                component=Component(name or "unknown component", version),
                 links=links,
-                details={"cves": cves},
+                details={
+                    "severity": severity,
+                    "suppressed_by_vex": vex_counts[severity],
+                    "components": group_rows,
+                },
+            )
+        )
+    if leftover_vex:
+        lines = [_vex_line(s, n) for s, n in leftover_vex.items()]
+        lines.append("No component has a counted vulnerability of these severities.")
+        findings.append(
+            Finding(
+                id=rules.fingerprint(KIND_VULNERABILITY, "vex", *sorted(leftover_vex)),
+                kind=KIND_VULNERABILITY,
+                risk="info",
+                blocking=False,
+                title="Vulnerabilities suppressed by VEX",
+                message=_with_link(lines, links),
+                links=links,
+                details={"suppressed_by_vex": leftover_vex},
             )
         )
     return findings
 
 
+#: Approval statuses reported even when not gated; others only when gated.
+REPORTED_APPROVAL_STATUSES = ("rejected", "pending")
+
+APPROVAL_TITLES = {
+    "rejected": "Components rejected in Workbench are found in this scan",
+    "pending": "Components pending approval in Workbench",
+    "not_requested": "Components without an approval request in Workbench",
+}
+
+
 def _approval_findings(
     rows: List[Dict[str, Any]], options: GateOptions, workbench_links: Any
 ) -> List[Finding]:
-    links = [link for link in (_links_attr(workbench_links, "project_components"),) if link]
-    findings = []
+    """One finding per unapproved status: rejected, pending, and any other status gated."""
+    groups: Dict[str, List[Dict[str, Any]]] = {}
     for row in rows:
         status = approval_status(row)
         if status == "approved":
             continue
-        name, version = _text(row, "name"), _text(row, "version")
-        label = _component_label(name, version)
+        if status not in REPORTED_APPROVAL_STATUSES and status not in options.approval_fail_on:
+            continue
+        groups.setdefault(status, []).append(
+            {
+                "name": _text(row, "name") or "unknown component",
+                "version": _text(row, "version"),
+                "approver": _text(row, "approver_username"),
+                "comment": _text(row, "approval_comment"),
+            }
+        )
+    links = [link for link in (_links_attr(workbench_links, "project_components"),) if link]
+    findings = []
+    for status, components in groups.items():
+        components.sort(key=lambda c: (c["name"], c["version"]))
         status_label = status.replace("_", " ")
-        approver = _text(row, "approver_username")
-        comment = _text(row, "approval_comment")
-        lines = [f"**{label}** is **{status_label}** for approval in this project."]
-        if approver and status == "rejected":
-            lines.append(f"**Rejected by**: {approver}")
-        if comment:
-            lines.append(f"**Comment**: {comment}")
+        n = len(components)
+        verb = "is" if n == 1 else "are"
+        if status == "not_requested":
+            lines = [f"{_plural(n, 'component has', 'components have')} no approval request:"]
+        else:
+            lines = [f"{_plural(n, 'component', 'components')} {verb} {status_label} in Workbench:"]
+        shown = components[:COMPONENT_MESSAGE_LIMIT]
+        entries = []
+        for c in shown:
+            entry = f"- {_component_label(c['name'], c['version'])}"
+            note = ", ".join(
+                part
+                for part in (
+                    c["approver"] and status == "rejected" and f"by {c['approver']}",
+                    c["comment"] and f"“{c['comment']}”",
+                )
+                if part
+            )
+            entries.append(f"{entry} ({note})" if note else entry)
+        lines.append("\n".join(entries))
+        if n > len(shown):
+            lines.append(f"... and {n - len(shown)} more.")
+        lines.append("**What to do**: please review them in Workbench.")
         findings.append(
             Finding(
-                id=rules.fingerprint(KIND_APPROVAL, name, version),
+                id=rules.fingerprint(
+                    KIND_APPROVAL,
+                    status,
+                    *(f"{c['name']}@{c['version']}" for c in components),
+                ),
                 kind=KIND_APPROVAL,
                 risk=rules.approval_risk(status),
                 blocking=status in options.approval_fail_on,
-                title=f"Component {status_label}: {label}",
+                title=APPROVAL_TITLES.get(status, f"Components {status_label} in Workbench"),
                 message=_with_link(lines, links),
-                component=Component(name or "unknown component", version),
                 links=links,
-                details={"approval": {"status": status, "approver": approver, "comment": comment}},
+                details={"status": status, "components": components},
             )
         )
     return findings
@@ -619,7 +745,7 @@ def build_gate_results(
                     "file(s); they are reported without a top match."
                 )
         entries[GATE_PENDING].top_matches_looked_up = looked_up
-        findings += _pending_findings(pending.items, lookups, options, workbench_links)
+        findings += _pending_findings(pending.items, lookups, options, workbench_links, source_root)
 
     policy = reads[GATE_POLICY]
     if policy.status == STATUS_OK and policy.count > 0:

@@ -1,6 +1,7 @@
 """The gate results builder: findings per gate, VEX, read errors, lookups and links."""
 
 import json
+import os
 import threading
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
@@ -278,80 +279,133 @@ def test_no_policy_call_without_warnings():
 # ------------------------------------------------------------ vulnerabilities
 
 
-def test_one_finding_per_component_with_highest_risk():
+def test_one_finding_per_severity_with_each_component_under_its_highest():
     rows = [
         _vuln("CVE-1", "medium"),
         _vuln("CVE-2", "critical"),
         _vuln("CVE-3", "low", component="other", version="2"),
+        _vuln("CVE-4", "critical", component="third", version="3"),
     ]
-    reads = _reads(**{GATE_VULNERABILITIES: _read(count=3, items=rows)})
-    findings = _build(reads, GateOptions(vuln_threshold="high")).findings
-    by_component = {f.component.name: f for f in findings}
+    reads = _reads(**{GATE_VULNERABILITIES: _read(count=4, items=rows)})
+    findings = _build(reads, GateOptions(vuln_threshold="high"), links=_links()).findings
+    by_severity = {f.details["severity"]: f for f in findings}
 
-    lib = by_component["lib"]
-    assert lib.risk == "critical"
-    assert lib.blocking is True
-    assert [c["cve"] for c in lib.details["cves"]] == ["CVE-2", "CVE-1"]
-    assert lib.location is None
-    assert by_component["other"].blocking is False
-    assert by_component["other"].risk == "low"
+    assert set(by_severity) == {"critical", "low"}
+    critical = by_severity["critical"]
+    assert critical.title == "Components with Critical Severity Vulnerabilities"
+    assert critical.risk == "critical"
+    assert critical.blocking is True
+    assert critical.location is None
+    assert [c["name"] for c in critical.details["components"]] == ["lib", "third"]
+    assert "- lib 1.0: 1 critical, 1 medium" in critical.message
+    assert "2 components have critical severity vulnerabilities" in critical.message
+    assert critical.links[0].url == "https://wb/vulns"
+    assert [c["cve"] for c in critical.details["components"][0]["cves"]] == ["CVE-2", "CVE-1"]
+    assert by_severity["low"].blocking is False
 
 
-def test_vex_suppressed_cves_listed_but_not_counted():
-    counted = [_vuln("CVE-1", "low")]
-    suppressed = [_vuln("CVE-2", "critical", vex="not_affected")]
+def test_vex_suppressed_cves_counted_in_their_severity_group():
+    counted = [_vuln("CVE-1", "critical")]
+    suppressed = [_vuln(f"CVE-S{i}", "critical", component=f"c{i}", vex="not_affected")
+                  for i in range(54)]  # fmt: skip
     reads = _reads(**{GATE_VULNERABILITIES: _read(count=1, items=counted, suppressed=suppressed)})
     (finding,) = _build(reads, GateOptions(vuln_threshold="high")).findings
 
-    assert finding.risk == "low"
-    assert finding.blocking is False
-    assert finding.details["cves"][-1] == {
-        "cve": "CVE-2",
-        "severity": "critical",
-        "vex_state": "not_affected",
-        "suppressed": True,
-    }
+    assert finding.details["suppressed_by_vex"] == 54
+    assert "54 Critical CVEs are suppressed by VEX." in finding.message
+    assert [c["name"] for c in finding.details["components"]] == ["lib"]
 
 
-def test_component_with_only_suppressed_cves_has_no_finding():
-    suppressed = [_vuln("CVE-2", "critical", vex="not_affected")]
-    reads = _reads(**{GATE_VULNERABILITIES: _read(count=0, suppressed=suppressed)})
-    assert _build(reads).findings == []
+def test_suppressed_severities_without_components_get_one_vex_finding():
+    counted = [_vuln("CVE-1", "low")]
+    suppressed = [
+        _vuln("CVE-2", "critical", vex="not_affected"),
+        _vuln("CVE-3", "high", component="x", vex="false_positive"),
+        _vuln("CVE-4", "low", component="y", vex="not_affected"),
+    ]
+    reads = _reads(**{GATE_VULNERABILITIES: _read(count=1, items=counted, suppressed=suppressed)})
+    findings = _build(reads, GateOptions(vuln_threshold="high")).findings
+    low, vex = sorted(findings, key=lambda f: f.title)
+
+    assert low.risk == "low" and low.blocking is False
+    assert "1 Low CVE is suppressed by VEX." in low.message
+    assert low.details["components"][0]["cves"][-1]["suppressed"] is True
+    assert vex.title == "Vulnerabilities suppressed by VEX"
+    assert vex.risk == "info" and vex.blocking is False
+    assert vex.details["suppressed_by_vex"] == {"critical": 1, "high": 1}
+    assert "1 Critical CVE is suppressed by VEX." in vex.message
+
+
+def test_vulnerability_fingerprint_changes_with_its_components_only():
+    one = [_vuln("CVE-1", "high")]
+    two = one + [_vuln("CVE-2", "high", component="new")]
+
+    def finding(rows, threshold=None):
+        reads = _reads(**{GATE_VULNERABILITIES: _read(count=len(rows), items=rows)})
+        return _build(reads, GateOptions(vuln_threshold=threshold)).findings[0]
+
+    assert finding(one).id == finding(one, "high").id
+    assert finding(one).id != finding(two).id
 
 
 def test_unscored_vulnerability_is_info():
     reads = _reads(**{GATE_VULNERABILITIES: _read(count=1, items=[_vuln("CVE-1", None)])})
     (finding,) = _build(reads, GateOptions(vuln_threshold="low")).findings
+    assert finding.title == "Components with Unscored Vulnerabilities"
     assert finding.risk == "info"
     assert finding.blocking is False
 
 
+def test_component_message_is_capped():
+    rows = [_vuln(f"CVE-{i}", "high", component=f"c{i:02}") for i in range(25)]
+    reads = _reads(**{GATE_VULNERABILITIES: _read(count=25, items=rows)})
+    (finding,) = _build(reads).findings
+    assert "... and 5 more." in finding.message
+    assert len(finding.details["components"]) == 25
+
+
 # ------------------------------------------------------------ approvals
 
+APPROVAL_ROWS = [
+    {"id": 1, "name": "openssl", "version": "1.1.1", "approval_status": "rejected",
+     "approver_username": "jdoe", "approval_comment": "GPL not allowed"},
+    {"id": 2, "name": "zlib", "version": "1.3", "approval_status": "approved"},
+    {"id": 3, "name": "curl", "version": "8.0"},
+    {"id": 4, "name": "jq", "version": "1.7", "approval_status": "pending"},
+]  # fmt: skip
 
-def test_unapproved_components_only():
-    rows = [
-        {"id": 1, "name": "openssl", "version": "1.1.1", "approval_status": "rejected",
-         "approver_username": "jdoe", "approval_comment": "GPL not allowed"},
-        {"id": 2, "name": "zlib", "version": "1.3", "approval_status": "approved"},
-        {"id": 3, "name": "curl", "version": "8.0"},
-    ]  # fmt: skip
-    reads = _reads(**{GATE_APPROVALS: _read(count=3, items=rows)})
+
+def test_one_finding_per_reported_approval_status():
+    reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
     findings = _build(reads, GateOptions(approval_fail_on=["rejected"]), links=_links()).findings
-    by_name = {f.component.name: f for f in findings}
+    by_status = {f.details["status"]: f for f in findings}
 
-    assert set(by_name) == {"openssl", "curl"}
-    assert by_name["openssl"].risk == "high"
-    assert by_name["openssl"].blocking is True
-    assert by_name["openssl"].details["approval"] == {
-        "status": "rejected",
-        "approver": "jdoe",
-        "comment": "GPL not allowed",
-    }
-    assert by_name["curl"].risk == "low"
-    assert by_name["curl"].blocking is False
-    assert by_name["curl"].title == "Component not requested: curl 8.0"
-    assert by_name["curl"].links[0].url == "https://wb/components"
+    assert set(by_status) == {"rejected", "pending"}  # not requested is not gated
+    rejected = by_status["rejected"]
+    assert rejected.title == "Components rejected in Workbench are found in this scan"
+    assert rejected.risk == "high" and rejected.blocking is True
+    assert rejected.component is None
+    assert "1 component is rejected in Workbench:" in rejected.message
+    assert "- openssl 1.1.1 (by jdoe, “GPL not allowed”)" in rejected.message
+    assert "please review them in Workbench" in rejected.message
+    assert rejected.details["components"] == [
+        {"name": "openssl", "version": "1.1.1", "approver": "jdoe", "comment": "GPL not allowed"}
+    ]
+    assert rejected.links[0].url == "https://wb/components"
+    pending = by_status["pending"]
+    assert pending.title == "Components pending approval in Workbench"
+    assert pending.risk == "low" and pending.blocking is False
+
+
+def test_not_requested_reported_only_when_gated():
+    reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
+    options = GateOptions(approval_fail_on=["rejected", "not_requested"])
+    by_status = {f.details["status"]: f for f in _build(reads, options).findings}
+
+    finding = by_status["not_requested"]
+    assert finding.title == "Components without an approval request in Workbench"
+    assert finding.blocking is True
+    assert "1 component has no approval request:" in finding.message
 
 
 def test_unsupported_approvals_gate_has_no_finding():
@@ -488,3 +542,29 @@ def test_full_match_needs_no_line_lookup(checkout):
     assert finding.location == Location("src/a.c", 1, None)
     assert "line_source" not in finding.details
     client.identification.get_matched_content.assert_not_called()
+
+
+# ------------------------------------------------------------ blind-scan paths
+
+
+def test_blind_scan_paths_are_made_repository_relative(tmp_path):
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "a.c").write_text("int a;\n")
+    stored = str(os.path.realpath(root)).lstrip("/") + "/src/a.c"
+    reads = _reads(**{GATE_PENDING: _read(count=1, items=[stored])})
+    results = build_gate_results(
+        reads=reads,
+        options=GateOptions(),
+        project=Target(name="Proj", code="PROJ"),
+        scan=Target(name="Scan", code="SCAN", id=1),
+        overall_passed=True,
+        workbench_links=_links(),
+        source_root=str(root),
+    )
+    (finding,) = results.findings
+
+    assert finding.location.path == "src/a.c"
+    assert finding.title == "Pending identification: src/a.c"
+    assert finding.details["workbench_path"] == stored
+    assert finding.links[0].url == f"https://wb/file/{stored}"  # Workbench keeps its own path
