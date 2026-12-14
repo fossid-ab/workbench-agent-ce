@@ -235,22 +235,24 @@ class TestScansLiveDependencyAnalysis:
         assert "version" in first
         assert first.get("package_id")
 
-    def test_kb_identified_components_are_listed_apart_from_dependencies(
+    def test_kb_identified_components_payload(
         self,
         workbench_client,
         dependency_analysis_test_scan_code,
-        scan_has_da_results,
     ):
         """
-        KB identifications and Dependency Analysis results are separate lists:
-        the scan's identified components do not include its dependencies.
+        The scan's KB identified components, read alongside its Dependency
+        Analysis results. Checks the payload, not counts, which change as the
+        knowledge base grows.
         """
         components = workbench_client.scans.get_scan_identified_components(
             dependency_analysis_test_scan_code
         )
         assert components, "IDENTIFIED-WITH-DA should have KB identified components"
-        assert all(c.get("id") and c.get("name") for c in components)
-        assert len(components) < len(scan_has_da_results)
+        for component in components:
+            assert component.get("id")
+            assert component.get("name")
+            assert "version" in component
 
     def test_dependency_service_list_dependencies(
         self,

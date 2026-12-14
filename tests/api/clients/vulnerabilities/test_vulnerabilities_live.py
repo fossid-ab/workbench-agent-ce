@@ -48,15 +48,18 @@ class TestVulnerabilitiesLiveReadOnly:
         )
         listed = workbench_client.vulnerability.list_scan_vulnerabilities(scan_code)
 
-        # Workbench's sort has ties without a tie-breaker, so the order of
-        # equal rows varies between fetches; the service still returns every
-        # row once, so compare the rows regardless of order.
-        def keys(rows):
-            return sorted((str(r.get("component_id")), str(r.get("cve"))) for r in rows)
-
-        assert keys(listed) == keys(scan_has_vulnerabilities["vulnerabilities"])
-        assert len(set(keys(listed))) == len(listed)
+        # Check the payload, not counts or exact rows: new CVEs are disclosed
+        # daily, so the list can change between two fetches. Paging must still
+        # return each row once, with the fields gates and reports rely on.
         assert len(listed) >= 1
+        keys = [(r.get("component_id"), r.get("cve")) for r in listed]
+        assert len(set(keys)) == len(keys), "a vulnerability row was returned twice"
+        for row in listed:
+            assert row.get("cve")
+            assert row.get("component_id") is not None
+            assert row.get("component_name")
+            assert "severity" in row
+            assert "vuln_exp_status" in row
 
     def test_list_on_identified_scan(
         self,
