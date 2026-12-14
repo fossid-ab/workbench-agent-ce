@@ -69,6 +69,7 @@ def _links():
     links.vulnerabilities = {"url": "https://wb/vulns", "message": "Review Vulnerable Components"}
     links.project_components = {"url": "https://wb/components", "message": "Review approvals"}
     links.scan = {"url": "https://wb/scan", "message": "View this Scan in Workbench"}
+    links.project_scans = {"url": "https://wb/projects", "message": "View this Project"}
     links.file.side_effect = lambda path: {"url": f"https://wb/file/{path}", "message": "Identify"}
     return links
 
@@ -107,12 +108,13 @@ def test_clean_scan_has_every_gate_ok_and_no_findings():
     assert data["generator"]["name"] == "workbench-agent"
     assert data["generated_at"] == "2026-12-14T10:00:00Z"
     assert data["workbench"] == {"url": "https://wb", "version": "2026.3.0"}
-    assert data["project"] == {"name": "Proj", "code": "PROJ", "id": None}
-    assert data["scan"] == {"name": "Scan", "code": "SCAN", "id": 1}
+    assert data["project"] == {"name": "Proj", "code": "PROJ", "id": None, "url": ""}
+    assert data["scan"] == {"name": "Scan", "code": "SCAN", "id": 1, "url": ""}
     assert set(data["gates"]) == {GATE_PENDING, GATE_POLICY, GATE_VULNERABILITIES, GATE_APPROVALS}
     assert all(g["status"] == "ok" for g in data["gates"].values())
     assert data["overall_passed"] is True
     assert data["findings"] == []
+    assert data["rules"] == {}
 
 
 def test_finding_fields_in_json():
@@ -122,9 +124,11 @@ def test_finding_fields_in_json():
     assert set(finding) == {
         "id",
         "kind",
+        "rule_id",
         "risk",
         "blocking",
         "title",
+        "summary",
         "message",
         "location",
         "component",
@@ -134,6 +138,71 @@ def test_finding_fields_in_json():
     }
     assert finding["location"] == {"path": "src/a.c", "begin_line": 1, "end_line": None}
     assert finding["links"] == [{"url": "https://wb/file/src/a.c", "label": "Identify"}]
+    assert finding["rule_id"] == "pending-identification/file"
+    assert finding["summary"] == "src/a.c needs identification."
+
+
+def test_scan_and_project_urls_come_from_workbench_links():
+    data = _build(links=_links()).to_dict()
+    assert data["scan"]["url"] == "https://wb/scan"
+    assert data["project"]["url"] == "https://wb/projects"
+
+
+def test_rules_list_exactly_the_rules_findings_use():
+    rows = [_vuln("CVE-1", "critical"), _vuln("CVE-2", "low", component="b")]
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=1, items=["src/a.c"]),
+            GATE_VULNERABILITIES: _read(count=2, items=rows),
+        }
+    )
+    data = _build(reads).to_dict()
+    assert (
+        set(data["rules"])
+        == {f["rule_id"] for f in data["findings"]}
+        == {
+            "pending-identification/file",
+            "vulnerability/critical",
+            "vulnerability/low",
+        }
+    )
+    assert data["rules"]["vulnerability/critical"]["name"] == (
+        "Components with Critical Severity Vulnerabilities"
+    )
+
+
+def test_snippet_summary_names_match_license_and_lines(tmp_path):
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "a.c").write_bytes(b"int a;\nint b;\nint c;\n")
+    match = {
+        "3": {
+            "artifact": "zlib",
+            "version": "1.3",
+            "match_type": "partial",
+            "file_license": "Zlib",
+            "highlighting": json.dumps(
+                {"local_highlight": {"blocks": [{"byte_range": {"begin": 7, "end": 20}}]}}
+            ),
+        }
+    }
+    client = MagicMock()
+    client.identification.get_matches.return_value = match
+    reads = _reads(**{GATE_PENDING: _read(count=1, items=["src/a.c"])})
+    results = build_gate_results(
+        reads=reads,
+        options=GateOptions(),
+        project=Target(name="Proj", code="PROJ"),
+        scan=Target(name="Scan", code="SCAN", id=1),
+        overall_passed=True,
+        client=client,
+        source_root=str(root),
+    )
+    (finding,) = results.findings
+    assert finding.rule_id == "pending-identification/snippet"
+    assert finding.summary == (
+        "src/a.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3."
+    )
 
 
 def test_write_gate_results_creates_the_directory(tmp_path):
@@ -336,6 +405,41 @@ def test_suppressed_severities_without_components_get_one_vex_finding():
     assert "1 Critical CVE is suppressed by VEX." in vex.message
 
 
+def test_cve_scores_and_group_summary():
+    rows = [
+        {**_vuln("CVE-1", "critical"), "base_score": "9.8", "cvss_version": "3.1",
+         "vector_string": "CVSS:3.1/AV:N", "epss_score": 0.5, "has_kev": 1},
+        {**_vuln("CVE-2", "critical", component="b"), "base_score": "9.1"},
+        _vuln("CVE-3", "critical", component="c"),
+        _vuln("CVE-4", "critical", component="d"),
+    ]  # fmt: skip
+    suppressed = [{**_vuln("CVE-9", "critical", component="e", vex="resolved"), "base_score": "10"}]
+    reads = _reads(**{GATE_VULNERABILITIES: _read(count=4, items=rows, suppressed=suppressed)})
+    (finding,) = _build(reads).findings
+    by_name = {c["name"]: c for c in finding.details["components"]}
+    lib = by_name["lib"]
+    assert lib["cves"][0] == {
+        "cve": "CVE-1",
+        "severity": "critical",
+        "base_score": 9.8,
+        "cvss_version": "3.1",
+        "vector": "CVSS:3.1/AV:N",
+        "epss_score": 0.5,
+        "kev": True,
+        "vex_state": "",
+        "suppressed": False,
+    }
+    assert lib["max_base_score"] == 9.8 and lib["kev"] is True
+    assert finding.details["max_base_score"] == 9.8  # the suppressed 10 is not counted
+    unscored = by_name["c"]
+    assert unscored["max_base_score"] is None and unscored["kev"] is False
+    assert finding.rule_id == "vulnerability/critical"
+    assert finding.summary == (
+        "4 components have critical severity vulnerabilities: b 1.0, c 1.0, d 1.0 and 1 more; "
+        "1 Critical CVE is suppressed by VEX."
+    )
+
+
 def test_vulnerability_fingerprint_changes_with_its_components_only():
     one = [_vuln("CVE-1", "high")]
     two = one + [_vuln("CVE-2", "high", component="new")]
@@ -394,6 +498,8 @@ def test_one_finding_per_reported_approval_status():
     assert rejected.links[0].url == "https://wb/components"
     pending = by_status["pending"]
     assert pending.title == "Components pending approval in Workbench"
+    assert rejected.rule_id == "component-approval/rejected"
+    assert rejected.summary == "1 component is rejected in Workbench: openssl 1.1.1."
     assert pending.risk == "low" and pending.blocking is False
 
 

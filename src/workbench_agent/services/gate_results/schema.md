@@ -29,10 +29,11 @@ with the code.
 | `generator` | `{name, version}` | `workbench-agent` and its version |
 | `generated_at` | string | UTC time of the run, e.g. `2026-12-14T12:00:00Z` |
 | `workbench` | `{url, version}` | Workbench base URL and version; empty when unknown |
-| `project`, `scan` | `{name, code, id}` | What was checked. `code` is Workbench's internal code; `id` is the numeric id or `null` |
+| `project`, `scan` | `{name, code, id, url}` | What was checked. `code` is Workbench's internal code; `id` is the numeric id or `null`. `url` is its page in Workbench (the scan's audit view, the project's scan list), empty when unknown: use `scan.url` as the report-level link, e.g. a Bitbucket report `link`, a GitHub check run `details_url` or a Gerrit check result link |
 | `gates` | object | One entry per gate, always all four (see below) |
 | `overall_passed` | boolean | The command's result: `false` exactly when `evaluate-gates` failed its gates |
 | `findings` | array | See below. Sorted blocking first, then by risk, kind, location path and title |
+| `rules` | object | The rules the findings use, keyed by `finding.rule_id` (see below). Empty when there are no findings |
 
 ### `gates`
 
@@ -55,10 +56,12 @@ findings": a gate that could not be read is not a clean one.
 |---|---|---|
 | `id` | 64 hex characters | Stable fingerprint: SHA-256 of the kind and subject only, never of risk, blocking or message. Use it as the SCM's fingerprint, so a finding is tracked across runs and an option change never makes it look new |
 | `kind` | enum | `pending_identification`, `policy_warning`, `vulnerability`, `component_approval`, `check_error` |
+| `rule_id` | string | The kind, refined: a key of the top-level `rules` (see below) |
 | `risk` | enum | `critical`, `high`, `medium`, `low`, `info`. From the finding's content, never from options |
 | `blocking` | boolean | Whether it fails its gate under the `--fail-on-*` options given |
 | `title` | string | One line, plain text |
-| `message` | string | Markdown. Ends with a `**Workbench**: [label](url)` line when there is a link |
+| `summary` | string | One sentence, plain text, with the facts that matter: the component, license, lines or names. For SCMs that don't render markdown: GitHub workflow commands, Azure `task.logissue`, Bitbucket annotation `summary`, SARIF `message.text`, SonarQube, Jenkins |
+| `message` | string | Markdown. Ends with a `**Workbench**: [label](url)` line when there is a link. For SCMs that render it: GitHub check run output, job summaries, GitLab, Azure PR threads, Gerrit checks |
 | `location` | object \| null | `{path, begin_line, end_line}`. `null` means the whole scan: everything except pending files |
 | `component` | object \| null | `{name, version}`, a pending file's top match. `null` for grouped findings |
 | `license` | object \| null | `{identifier, category}`: the license behind the risk |
@@ -86,6 +89,24 @@ OpenSpec changes):
 
 Findings with a `null` location belong at the platform's whole-report place, for example GitLab's
 repository root or a GitHub job summary.
+
+### `rules`
+
+For SCMs that describe each rule once and point findings at it: SARIF `tool.driver.rules` (`id`,
+`shortDescription`, `fullDescription`, `help`) and SonarQube's `rules`. Each entry is
+`{name, description, help_url}`, all plain text.
+
+| `rule_id` | Findings |
+|---|---|
+| `pending-identification/file` | Pending file without a partial top match |
+| `pending-identification/snippet` | Pending file whose top match is `partial` |
+| `policy-warning` | Policy rule, or the policy total |
+| `vulnerability/critical`, `/high`, `/medium`, `/low`, `/unscored` | Severity groups |
+| `vulnerability/vex-suppressed` | The VEX-only finding |
+| `component-approval/<status>` | Approval groups, status with dashes: `rejected`, `pending`, `not-requested`, … |
+| `check-error` | A gate that could not be read |
+
+For SARIF `security-severity`, use `details.max_base_score` of a vulnerability group.
 
 ## `details` by kind
 
@@ -120,7 +141,9 @@ Blocking when the severity is at or above `--fail-on-vuln-severity`.
 |---|---|
 | `severity` | `critical`, `high`, `medium`, `low` or `other` (unscored) |
 | `suppressed_by_vex` | CVEs of this severity, in any component, that VEX took out of the gate. The message says e.g. "54 Critical CVEs are suppressed by VEX." |
-| `components[]` | `{name, version, counted, breakdown, cves[]}`, most counted CVEs first. `breakdown` reads like "1 critical, 2 high". `cves[]` are `{cve, severity, vex_state, suppressed}`, counted CVEs first, then the suppressed ones |
+| `max_base_score` | Highest CVSS base score among the group's counted CVEs, or `null` |
+| `components[]` | `{name, version, counted, breakdown, max_base_score, kev, cves[]}`, most counted CVEs first. `breakdown` reads like "1 critical, 2 high". `kev`: any counted CVE is in CISA's Known Exploited Vulnerabilities catalog |
+| `components[].cves[]` | `{cve, severity, base_score, cvss_version, vector, epss_score, kev, vex_state, suppressed}`, counted CVEs first, then the suppressed ones. `base_score` is 0–10 and `epss_score` 0–1, or `null` when unknown |
 
 When VEX suppressed CVEs of a severity that has no group, they are reported in one extra finding,
 "Vulnerabilities suppressed by VEX". It has risk `info`, is never blocking, and its
@@ -161,9 +184,11 @@ A pending snippet, abridged from [`gate-results.example.json`](gate-results.exam
 {
   "id": "…64 hex characters…",
   "kind": "pending_identification",
+  "rule_id": "pending-identification/snippet",
   "risk": "low",
   "blocking": true,
   "title": "Pending identification: src/snippet.c",
+  "summary": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3.",
   "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match)\n\n…\n\n**Matched lines**: 2–3\n\n…",
   "location": { "path": "src/snippet.c", "begin_line": 2, "end_line": 3 },
   "component": { "name": "zlib", "version": "1.3" },

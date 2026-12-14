@@ -12,7 +12,7 @@ option never makes a finding look new.
 import hashlib
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from workbench_agent.services.gate_results.model import KINDS, RISKS, Finding, TopMatch
+from workbench_agent.services.gate_results.model import KINDS, RISKS, Finding, Rule, TopMatch
 
 COPYLEFT_CATEGORIES = frozenset({"STRONG_COPYLEFT", "WEAK_COPYLEFT"})
 
@@ -64,6 +64,81 @@ def approval_risk(status: str) -> str:
 
 POLICY_RISK = "medium"
 CHECK_ERROR_RISK = "medium"
+
+# ---------------------------------------------------------------- rules
+
+#: Where the rules are explained.
+HELP_URL = "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+
+_PENDING_TODO = "Confirm which component it comes from in Workbench, or mark it as your own code."
+
+#: ``Finding.rule_id`` to name and description (plain text).
+RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
+    "pending-identification/file": (
+        "Pending identification",
+        "A file matches code in the FossID knowledge base and needs identification. "
+        + _PENDING_TODO,
+    ),
+    "pending-identification/snippet": (
+        "Pending snippet identification",
+        "Part of a file matches code in the FossID knowledge base and needs identification. "
+        + _PENDING_TODO,
+    ),
+    "policy-warning": (
+        "License policy warning",
+        "A license policy rule in Workbench has findings in this scan. Review them in Workbench.",
+    ),
+    **{
+        f"vulnerability/{label.lower()}": (
+            f"Components with {label} Severity Vulnerabilities",
+            f"Components in this scan whose highest counted vulnerability (after VEX) is "
+            f"{label.lower()} severity. Review them in Workbench's security review.",
+        )
+        for label in ("Critical", "High", "Medium", "Low")
+    },
+    "vulnerability/unscored": (
+        "Components with Unscored Vulnerabilities",
+        "Components in this scan whose counted vulnerabilities have no severity score.",
+    ),
+    "vulnerability/vex-suppressed": (
+        "Vulnerabilities suppressed by VEX",
+        "Vulnerabilities whose VEX state takes them out of the gate, of severities no component "
+        "has counted vulnerabilities in. Informational.",
+    ),
+    "component-approval/rejected": (
+        "Rejected components",
+        "Components rejected for this project in Workbench are part of this scan.",
+    ),
+    "component-approval/pending": (
+        "Components pending approval",
+        "Components of this scan await an approval decision in Workbench.",
+    ),
+    "component-approval/not-requested": (
+        "Components without an approval request",
+        "Components of this scan have no approval request in Workbench.",
+    ),
+    "check-error": (
+        "Gate could not be read",
+        "evaluate-gates could not read one of its checks from Workbench, so its findings are "
+        "missing from this report.",
+    ),
+}
+
+
+def slug(value: str) -> str:
+    """``not_requested`` -> ``not-requested``, for rule ids."""
+    return value.strip().lower().replace("_", "-").replace(" ", "-")
+
+
+def rule(rule_id: str) -> Rule:
+    """The ``Rule`` for an id; an approval status without its own entry gets a generic one."""
+    if rule_id in RULE_CATALOGUE:
+        name, description = RULE_CATALOGUE[rule_id]
+    else:
+        status = rule_id.rpartition("/")[2].replace("-", " ")
+        name = f"Components {status}"
+        description = f"Components of this scan are {status} for approval in Workbench."
+    return Rule(name=name, description=description, help_url=HELP_URL)
 
 
 def _sort_key(finding: Finding) -> Tuple[bool, int, int, str, str]:

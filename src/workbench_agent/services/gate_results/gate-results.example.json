@@ -12,12 +12,14 @@
   "project": {
     "name": "my-app",
     "code": "MY_APP_12",
-    "id": 7
+    "id": 7,
+    "url": "https://workbench.example.com/nui/project/7/scans/active"
   },
   "scan": {
     "name": "my-app-main",
     "code": "MY_APP_MAIN_42",
-    "id": 42
+    "id": 42,
+    "url": "https://workbench.example.com/nui/scans/42/audit/all"
   },
   "gates": {
     "pending_files": {
@@ -54,9 +56,11 @@
     {
       "id": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
       "kind": "vulnerability",
+      "rule_id": "vulnerability/critical",
       "risk": "critical",
       "blocking": true,
       "title": "Components with Critical Severity Vulnerabilities",
+      "summary": "1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX.",
       "message": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
       "location": null,
       "component": null,
@@ -70,22 +74,35 @@
       "details": {
         "severity": "critical",
         "suppressed_by_vex": 1,
+        "max_base_score": null,
         "components": [
           {
             "name": "lib",
             "version": "1.0",
             "counted": 2,
             "breakdown": "1 critical, 1 medium",
+            "max_base_score": null,
+            "kev": false,
             "cves": [
               {
                 "cve": "CVE-1",
                 "severity": "critical",
+                "base_score": null,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
                 "vex_state": "",
                 "suppressed": false
               },
               {
                 "cve": "CVE-2",
                 "severity": "medium",
+                "base_score": null,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
                 "vex_state": "",
                 "suppressed": false
               }
@@ -97,9 +114,11 @@
     {
       "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
       "kind": "pending_identification",
+      "rule_id": "pending-identification/file",
       "risk": "high",
       "blocking": true,
       "title": "Pending identification: src/gpl.c",
+      "summary": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only).",
       "message": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 (full match)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT)\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=aG9tZS9ydW5uZXIvd29yay9teS1hcHAvbXktYXBwL3NyYy9ncGwuYw%3D%3D)",
       "location": {
         "path": "src/gpl.c",
@@ -140,9 +159,11 @@
     {
       "id": "ba4891e045392e8768f97376419f5f58f717d3d5b209b81920ffbeb721fd2632",
       "kind": "component_approval",
+      "rule_id": "component-approval/rejected",
       "risk": "high",
       "blocking": true,
       "title": "Components rejected in Workbench are found in this scan",
+      "summary": "1 component is rejected in Workbench: openssl 1.1.1.",
       "message": "1 component is rejected in Workbench:\n\n- openssl 1.1.1 (by jdoe, “GPL not allowed”)\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://workbench.example.com/nui/project/7/components)",
       "location": null,
       "component": null,
@@ -168,9 +189,11 @@
     {
       "id": "abef404449b396305c8b9cca7340aefb66bc80a1a628b1d1a449045b653d5bfa",
       "kind": "policy_warning",
+      "rule_id": "policy-warning",
       "risk": "medium",
       "blocking": true,
       "title": "License policy warning: WEAK_COPYLEFT (2 findings)",
+      "summary": "A license policy rule for WEAK_COPYLEFT has 2 findings in this scan.",
       "message": "A license policy rule for **WEAK_COPYLEFT** has 2 finding(s) in this scan.\n\n**What to do**: review the policy warnings in Workbench.\n\n**Workbench**: [Review policy warnings in Workbench](https://workbench.example.com/nui/scans/42/risk-review/license-review)",
       "location": null,
       "component": null,
@@ -196,9 +219,11 @@
     {
       "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
       "kind": "pending_identification",
+      "rule_id": "pending-identification/snippet",
       "risk": "low",
       "blocking": true,
       "title": "Pending identification: src/snippet.c",
+      "summary": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3.",
       "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match)\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D)",
       "location": {
         "path": "src/snippet.c",
@@ -245,9 +270,11 @@
     {
       "id": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
       "kind": "vulnerability",
+      "rule_id": "vulnerability/vex-suppressed",
       "risk": "info",
       "blocking": false,
       "title": "Vulnerabilities suppressed by VEX",
+      "summary": "1 Low CVE is suppressed by VEX.",
       "message": "1 Low CVE is suppressed by VEX.\n\nNo component has a counted vulnerability of these severities.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
       "location": null,
       "component": null,
@@ -264,5 +291,52 @@
         }
       }
     }
-  ]
+  ],
+  "rules": {
+    "component-approval/not-requested": {
+      "name": "Components without an approval request",
+      "description": "Components of this scan have no approval request in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "component-approval/pending": {
+      "name": "Components pending approval",
+      "description": "Components of this scan await an approval decision in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "component-approval/rejected": {
+      "name": "Rejected components",
+      "description": "Components rejected for this project in Workbench are part of this scan.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "pending-identification/file": {
+      "name": "Pending identification",
+      "description": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "pending-identification/snippet": {
+      "name": "Pending snippet identification",
+      "description": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning": {
+      "name": "License policy warning",
+      "description": "A license policy rule in Workbench has findings in this scan. Review them in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/critical": {
+      "name": "Components with Critical Severity Vulnerabilities",
+      "description": "Components in this scan whose highest counted vulnerability (after VEX) is critical severity. Review them in Workbench's security review.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/unscored": {
+      "name": "Components with Unscored Vulnerabilities",
+      "description": "Components in this scan whose counted vulnerabilities have no severity score.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/vex-suppressed": {
+      "name": "Vulnerabilities suppressed by VEX",
+      "description": "Vulnerabilities whose VEX state takes them out of the gate, of severities no component has counted vulnerabilities in. Informational.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    }
+  }
 }

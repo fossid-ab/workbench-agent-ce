@@ -112,17 +112,32 @@ class TopMatch:
 
 
 @dataclass
+class Rule:
+    """What a kind of finding means, for SCMs that list rules (SARIF, SonarQube)."""
+
+    name: str
+    #: Plain text.
+    description: str
+    help_url: str = ""
+
+
+@dataclass
 class Finding:
     """One thing a gate found, located in the repository or at the whole scan."""
 
     #: Stable fingerprint from kind and subject only.
     id: str
     kind: str
+    #: Key of ``GateResults.rules``: the kind, refined, e.g. ``vulnerability/critical``.
+    rule_id: str
     #: From content: one of ``RISKS``.
     risk: str
     #: Whether it fails its gate under the options given.
     blocking: bool
+    #: One line, plain text.
     title: str
+    #: One sentence, plain text, for SCMs that do not render markdown.
+    summary: str
     #: Markdown.
     message: str
     #: ``None`` when it applies to the whole scan.
@@ -152,6 +167,8 @@ class Target:
     name: str
     code: str
     id: Optional[int] = None
+    #: Its page in Workbench; empty when unknown.
+    url: str = ""
 
 
 @dataclass
@@ -166,6 +183,8 @@ class GateResults:
     gates: Dict[str, GateEntry]
     overall_passed: bool
     findings: List[Finding] = field(default_factory=list)
+    #: The rules the findings use, by ``Finding.rule_id``.
+    rules: Dict[str, Rule] = field(default_factory=dict)
     schema_version: str = SCHEMA_VERSION
 
     def to_dict(self) -> Dict[str, Any]:

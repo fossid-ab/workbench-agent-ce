@@ -13,7 +13,8 @@
     "scan",
     "gates",
     "overall_passed",
-    "findings"
+    "findings",
+    "rules"
   ],
   "additionalProperties": false,
   "properties": {
@@ -23,11 +24,18 @@
     },
     "generator": {
       "type": "object",
-      "required": ["name", "version"],
+      "required": [
+        "name",
+        "version"
+      ],
       "additionalProperties": false,
       "properties": {
-        "name": { "const": "workbench-agent" },
-        "version": { "type": "string" }
+        "name": {
+          "const": "workbench-agent"
+        },
+        "version": {
+          "type": "string"
+        }
       }
     },
     "generated_at": {
@@ -37,25 +45,51 @@
     },
     "workbench": {
       "type": "object",
-      "required": ["url", "version"],
+      "required": [
+        "url",
+        "version"
+      ],
       "additionalProperties": false,
       "properties": {
-        "url": { "description": "Workbench base URL; empty when unknown.", "type": "string" },
-        "version": { "description": "Workbench version; empty when unknown.", "type": "string" }
+        "url": {
+          "description": "Workbench base URL; empty when unknown.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Workbench version; empty when unknown.",
+          "type": "string"
+        }
       }
     },
-    "project": { "$ref": "#/$defs/target" },
-    "scan": { "$ref": "#/$defs/target" },
+    "project": {
+      "$ref": "#/$defs/target"
+    },
+    "scan": {
+      "$ref": "#/$defs/target"
+    },
     "gates": {
       "description": "One entry per gate, whether or not its --fail-on-* option was given.",
       "type": "object",
-      "required": ["pending_files", "policy_warnings", "vulnerabilities", "component_approvals"],
+      "required": [
+        "pending_files",
+        "policy_warnings",
+        "vulnerabilities",
+        "component_approvals"
+      ],
       "additionalProperties": false,
       "properties": {
-        "pending_files": { "$ref": "#/$defs/gate" },
-        "policy_warnings": { "$ref": "#/$defs/gate" },
-        "vulnerabilities": { "$ref": "#/$defs/gate" },
-        "component_approvals": { "$ref": "#/$defs/gate" }
+        "pending_files": {
+          "$ref": "#/$defs/gate"
+        },
+        "policy_warnings": {
+          "$ref": "#/$defs/gate"
+        },
+        "vulnerabilities": {
+          "$ref": "#/$defs/gate"
+        },
+        "component_approvals": {
+          "$ref": "#/$defs/gate"
+        }
       }
     },
     "overall_passed": {
@@ -65,31 +99,75 @@
     "findings": {
       "description": "Sorted blocking first, then by risk (critical to info), kind (in the order of the kind enum), location path and title.",
       "type": "array",
-      "items": { "$ref": "#/$defs/finding" }
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "rules": {
+      "description": "The rules the findings use, keyed by finding.rule_id: for SCMs that list rules (SARIF tool.driver.rules, SonarQube rules).",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/rule"
+      }
     }
   },
   "$defs": {
     "target": {
       "type": "object",
-      "required": ["name", "code", "id"],
+      "required": [
+        "name",
+        "code",
+        "id",
+        "url"
+      ],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string" },
-        "code": { "description": "Workbench's internal code.", "type": "string" },
-        "id": { "description": "Workbench's numeric id, when known.", "type": ["integer", "null"] }
+        "name": {
+          "type": "string"
+        },
+        "code": {
+          "description": "Workbench's internal code.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Workbench's numeric id, when known.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "url": {
+          "description": "Its page in Workbench (for the scan: the scan's audit view); empty when unknown. Use it as the report-level link: Bitbucket report link, GitHub check run details_url, Gerrit check result link.",
+          "type": "string"
+        }
       }
     },
     "gate": {
       "type": "object",
-      "required": ["status", "enabled", "passed", "count", "top_matches_looked_up"],
+      "required": [
+        "status",
+        "enabled",
+        "passed",
+        "count",
+        "top_matches_looked_up"
+      ],
       "additionalProperties": false,
       "properties": {
         "status": {
           "description": "ok: read; failed: the read failed (a check_error finding says why); not_supported: this Workbench version has no such check.",
-          "enum": ["ok", "failed", "not_supported"]
+          "enum": [
+            "ok",
+            "failed",
+            "not_supported"
+          ]
         },
-        "enabled": { "description": "Whether the gate's --fail-on-* option was given.", "type": "boolean" },
-        "passed": { "type": "boolean" },
+        "enabled": {
+          "description": "Whether the gate's --fail-on-* option was given.",
+          "type": "boolean"
+        },
+        "passed": {
+          "type": "boolean"
+        },
         "count": {
           "description": "What the gate counted: pending files, policy warnings, counted vulnerabilities (after VEX), or scan components.",
           "type": "integer",
@@ -97,53 +175,96 @@
         },
         "top_matches_looked_up": {
           "description": "pending_files only: how many files had their top KB match looked up (at most 100). Null for the other gates.",
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         }
       }
     },
-    "risk": { "enum": ["critical", "high", "medium", "low", "info"] },
+    "risk": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ]
+    },
     "link": {
       "type": "object",
-      "required": ["url", "label"],
+      "required": [
+        "url",
+        "label"
+      ],
       "additionalProperties": false,
       "properties": {
-        "url": { "type": "string" },
-        "label": { "description": "The action, e.g. \"Identify this file in Workbench\".", "type": "string" }
+        "url": {
+          "type": "string"
+        },
+        "label": {
+          "description": "The action, e.g. \"Identify this file in Workbench\".",
+          "type": "string"
+        }
       }
     },
     "location": {
       "type": "object",
-      "required": ["path", "begin_line", "end_line"],
+      "required": [
+        "path",
+        "begin_line",
+        "end_line"
+      ],
       "additionalProperties": false,
       "properties": {
         "path": {
           "description": "Relative to the directory evaluate-gates ran in (the repository root in CI), with forward slashes.",
           "type": "string"
         },
-        "begin_line": { "description": "1-based.", "type": "integer", "minimum": 1 },
+        "begin_line": {
+          "description": "1-based.",
+          "type": "integer",
+          "minimum": 1
+        },
         "end_line": {
           "description": "1-based and inclusive; null when only begin_line is known.",
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 1
         }
       }
     },
     "component": {
       "type": "object",
-      "required": ["name", "version"],
+      "required": [
+        "name",
+        "version"
+      ],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string" },
-        "version": { "type": "string" }
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
       }
     },
     "license": {
       "type": "object",
-      "required": ["identifier", "category"],
+      "required": [
+        "identifier",
+        "category"
+      ],
       "additionalProperties": false,
       "properties": {
-        "identifier": { "description": "SPDX identifier or Workbench license name; empty when unknown.", "type": "string" },
+        "identifier": {
+          "description": "SPDX identifier or Workbench license name; empty when unknown.",
+          "type": "string"
+        },
         "category": {
           "description": "Upper-case Workbench license category, e.g. STRONG_COPYLEFT, WEAK_COPYLEFT, PERMISSIVE; empty when unknown.",
           "type": "string"
@@ -152,11 +273,20 @@
     },
     "line_range": {
       "type": "object",
-      "required": ["begin_line", "end_line"],
+      "required": [
+        "begin_line",
+        "end_line"
+      ],
       "additionalProperties": false,
       "properties": {
-        "begin_line": { "type": "integer", "minimum": 1 },
-        "end_line": { "type": "integer", "minimum": 1 }
+        "begin_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "top_match": {
@@ -177,27 +307,104 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "component": { "type": "string" },
-        "version": { "type": "string" },
-        "author": { "type": "string" },
-        "match_type": { "description": "As Workbench reports it, e.g. full or partial.", "type": "string" },
-        "hits": { "description": "How much of the file matched, as Workbench reports it.", "type": "string" },
-        "matched_file": { "description": "Path of the matched file inside the component.", "type": "string" },
-        "source_url": { "type": "string" },
-        "file_license": { "type": "string" },
-        "file_license_category": { "type": "string" },
-        "component_license": { "type": "string" },
-        "component_license_category": { "type": "string" }
+        "component": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "match_type": {
+          "description": "As Workbench reports it, e.g. full or partial.",
+          "type": "string"
+        },
+        "hits": {
+          "description": "How much of the file matched, as Workbench reports it.",
+          "type": "string"
+        },
+        "matched_file": {
+          "description": "Path of the matched file inside the component.",
+          "type": "string"
+        },
+        "source_url": {
+          "type": "string"
+        },
+        "file_license": {
+          "type": "string"
+        },
+        "file_license_category": {
+          "type": "string"
+        },
+        "component_license": {
+          "type": "string"
+        },
+        "component_license_category": {
+          "type": "string"
+        }
       }
     },
-    "vuln_severity": { "enum": ["critical", "high", "medium", "low", "other"] },
+    "vuln_severity": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "other"
+      ]
+    },
     "cve": {
       "type": "object",
-      "required": ["cve", "severity", "vex_state", "suppressed"],
+      "required": [
+        "cve",
+        "severity",
+        "base_score",
+        "cvss_version",
+        "vector",
+        "epss_score",
+        "kev",
+        "vex_state",
+        "suppressed"
+      ],
       "additionalProperties": false,
       "properties": {
-        "cve": { "type": "string" },
-        "severity": { "$ref": "#/$defs/vuln_severity" },
+        "cve": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/vuln_severity"
+        },
+        "base_score": {
+          "description": "CVSS base score, 0 to 10 (SARIF security-severity); null when unscored.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10
+        },
+        "cvss_version": {
+          "description": "e.g. 3.1; empty when unknown.",
+          "type": "string"
+        },
+        "vector": {
+          "description": "CVSS vector string; empty when unknown.",
+          "type": "string"
+        },
+        "epss_score": {
+          "description": "EPSS probability of exploitation, 0 to 1; null when unknown.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "kev": {
+          "description": "Listed in CISA's Known Exploited Vulnerabilities catalog.",
+          "type": "boolean"
+        },
         "vex_state": {
           "description": "The scan-level VEX state (CycloneDX analysis.state), lower case; empty when none.",
           "type": "string"
@@ -212,15 +419,23 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "top_match": { "$ref": "#/$defs/top_match" },
+        "top_match": {
+          "$ref": "#/$defs/top_match"
+        },
         "line_source": {
           "description": "Snippet (partial) top matches only: where the lines came from. unavailable means the finding stays at line 1.",
-          "enum": ["highlighting", "matched_lines", "unavailable"]
+          "enum": [
+            "highlighting",
+            "matched_lines",
+            "unavailable"
+          ]
         },
         "matched_ranges": {
           "description": "Every block of lines the snippet covers, merged and sorted; location holds the first.",
           "type": "array",
-          "items": { "$ref": "#/$defs/line_range" }
+          "items": {
+            "$ref": "#/$defs/line_range"
+          }
         },
         "workbench_path": {
           "description": "The path as Workbench stores it, when it differs from location.path (blind scans).",
@@ -235,13 +450,31 @@
         "rule": {
           "description": "The policy rule with findings.",
           "type": "object",
-          "required": ["id", "type", "action", "findings"],
+          "required": [
+            "id",
+            "type",
+            "action",
+            "findings"
+          ],
           "additionalProperties": false,
           "properties": {
-            "id": { "type": ["integer", "string", "null"] },
-            "type": { "type": "string" },
-            "action": { "type": "string" },
-            "findings": { "type": "integer", "minimum": 0 }
+            "id": {
+              "type": [
+                "integer",
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "findings": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
         "total": {
@@ -250,21 +483,48 @@
           "minimum": 0
         }
       },
-      "oneOf": [{ "required": ["rule"] }, { "required": ["total"] }]
+      "oneOf": [
+        {
+          "required": [
+            "rule"
+          ]
+        },
+        {
+          "required": [
+            "total"
+          ]
+        }
+      ]
     },
     "details_vulnerability": {
       "oneOf": [
         {
           "description": "A severity group: the components whose highest counted CVE has this severity.",
           "type": "object",
-          "required": ["severity", "suppressed_by_vex", "components"],
+          "required": [
+            "severity",
+            "suppressed_by_vex",
+            "max_base_score",
+            "components"
+          ],
           "additionalProperties": false,
           "properties": {
-            "severity": { "$ref": "#/$defs/vuln_severity" },
+            "severity": {
+              "$ref": "#/$defs/vuln_severity"
+            },
             "suppressed_by_vex": {
               "description": "CVEs of this severity, in any component, that VEX took out of the gate.",
               "type": "integer",
               "minimum": 0
+            },
+            "max_base_score": {
+              "description": "Highest CVSS base score among the group's counted CVEs; null when none is scored.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 10
             },
             "components": {
               "description": "Most counted CVEs first.",
@@ -272,17 +532,51 @@
               "minItems": 1,
               "items": {
                 "type": "object",
-                "required": ["name", "version", "counted", "breakdown", "cves"],
+                "required": [
+                  "name",
+                  "version",
+                  "counted",
+                  "breakdown",
+                  "max_base_score",
+                  "kev",
+                  "cves"
+                ],
                 "additionalProperties": false,
                 "properties": {
-                  "name": { "type": "string" },
-                  "version": { "type": "string" },
-                  "counted": { "description": "Its counted CVEs, all severities.", "type": "integer", "minimum": 1 },
-                  "breakdown": { "description": "e.g. \"1 critical, 2 high\".", "type": "string" },
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "counted": {
+                    "description": "Its counted CVEs, all severities.",
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "breakdown": {
+                    "description": "e.g. \"1 critical, 2 high\".",
+                    "type": "string"
+                  },
+                  "max_base_score": {
+                    "description": "Highest CVSS base score among its counted CVEs; null when none is scored.",
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "kev": {
+                    "description": "Whether any of its counted CVEs is in CISA's KEV catalog.",
+                    "type": "boolean"
+                  },
                   "cves": {
                     "description": "Counted CVEs first, then suppressed ones, each by severity.",
                     "type": "array",
-                    "items": { "$ref": "#/$defs/cve" }
+                    "items": {
+                      "$ref": "#/$defs/cve"
+                    }
                   }
                 }
               }
@@ -292,14 +586,21 @@
         {
           "description": "Suppressed severities that have no severity group (title \"Vulnerabilities suppressed by VEX\"; risk info, never blocking).",
           "type": "object",
-          "required": ["suppressed_by_vex"],
+          "required": [
+            "suppressed_by_vex"
+          ],
           "additionalProperties": false,
           "properties": {
             "suppressed_by_vex": {
               "type": "object",
               "minProperties": 1,
-              "propertyNames": { "$ref": "#/$defs/vuln_severity" },
-              "additionalProperties": { "type": "integer", "minimum": 1 }
+              "propertyNames": {
+                "$ref": "#/$defs/vuln_severity"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1
+              }
             }
           }
         }
@@ -307,7 +608,10 @@
     },
     "details_approval": {
       "type": "object",
-      "required": ["status", "components"],
+      "required": [
+        "status",
+        "components"
+      ],
       "additionalProperties": false,
       "properties": {
         "status": {
@@ -320,13 +624,26 @@
           "minItems": 1,
           "items": {
             "type": "object",
-            "required": ["name", "version", "approver", "comment"],
+            "required": [
+              "name",
+              "version",
+              "approver",
+              "comment"
+            ],
             "additionalProperties": false,
             "properties": {
-              "name": { "type": "string" },
-              "version": { "type": "string" },
-              "approver": { "type": "string" },
-              "comment": { "type": "string" }
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "approver": {
+                "type": "string"
+              },
+              "comment": {
+                "type": "string"
+              }
             }
           }
         }
@@ -334,16 +651,42 @@
     },
     "details_check_error": {
       "type": "object",
-      "required": ["gate", "error"],
+      "required": [
+        "gate",
+        "error"
+      ],
       "additionalProperties": false,
       "properties": {
-        "gate": { "enum": ["pending_files", "policy_warnings", "vulnerabilities", "component_approvals"] },
-        "error": { "type": "string" }
+        "gate": {
+          "enum": [
+            "pending_files",
+            "policy_warnings",
+            "vulnerabilities",
+            "component_approvals"
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
       }
     },
     "finding": {
       "type": "object",
-      "required": ["id", "kind", "risk", "blocking", "title", "message", "location", "component", "license", "links", "details"],
+      "required": [
+        "id",
+        "kind",
+        "rule_id",
+        "risk",
+        "blocking",
+        "title",
+        "summary",
+        "message",
+        "location",
+        "component",
+        "license",
+        "links",
+        "details"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -352,57 +695,205 @@
           "pattern": "^[0-9a-f]{64}$"
         },
         "kind": {
-          "enum": ["pending_identification", "policy_warning", "vulnerability", "component_approval", "check_error"]
+          "enum": [
+            "pending_identification",
+            "policy_warning",
+            "vulnerability",
+            "component_approval",
+            "check_error"
+          ]
         },
-        "risk": { "$ref": "#/$defs/risk" },
-        "blocking": { "description": "Whether it fails its gate under the --fail-on-* options given.", "type": "boolean" },
-        "title": { "description": "One line, plain text.", "type": "string" },
-        "message": { "description": "Markdown, ending with a Workbench link when there is one.", "type": "string" },
+        "rule_id": {
+          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning, vulnerability/critical|high|medium|low|unscored|vex-suppressed, component-approval/<status with dashes>, check-error.",
+          "type": "string",
+          "pattern": "^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)?$"
+        },
+        "risk": {
+          "$ref": "#/$defs/risk"
+        },
+        "blocking": {
+          "description": "Whether it fails its gate under the --fail-on-* options given.",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "One line, plain text.",
+          "type": "string"
+        },
+        "summary": {
+          "description": "One sentence, plain text, for SCMs that do not render markdown (GitHub workflow commands, Azure logissue, Bitbucket annotation summary, SARIF message.text, SonarQube, Jenkins).",
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "description": "Markdown, ending with a Workbench link when there is one.",
+          "type": "string"
+        },
         "location": {
           "description": "Null when the finding applies to the whole scan (all findings except pending files).",
-          "oneOf": [{ "$ref": "#/$defs/location" }, { "type": "null" }]
+          "oneOf": [
+            {
+              "$ref": "#/$defs/location"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
-        "component": { "oneOf": [{ "$ref": "#/$defs/component" }, { "type": "null" }] },
-        "license": { "oneOf": [{ "$ref": "#/$defs/license" }, { "type": "null" }] },
-        "links": { "type": "array", "items": { "$ref": "#/$defs/link" } },
-        "details": { "type": "object" }
+        "component": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/component"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/license"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
+        "details": {
+          "type": "object"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "kind": { "const": "pending_identification" } } },
-          "then": {
-            "properties": { "location": { "$ref": "#/$defs/location" }, "details": { "$ref": "#/$defs/details_pending" } }
-          }
-        },
-        {
-          "if": { "properties": { "kind": { "const": "policy_warning" } } },
-          "then": { "properties": { "location": { "type": "null" }, "details": { "$ref": "#/$defs/details_policy" } } }
-        },
-        {
-          "if": { "properties": { "kind": { "const": "vulnerability" } } },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "pending_identification"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "location": { "type": "null" },
-              "component": { "type": "null" },
-              "details": { "$ref": "#/$defs/details_vulnerability" }
+              "location": {
+                "$ref": "#/$defs/location"
+              },
+              "details": {
+                "$ref": "#/$defs/details_pending"
+              }
             }
           }
         },
         {
-          "if": { "properties": { "kind": { "const": "component_approval" } } },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "policy_warning"
+              }
+            }
+          },
           "then": {
             "properties": {
-              "location": { "type": "null" },
-              "component": { "type": "null" },
-              "details": { "$ref": "#/$defs/details_approval" }
+              "location": {
+                "type": "null"
+              },
+              "details": {
+                "$ref": "#/$defs/details_policy"
+              }
             }
           }
         },
         {
-          "if": { "properties": { "kind": { "const": "check_error" } } },
-          "then": { "properties": { "location": { "type": "null" }, "details": { "$ref": "#/$defs/details_check_error" } } }
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "vulnerability"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "location": {
+                "type": "null"
+              },
+              "component": {
+                "type": "null"
+              },
+              "details": {
+                "$ref": "#/$defs/details_vulnerability"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "component_approval"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "location": {
+                "type": "null"
+              },
+              "component": {
+                "type": "null"
+              },
+              "details": {
+                "$ref": "#/$defs/details_approval"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "check_error"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "location": {
+                "type": "null"
+              },
+              "details": {
+                "$ref": "#/$defs/details_check_error"
+              }
+            }
+          }
         }
       ]
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "name",
+        "description",
+        "help_url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Short, plain text.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Plain text: what the rule means and what to do.",
+          "type": "string"
+        },
+        "help_url": {
+          "type": "string"
+        }
+      }
     }
   }
 }

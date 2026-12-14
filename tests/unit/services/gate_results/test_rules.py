@@ -80,9 +80,11 @@ def _finding(kind="pending_identification", risk="low", blocking=False, path=Non
     return Finding(
         id=title,
         kind=kind,
+        rule_id=kind,
         risk=risk,
         blocking=blocking,
         title=title,
+        summary=title,
         message="",
         location=Location(path) if path else None,
     )
@@ -103,3 +105,19 @@ def test_sort_blocking_first_then_risk_kind_path_title():
         "pending high",
         "vuln high",
     ]
+
+
+def test_every_catalogue_rule_has_name_description_and_help():
+    for rule_id in rules.RULE_CATALOGUE:
+        rule = rules.rule(rule_id)
+        assert rule.name and rule.description and rule.help_url == rules.HELP_URL
+
+
+def test_unlisted_approval_status_gets_a_generic_rule():
+    rule = rules.rule("component-approval/under-review")
+    assert rule.name == "Components under review"
+    assert "under review" in rule.description
+
+
+def test_slug():
+    assert rules.slug("not_requested") == "not-requested"

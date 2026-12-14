@@ -80,7 +80,11 @@ def test_results_written_when_a_gate_fails(tmp_path, capsys):
     data = json.loads(path.read_text())
     assert data["overall_passed"] is False
     assert data["project"]["code"] == "PROJ"
-    assert data["scan"] == {"name": "Scan", "code": "SCAN", "id": 1}
+    assert {k: data["scan"][k] for k in ("name", "code", "id")} == {
+        "name": "Scan",
+        "code": "SCAN",
+        "id": 1,
+    }
     assert data["workbench"] == {"url": "https://wb.example.com", "version": "2026.3.0"}
     assert data["gates"]["pending_files"]["enabled"] is True
     assert data["gates"]["component_approvals"]["status"] == "not_supported"

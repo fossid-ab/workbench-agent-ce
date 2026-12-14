@@ -13,7 +13,7 @@ import json
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -142,6 +142,18 @@ def _with_link(lines: List[str], links: List[Link]) -> str:
 
 def _component_label(name: str, version: str) -> str:
     return " ".join(part for part in (name, version) if part) or "unknown component"
+
+
+#: Components named in a grouped finding's plain-text summary.
+SUMMARY_NAME_LIMIT = 3
+
+
+def _names(components: List[Dict[str, Any]]) -> str:
+    """``a 1.0, b 2.0, c 3.0 and 4 more``."""
+    labels = [_component_label(c["name"], c["version"]) for c in components]
+    shown = labels[:SUMMARY_NAME_LIMIT]
+    rest = len(labels) - len(shown)
+    return ", ".join(shown) + (f" and {rest} more" if rest else "")
 
 
 # ---------------------------------------------------------- top matches
@@ -323,6 +335,7 @@ def _pending_findings(
         links = [link for link in (_file_link(workbench_links, workbench_path),) if link]
         path = repository_path(workbench_path, source_root)
         title = f"Pending identification: {path}"
+        summary = f"{path} needs identification"
         lines = [f"FossID found a file that needs identification: `{path}`."]
         component = None
         location = Location(path=path)
@@ -330,11 +343,23 @@ def _pending_findings(
             lines += _match_lines(match)
             if match.component:
                 component = Component(match.component, match.version)
+                license_ = _match_license(match)
+                extra = ", ".join(
+                    v
+                    for v in (
+                        match.match_type and f"{match.match_type} match",
+                        license_.identifier if license_ else "",
+                    )
+                    if v
+                )
+                summary += f"; top match {_component_label(match.component, match.version)}"
+                summary += f" ({extra})" if extra else ""
         if found and found.ranges:
             begin, end = found.ranges[0]
             location = Location(path=path, begin_line=begin, end_line=end)
             labels = ", ".join(_range_label(b, e) for b, e in found.ranges)
             lines.append(f"**Matched lines**: {labels}")
+            summary += f" at line{'s' if labels != str(begin) else ''} {labels}"
         lines.append(
             "**What to do**: confirm which component this file comes from, "
             "or mark it as your own code."
@@ -351,9 +376,15 @@ def _pending_findings(
             Finding(
                 id=rules.fingerprint(KIND_PENDING, path),
                 kind=KIND_PENDING,
+                rule_id=(
+                    "pending-identification/snippet"
+                    if match and match.match_type == "partial"
+                    else "pending-identification/file"
+                ),
                 risk=rules.pending_risk(match),
                 blocking=options.fail_on_pending,
                 title=title,
+                summary=summary + ".",
                 message=_with_link(lines, links),
                 location=location,
                 component=component,
@@ -421,9 +452,12 @@ def _policy_findings(
                 Finding(
                     id=rules.fingerprint(KIND_POLICY, "rule", rule.get("id")),
                     kind=KIND_POLICY,
+                    rule_id="policy-warning",
                     risk=rules.POLICY_RISK,
                     blocking=options.fail_on_policy,
                     title=title,
+                    summary=f"A license policy rule for {target} has "
+                    f"{_plural(n, 'finding', 'findings')} in this scan.",
                     message=_with_link(lines, links),
                     license=license_ if (license_.identifier or license_.category) else None,
                     links=links,
@@ -447,9 +481,11 @@ def _policy_findings(
         Finding(
             id=rules.fingerprint(KIND_POLICY, "total"),
             kind=KIND_POLICY,
+            rule_id="policy-warning",
             risk=rules.POLICY_RISK,
             blocking=options.fail_on_policy,
             title=title,
+            summary=f"This scan has {_plural(count, 'policy warning', 'policy warnings')}.",
             message=_with_link(lines, links),
             links=links,
             details={"total": count},
@@ -464,13 +500,30 @@ def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
     )
 
 
+def _as_float(value: Any) -> Optional[float]:
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _cve(row: Dict[str, Any], suppressed: bool) -> Dict[str, Any]:
     return {
         "cve": _text(row, "cve") or "unknown CVE",
         "severity": rules.vuln_severity(row),
+        "base_score": _as_float(row.get("base_score")),
+        "cvss_version": _text(row, "cvss_version"),
+        "vector": _text(row, "vector_string"),
+        "epss_score": _as_float(row.get("epss_score")),
+        "kev": str(row.get("has_kev") or "").strip().lower() in ("1", "true"),
         "vex_state": str(row.get("vuln_exp_status") or "").strip().lower(),
         "suppressed": suppressed,
     }
+
+
+def _max_score(cves: Iterable[Dict[str, Any]]) -> Optional[float]:
+    scores = [c["base_score"] for c in cves if c["base_score"] is not None]
+    return max(scores) if scores else None
 
 
 _SEVERITY_ORDER = rules.VULN_SEVERITIES + ("other",)
@@ -527,6 +580,8 @@ def _vulnerability_findings(
                     "version": version,
                     "counted": len(group["counted"]),
                     "breakdown": _breakdown(group["counted"]),
+                    "max_base_score": _max_score(group["counted"]),
+                    "kev": any(c["kev"] for c in group["counted"]),
                     "cves": cves,
                 }
             )
@@ -560,8 +615,13 @@ def _vulnerability_findings(
         )
         if n > len(shown):
             lines.append(f"... and {n - len(shown)} more.")
+        summary = (
+            f"{_plural(n, 'component has', 'components have')} {kind_label.lower()} "
+            f"vulnerabilities: {_names(group_rows)}"
+        )
         if vex_counts[severity]:
             lines.append(_vex_line(severity, vex_counts[severity]))
+            summary += f"; {_vex_line(severity, vex_counts[severity])[:-1]}"
         risk = rules.vulnerability_risk([severity])
         findings.append(
             Finding(
@@ -571,14 +631,19 @@ def _vulnerability_findings(
                     *sorted(f"{c['name']}@{c['version']}" for c in group_rows),
                 ),
                 kind=KIND_VULNERABILITY,
+                rule_id=f"vulnerability/{'unscored' if severity == 'other' else severity}",
                 risk=risk,
                 blocking=rules.vulnerability_blocking([severity], options.vuln_threshold),
                 title=f"Components with {kind_label} Vulnerabilities",
+                summary=summary + ".",
                 message=_with_link(lines, links),
                 links=links,
                 details={
                     "severity": severity,
                     "suppressed_by_vex": vex_counts[severity],
+                    "max_base_score": _max_score(
+                        cve for c in group_rows for cve in c["cves"] if not cve["suppressed"]
+                    ),
                     "components": group_rows,
                 },
             )
@@ -590,9 +655,11 @@ def _vulnerability_findings(
             Finding(
                 id=rules.fingerprint(KIND_VULNERABILITY, "vex", *sorted(leftover_vex)),
                 kind=KIND_VULNERABILITY,
+                rule_id="vulnerability/vex-suppressed",
                 risk="info",
                 blocking=False,
                 title="Vulnerabilities suppressed by VEX",
+                summary=" ".join(lines[:-1]),
                 message=_with_link(lines, links),
                 links=links,
                 details={"suppressed_by_vex": leftover_vex},
@@ -658,6 +725,10 @@ def _approval_findings(
         if n > len(shown):
             lines.append(f"... and {n - len(shown)} more.")
         lines.append("**What to do**: please review them in Workbench.")
+        if status == "not_requested":
+            summary = f"{_plural(n, 'component has', 'components have')} no approval request"
+        else:
+            summary = f"{_plural(n, 'component', 'components')} {verb} {status_label} in Workbench"
         findings.append(
             Finding(
                 id=rules.fingerprint(
@@ -666,9 +737,11 @@ def _approval_findings(
                     *(f"{c['name']}@{c['version']}" for c in components),
                 ),
                 kind=KIND_APPROVAL,
+                rule_id=f"component-approval/{rules.slug(status)}",
                 risk=rules.approval_risk(status),
                 blocking=status in options.approval_fail_on,
                 title=APPROVAL_TITLES.get(status, f"Components {status_label} in Workbench"),
+                summary=f"{summary}: {_names(components)}.",
                 message=_with_link(lines, links),
                 links=links,
                 details={"status": status, "components": components},
@@ -687,9 +760,12 @@ def _check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Fin
     return Finding(
         id=rules.fingerprint(KIND_CHECK_ERROR, gate),
         kind=KIND_CHECK_ERROR,
+        rule_id="check-error",
         risk=rules.CHECK_ERROR_RISK,
         blocking=read.enabled,
         title=f"Could not read {label}",
+        summary=f"FossID could not read the scan's {label}"
+        + (f": {read.error.rstrip('.')}." if read.error else "."),
         message=_with_link([line for line in lines if line], links),
         links=links,
         details={"gate": gate, "error": read.error},
@@ -765,12 +841,21 @@ def build_gate_results(
         generator={"name": "workbench-agent", "version": __version__},
         generated_at=generated.isoformat(timespec="seconds").replace("+00:00", "Z"),
         workbench={"url": workbench_url, "version": workbench_version},
-        project=project,
-        scan=scan,
+        project=_with_url(project, workbench_links, "project_scans"),
+        scan=_with_url(scan, workbench_links, "scan"),
         gates=entries,
         overall_passed=overall_passed,
         findings=rules.sort_findings(findings),
+        rules={rule_id: rules.rule(rule_id) for rule_id in sorted({f.rule_id for f in findings})},
     )
+
+
+def _with_url(target: Target, workbench_links: Any, link_name: str) -> Target:
+    """``target`` with its Workbench page, unless it already has one."""
+    if target.url:
+        return target
+    link = _links_attr(workbench_links, link_name)
+    return replace(target, url=link.url) if link else target
 
 
 def write_gate_results(results: GateResults, path: str) -> None:

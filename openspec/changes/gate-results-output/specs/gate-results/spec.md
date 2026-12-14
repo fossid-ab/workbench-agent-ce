@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Gate results model
-The gate results SHALL hold `schema_version` `"1"`, the generator name and version, the generation time, the Workbench URL and version, the project and scan, one entry per gate, the overall result, and a list of findings. Each gate entry MUST give its read status (`ok`, `failed` or `not_supported`), whether its `--fail-on-*` option was given, whether it passed, and its count.
+The gate results SHALL hold `schema_version` `"1"`, the generator name and version, the generation time, the Workbench URL and version, the project and scan with their Workbench page URLs when known, one entry per gate, the overall result, a list of findings, and the rules those findings use. Each gate entry MUST give its read status (`ok`, `failed` or `not_supported`), whether its `--fail-on-*` option was given, whether it passed, and its count.
 
 #### Scenario: Clean scan
 - **WHEN** every gate reads successfully and finds nothing
@@ -17,11 +17,25 @@ The gate results JSON MUST validate against `services/gate_results/gate-results.
 - **THEN** the schema test fails
 
 ### Requirement: Finding fields and order
-Each finding MUST have an `id`, `kind`, `risk`, `blocking`, `title`, `message` and `location`, which is a path with begin and end line or null for the whole scan. It SHALL have `component`, `license`, `links` and kind-specific `details` when known. Findings MUST be sorted blocking first, then by risk from `critical` to `info`, then by kind, location path and title.
+Each finding MUST have an `id`, `kind`, `rule_id`, `risk`, `blocking`, a plain-text `title`, a one-sentence plain-text `summary`, a markdown `message` and `location`, which is a path with begin and end line or null for the whole scan. It SHALL have `component`, `license`, `links` and kind-specific `details` when known. Findings MUST be sorted blocking first, then by risk from `critical` to `info`, then by kind, location path and title.
 
 #### Scenario: Blocking sorts first
 - **WHEN** a non-blocking `critical` finding and a blocking `low` finding are present
 - **THEN** the blocking finding is listed first
+
+### Requirement: Rules for SCM rule lists
+Each finding's `rule_id` SHALL refine its kind (for example `pending-identification/snippet`, `vulnerability/critical`, `component-approval/rejected`). The results SHALL hold `rules`, a map from every `rule_id` the findings use, and no other, to a plain-text name, description and help URL, so that SARIF and SonarQube exporters can list rules without their own text.
+
+#### Scenario: Rules follow findings
+- **WHEN** the findings are one pending file and one critical vulnerability group
+- **THEN** `rules` holds exactly `pending-identification/file` and `vulnerability/critical`
+
+### Requirement: Vulnerability scores
+Each CVE in a vulnerability finding SHALL carry its CVSS base score, CVSS version, vector, EPSS score and whether it is in CISA's KEV catalog, as Workbench reports them, with null or empty for unknown values. Each component and each severity group SHALL carry the highest base score among its counted CVEs; suppressed CVEs MUST NOT raise it.
+
+#### Scenario: Suppressed CVE scores higher
+- **WHEN** a group's counted CVEs score at most 9.8 and a VEX-suppressed CVE of the same severity scores 10
+- **THEN** the group's `max_base_score` is 9.8
 
 ### Requirement: Stable fingerprints
 A finding's `id` MUST be derived only from its kind and subject: the repository-relative file path, the policy rule, or for a grouped component finding its severity or approval status and the sorted names and versions of its components. It MUST NOT depend on message, risk or blocking.
