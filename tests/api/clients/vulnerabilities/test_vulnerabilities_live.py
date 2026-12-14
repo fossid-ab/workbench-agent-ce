@@ -47,10 +47,15 @@ class TestVulnerabilitiesLiveReadOnly:
             workbench_version=workbench_version,
         )
         listed = workbench_client.vulnerability.list_scan_vulnerabilities(scan_code)
-        # Workbench sorts on a column with ties and no tie-breaker, so paging
-        # can repeat or skip rows between two full fetches. Only the total is
-        # stable; compare that rather than the rows.
-        assert len(listed) == len(scan_has_vulnerabilities["vulnerabilities"])
+
+        # Workbench's sort has ties without a tie-breaker, so the order of
+        # equal rows varies between fetches; the service still returns every
+        # row once, so compare the rows regardless of order.
+        def keys(rows):
+            return sorted((str(r.get("component_id")), str(r.get("cve"))) for r in rows)
+
+        assert keys(listed) == keys(scan_has_vulnerabilities["vulnerabilities"])
+        assert len(set(keys(listed))) == len(listed)
         assert len(listed) >= 1
 
     def test_list_on_identified_scan(
