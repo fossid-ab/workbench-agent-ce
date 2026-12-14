@@ -1,0 +1,135 @@
+# Design
+
+## Context
+
+See proposal.md. `handlers/evaluate_gates.py` runs four gates: pending files (`identification.get_pending_files`), policy warnings (`policy.get_policy_warnings`), vulnerabilities (`vulnerability.list_scan_vulnerabilities`, VEX-aware) and component approvals (`approvals.get_scan_approvals`, Workbench 2026.3.0+). Each returns a `GateResult` with a count and pass/fail, but drops the rows it read. PR #53 added `GateResult.items` and `errored` for two of the gates and a `gitlab/` package (`ScanFindings`, a collector with top-match lookups, a Code Quality renderer).
+
+## Goals / Non-Goals
+
+**Goals:**
+- One SCM-neutral model of what the gates found, built once per run.
+- Severity that matches whether the job fails, without losing how risky each finding is.
+- An annotator interface small enough that adding an SCM touches no other code.
+
+**Non-Goals:**
+- Changing gate results, console output or exit codes.
+- Workbench wire-schema changes.
+
+## Decisions
+
+### 1. Layers
+
+```text
+gates (handler) ──> GateResults model ──┬──> --gate-result-save-path  (JSON, this change)
+   services/gate_results/builder.py     └──> annotators              (later changes)
+                                             services/annotators/<target>.py
+```
+
+The handler keeps the rows each gate read on its `GateResult` (`items`) and marks read failures (`errored`). After the next steps it calls `build_gate_results(...)` once and writes the JSON. Annotators will run on the same in-memory model and never call Workbench.
+
+### 2. The model
+
+`GateResults` (JSON via `to_dict()`, `schema_version: "1"`):
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | `"1"` |
+| `generator` | `{name: "workbench-agent", version}` |
+| `generated_at` | UTC ISO-8601 |
+| `workbench` | `{url, version}` |
+| `project`, `scan` | `{name, code}`; `scan.id` when known |
+| `gates.<gate>` | For `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approvals`: `{status, enabled, passed, count}`. `status` is `ok`, `failed` (read error) or `not_supported`; `enabled` is whether its `--fail-on-*` option was given. `pending_files` adds `top_matches_looked_up` |
+| `overall_passed` | The command's result |
+| `findings[]` | See below, sorted blocking first, then by risk, kind, location path, title |
+
+Each finding:
+
+| Field | Meaning |
+|---|---|
+| `id` | Fingerprint: SHA-256 of kind and subject (path, component name and version, rule id, or gate). Never includes message, risk or blocking |
+| `kind` | `pending_identification`, `policy_warning`, `vulnerability`, `component_approval`, `check_error` |
+| `risk` | `critical`, `high`, `medium`, `low`, `info`: from content, independent of options |
+| `blocking` | Whether this finding fails its gate under the options given |
+| `title` | One line |
+| `message` | Markdown; annotators trim it to their limits |
+| `location` | `{path, begin_line, end_line}` or `null` (applies to the whole scan) |
+| `component` | `{name, version}` or `null` |
+| `license` | `{identifier, category}` or `null` |
+| `links[]` | `{url, label}`, the Workbench page where it is resolved |
+| `details` | Kind-specific: `top_match` (pending), `rule` (policy), `cves[]` (vulnerability), `approval` (status, approver, comment), `gate` and `error` (check error) |
+
+The JSON is a debug artifact: it records what annotators are given. `schema_version` changes when a field is removed or changes meaning.
+
+### 3. Findings per gate
+
+| Gate | One finding per | Location |
+|---|---|---|
+| Pending files | Pending file | The file, line 1 |
+| Policy warnings | File with a policy warning, when Workbench reports the file; otherwise policy rule with findings (`policy.get_scan_policy_warnings_info_all`) | The file, line 1; `null` for a rule |
+| Vulnerabilities | Component with counted CVEs (CVEs listed in `details.cves`) | The component's manifest when Workbench gives it; otherwise `null` |
+| Component approvals | Component whose status is not `approved` | As for vulnerabilities |
+| Any gate whose read failed | One `check_error` finding | `null` |
+
+v1 has no source for per-file policy warnings or manifest paths (Open Questions 1 and 2), so policy findings are per rule and component findings have no location. If the per-rule read fails while the gate's count succeeded, one policy finding carries the total, so warnings the gate counted are never dropped.
+
+VEX-suppressed CVEs are kept in `details.cves` with their state but do not count toward the component's risk or blocking; a component whose CVEs are all suppressed produces no finding. This mirrors the gate (and `--ignore-vex` turns suppression off for both).
+
+A `check_error` finding makes a failed read visible, so an empty report never looks like a clean scan. It is blocking when its gate's `--fail-on-*` option is set, since the gate fails on read errors then. An unsupported gate (approvals before 2026.3.0) has status `not_supported` and no finding.
+
+### 4. Risk and blocking
+
+**Blocking** follows the gate:
+
+| Kind | Blocking when |
+|---|---|
+| `pending_identification` | `--fail-on-pending` |
+| `policy_warning` | `--fail-on-policy` |
+| `vulnerability` | A counted CVE is at or above `--fail-on-vuln-severity` (`other` never qualifies) |
+| `component_approval` | Its status is in `--fail-on-approval-status` |
+| `check_error` | Its gate's option is set |
+
+**Risk** comes from content only:
+
+| Kind | Risk |
+|---|---|
+| `pending_identification` | `high` when the top match's file or component license category is `STRONG_COPYLEFT` or `WEAK_COPYLEFT`; `low` otherwise, including no match or no lookup |
+| `policy_warning` | `medium` |
+| `vulnerability` | Highest counted CVE severity: `critical`, `high`, `medium`, `low`; `other` → `info` |
+| `component_approval` | `rejected` → `high`; `pending`, `not_requested` and any other status → `low` |
+| `check_error` | `medium` |
+
+Annotators map the pair to their scale: a blocking finding takes the platform's top level; a non-blocking one maps by risk to a level below it. Fingerprints never depend on either, so changing an option does not make findings look new to an SCM's base-vs-head comparison.
+
+### 5. Top-match lookups
+
+Pending-file risk needs each file's top KB match. The builder looks up matches for at most `TOP_MATCH_LIMIT = 100` pending files (in path order), 8 at a time (PR #53's per-file `identification.get_matches`). Files beyond the limit, and failed lookups, get no `top_match` (risk `low`); `gates.pending_files.top_matches_looked_up` records how many were looked up. Lookups run only when results are written.
+
+If `scans.get_results` (one call for the whole scan) carries license categories, the builder can use it instead and drop the limit; see Open Questions.
+
+### 6. CLI
+
+`--gate-result-save-path PATH` writes the gate results JSON to PATH, creating its directory. Results are written after the summary and next steps, whether gates pass or fail, and not after a pre-flight failure. Without the option, no results are built and no extra Workbench calls are made.
+
+### 7. Annotator interface
+
+`services/annotators/base.py` defines `Annotator` (`name`, `detect(env) -> bool`, `write(results, path, env) -> AnnotationOutcome`) and `services/annotators/__init__.py` a registry in detection order. `auto` will run the first annotator whose `detect` is true. This change registers none; `gitlab-annotations` adds the first one with `--annotate`.
+
+### 8. Failure handling
+
+The JSON is extra output. A write error prints a warning naming the path; the command's return value is unchanged. A failed top-match or policy-rule lookup degrades the finding (decisions 3 and 5) and never fails the command.
+
+### 9. Reuse from PR #53
+
+Kept: `TopMatch` fields and parsing, parallel lookups, `WorkbenchLinks.file(path)`, `GateResult.items`/`errored`. Changed: severity moves from the renderer to the builder; the fast/full flag pair becomes the lookup limit; the optional-package check goes; console output moves out of the collector into the handler. The Code Quality renderer moves to `gitlab-annotations`.
+
+## Open Questions
+
+1. **Per-file policy warnings.** `policy.get_scan_identification_policy_warnings_info` returns rules with a finding count, not files. Find a call that lists the files (or derive them from identified files and their licenses).
+2. **Manifest paths.** Whether `scans.get_dependency_analysis_results` rows give the manifest a dependency was declared in, to anchor vulnerability and approval findings.
+3. **Whole-scan matches.** Whether `scans.get_results` rows carry file and component license categories, which would replace per-file lookups.
+
+## Risks / Trade-offs
+
+- [Lookup cost on large first scans] → capped at 100 files; the rest are reported with `low` risk.
+- [Component and policy findings without a location] → annotators show them at the platform's whole-report location.
+- [Severity depends on options] → intended; the JSON keeps content risk, and fingerprints are stable.
