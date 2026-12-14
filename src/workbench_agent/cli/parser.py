@@ -514,6 +514,10 @@ Examples:
   # Multiple gate conditions
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-policy --fail-on-pending --fail-on-vuln-severity critical
+
+  # Also save what the gates found as JSON
+  workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
+      --fail-on-pending --gate-result-save-path fossid-gate-results.json
 """,
     )
     evaluate_gates_parser.add_argument(
@@ -562,6 +566,15 @@ Examples:
             "approvers). Without it, evaluate-gates only reads. Workbench 2026.3.0+."
         ),
         action="store_true",
+    )
+
+    evaluate_gates_parser.add_argument(
+        "--gate-result-save-path",
+        help=(
+            "Write what the gates found (pending files, policy warnings, vulnerabilities, "
+            "component approvals) as JSON to PATH, whether the gates pass or fail."
+        ),
+        metavar="PATH",
     )
 
     # --- 'download-reports' Subcommand ---

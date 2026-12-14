@@ -3,7 +3,7 @@
 import argparse
 import logging
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from workbench_agent.api.exceptions import (
@@ -15,6 +15,22 @@ from workbench_agent.api.services.component_approval_service import (
     APPROVAL_STATUSES,
     MIN_APPROVALS_VERSION,
     approval_status,
+)
+from workbench_agent.services.gate_results import (
+    GateOptions,
+    GateRead,
+    build_gate_results,
+    write_gate_results,
+)
+from workbench_agent.services.gate_results.model import (
+    GATE_APPROVALS,
+    GATE_PENDING,
+    GATE_POLICY,
+    GATE_VULNERABILITIES,
+    STATUS_FAILED,
+    STATUS_NOT_SUPPORTED,
+    STATUS_OK,
+    Target,
 )
 from workbench_agent.utilities.error_handling import handler_error_wrapper
 from workbench_agent.utilities.pre_flight_checks import (
@@ -59,6 +75,11 @@ class GateResult:
     unsupported: bool = False
     #: The check failed with an API or network error.
     errored: bool = False
+    #: What the gate read, for the gate results output: pending paths, counted
+    #: vulnerability rows, or the scan's component approval rows.
+    items: List[Any] = field(default_factory=list)
+    #: Vulnerability rows VEX took out of the gate (vulnerability gate only).
+    suppressed_items: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -175,11 +196,13 @@ def _check_pending_files_gate(
     print("\nChecking for pending files...")
     pending_files = {}
     count = 0
+    errored = False
 
     try:
         pending_files = client.identification.get_pending_files(scan_code)
         count = len(pending_files)
     except (ApiError, NetworkError) as e:
+        errored = True
         print(f"\n⚠️ Warning: Failed to check for pending files: {e}")
         logger.warning(f"Error checking pending files for scan '{scan_code}': {e}")
 
@@ -190,9 +213,11 @@ def _check_pending_files_gate(
                 message=(
                     "❌ Gate Failed: Unable to verify pending files " "status due to API error"
                 ),
+                errored=True,
             )
 
     # Determine gate result
+    paths = sorted(str(p) for p in pending_files.values() if p)
     if count > 0:
         print(f"\n⚠️ Warning: {count} files with " f"pending identifications.")
         if params.fail_on_pending:
@@ -200,6 +225,7 @@ def _check_pending_files_gate(
                 passed=False,
                 count=count,
                 message=(f"❌ Gate Failed: {count} files with " f"pending identifications."),
+                items=paths,
             )
         else:
             print("\nNote: Gate is not set to fail " "(--fail-on-pending not specified).")
@@ -207,10 +233,11 @@ def _check_pending_files_gate(
                 passed=True,
                 count=count,
                 message=f"Found {count} pending files",
+                items=paths,
             )
     else:
         print("\n✅ No pending files found - all files have been identified.")
-        return GateResult(passed=True, count=0, message="No pending files found")
+        return GateResult(passed=True, count=0, message="No pending files found", errored=errored)
 
 
 def _check_policy_warnings_gate(
@@ -263,9 +290,10 @@ def _check_policy_warnings_gate(
                 message=(
                     "❌ Gate Failed: Unable to verify policy warnings " "status due to API error"
                 ),
+                errored=True,
             )
         else:
-            return GateResult(passed=True, count=0, message="Policy check failed")
+            return GateResult(passed=True, count=0, message="Policy check failed", errored=True)
 
 
 def _count_by_severity(vulnerabilities: List[Dict[str, Any]]) -> Dict[str, int]:
@@ -307,12 +335,17 @@ def _check_vulnerabilities_gate(
                 passed=False,
                 count=0,
                 message="❌ Gate Failed: Unable to verify vulnerabilities status due to API error",
+                errored=True,
             )
-        return GateResult(passed=True, count=0, message="Vulnerability check failed")
+        return GateResult(passed=True, count=0, message="Vulnerability check failed", errored=True)
 
     suppressed: Counter = Counter()
+    suppressed_rows: List[Dict[str, Any]] = []
     if not getattr(params, "ignore_vex", False):
+        all_rows = vulnerabilities
         vulnerabilities, suppressed = _split_by_vex(vulnerabilities)
+        counted_ids = {id(v) for v in vulnerabilities}
+        suppressed_rows = [v for v in all_rows if id(v) not in counted_ids]
     suppressed_total = sum(suppressed.values())
     vex_note = _vex_note(suppressed) if suppressed else ""
     if vex_note:
@@ -330,6 +363,8 @@ def _check_vulnerabilities_gate(
                 count=0,
                 message=f"No vulnerabilities remain{suffix}",
                 suppressed=suppressed_total,
+                items=vulnerabilities,
+                suppressed_items=suppressed_rows,
             )
         print("\n✅ No vulnerabilities found.")
         return GateResult(passed=True, count=0, message="No vulnerabilities found")
@@ -343,6 +378,8 @@ def _check_vulnerabilities_gate(
             count=total,
             message=f"Found {total} vulnerabilities{suffix}",
             suppressed=suppressed_total,
+            items=vulnerabilities,
+            suppressed_items=suppressed_rows,
         )
 
     gated = SEVERITY_ORDER[: SEVERITY_ORDER.index(threshold) + 1]
@@ -354,7 +391,14 @@ def _check_vulnerabilities_gate(
             f"{threshold.upper()} or above ({detail})"
         )
         print(f"\n{message}")
-        return GateResult(passed=False, count=total, message=message, suppressed=suppressed_total)
+        return GateResult(
+            passed=False,
+            count=total,
+            message=message,
+            suppressed=suppressed_total,
+            items=vulnerabilities,
+            suppressed_items=suppressed_rows,
+        )
 
     print(f"\n✅ No vulnerabilities found with severity {threshold.upper()} or higher.")
     return GateResult(
@@ -362,6 +406,8 @@ def _check_vulnerabilities_gate(
         count=total,
         message=f"Found {total} vulnerabilities below threshold{suffix}",
         suppressed=suppressed_total,
+        items=vulnerabilities,
+        suppressed_items=suppressed_rows,
     )
 
 
@@ -457,7 +503,8 @@ def _check_approvals_gate(
         )
 
     counts = scan_approvals.counts()
-    total = len(scan_approvals.components)
+    rows = list(scan_approvals.components)
+    total = len(rows)
     if total == 0:
         print("\n✅ This scan has no components to approve.")
         return GateResult(passed=True, count=0, message="No components", by_status=counts)
@@ -476,24 +523,28 @@ def _check_approvals_gate(
 
     if not fail_on:
         print("\nNote: Gate is not set to fail (--fail-on-approval-status not specified).")
-        return GateResult(passed=True, count=total, message=_components(total), by_status=counts)
+        return GateResult(
+            passed=True, count=total, message=_components(total), by_status=counts, items=rows
+        )
 
     failing = {status: counts.get(status, 0) for status in fail_on if counts.get(status)}
     if not failing:
         statuses = ", ".join(_status_label(s) for s in fail_on)
         print(f"\n✅ No components of this scan are {statuses}.")
-        return GateResult(passed=True, count=total, message=_components(total), by_status=counts)
+        return GateResult(
+            passed=True, count=total, message=_components(total), by_status=counts, items=rows
+        )
 
     detail = ", ".join(f"{_status_label(s)} {n}" for s, n in failing.items())
     message = f"❌ Gate Failed: {_components(sum(failing.values()))} ({detail})"
     print(f"\n{message}")
-    rows = [r for r in scan_approvals.components if approval_status(r) in failing]
-    rows.sort(key=lambda r: (fail_on.index(approval_status(r)), str(r.get("name") or "")))
-    for row in rows[:APPROVAL_LIST_LIMIT]:
+    listed = [r for r in rows if approval_status(r) in failing]
+    listed.sort(key=lambda r: (fail_on.index(approval_status(r)), str(r.get("name") or "")))
+    for row in listed[:APPROVAL_LIST_LIMIT]:
         print(f" - {_describe_component(row)}")
-    if len(rows) > APPROVAL_LIST_LIMIT:
-        print(f" ... and {len(rows) - APPROVAL_LIST_LIMIT} more")
-    return GateResult(passed=False, count=total, message=message, by_status=counts)
+    if len(listed) > APPROVAL_LIST_LIMIT:
+        print(f" ... and {len(listed) - APPROVAL_LIST_LIMIT} more")
+    return GateResult(passed=False, count=total, message=message, by_status=counts, items=rows)
 
 
 def _print_next_steps(
@@ -552,6 +603,80 @@ def _print_next_steps(
             print(f"\n🔗 {link_info['message']}:")
             print(f"{link_info['url']}\n")
         print("=" * 50)
+
+
+def _gate_read(result: GateResult, enabled: bool) -> GateRead:
+    """The gate results builder's view of one gate."""
+    if result.unsupported:
+        status = STATUS_NOT_SUPPORTED
+    elif result.errored:
+        status = STATUS_FAILED
+    else:
+        status = STATUS_OK
+    return GateRead(
+        status=status,
+        enabled=enabled,
+        passed=result.passed,
+        count=result.count,
+        items=list(result.items),
+        suppressed=list(result.suppressed_items),
+        error=result.message if result.errored else "",
+    )
+
+
+def _write_gate_results(
+    client: "WorkbenchClient",
+    params: "argparse.Namespace",
+    targets: Any,
+    scan_id: int,
+    results: GateResults,
+    workbench_links: Any,
+    path: str,
+) -> None:
+    """
+    Build the gate results from what the gates read and write them to ``path``.
+
+    This is extra output: any failure prints a warning and leaves the command's
+    result as the gates decided it.
+    """
+    approval_fail_on = list(getattr(params, "fail_on_approval_status", None) or [])
+    try:
+        gate_results = build_gate_results(
+            reads={
+                GATE_PENDING: _gate_read(results.pending_files, bool(params.fail_on_pending)),
+                GATE_POLICY: _gate_read(results.policy_warnings, bool(params.fail_on_policy)),
+                GATE_VULNERABILITIES: _gate_read(
+                    results.vulnerabilities, bool(params.fail_on_vuln_severity)
+                ),
+                GATE_APPROVALS: _gate_read(results.approvals, bool(approval_fail_on)),
+            },
+            options=GateOptions(
+                fail_on_pending=bool(params.fail_on_pending),
+                fail_on_policy=bool(params.fail_on_policy),
+                vuln_threshold=params.fail_on_vuln_severity,
+                approval_fail_on=approval_fail_on,
+            ),
+            project=Target(
+                name=getattr(params, "project_name", None) or "",
+                code=targets.project_code,
+            ),
+            scan=Target(
+                name=getattr(params, "scan_name", None) or "",
+                code=targets.scan_code,
+                id=scan_id or None,
+            ),
+            overall_passed=results.all_passed,
+            client=client,
+            workbench_links=workbench_links,
+            workbench_url=client.api_url.replace("/api.php", "").rstrip("/"),
+            workbench_version=client.get_workbench_version(),
+        )
+        write_gate_results(gate_results, path)
+    except Exception as e:  # extra output must never change the gate result
+        print(f"\n⚠️ Warning: Gate results not written to {path}: {e}")
+        logger.debug("Failed to write gate results to '%s'", path, exc_info=True)
+        return
+    print(f"\nGate results: {len(gate_results.findings)} finding(s) written to {path}")
 
 
 def _print_gate_summary(params: "argparse.Namespace", results: GateResults) -> None:
@@ -692,5 +817,10 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
 
     # Show Next Steps section with relevant Workbench links
     _print_next_steps(workbench_links, params, results)
+
+    # Write what the gates found, for debugging and for annotators
+    save_path = getattr(params, "gate_result_save_path", None)
+    if save_path:
+        _write_gate_results(client, params, targets, scan_id, results, workbench_links, save_path)
 
     return results.all_passed

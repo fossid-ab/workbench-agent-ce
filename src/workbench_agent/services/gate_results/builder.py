@@ -1,0 +1,586 @@
+# workbench_agent/services/gate_results/builder.py
+
+"""
+Build ``GateResults`` from what the ``evaluate-gates`` gates read.
+
+The gates' own reads come in as ``GateRead`` values. The builder makes two
+kinds of extra Workbench call, both optional and both degrading quietly: the
+top KB match of up to ``TOP_MATCH_LIMIT`` pending files, and the scan's
+policy rules with findings.
+"""
+
+import json
+import logging
+import os
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+from workbench_agent import __version__
+from workbench_agent.api.exceptions import ApiError, NetworkError
+from workbench_agent.api.services.component_approval_service import approval_status
+from workbench_agent.services.gate_results import rules
+from workbench_agent.services.gate_results.model import (
+    GATE_APPROVALS,
+    GATE_PENDING,
+    GATE_POLICY,
+    GATE_VULNERABILITIES,
+    GATES,
+    KIND_APPROVAL,
+    KIND_CHECK_ERROR,
+    KIND_PENDING,
+    KIND_POLICY,
+    KIND_VULNERABILITY,
+    STATUS_FAILED,
+    STATUS_OK,
+    Component,
+    Finding,
+    GateEntry,
+    GateResults,
+    License,
+    Link,
+    Location,
+    Target,
+    TopMatch,
+)
+
+if TYPE_CHECKING:
+    from workbench_agent.api import WorkbenchClient
+
+logger = logging.getLogger("workbench-agent")
+
+#: Pending files whose top KB match is looked up; the rest are reported without one.
+TOP_MATCH_LIMIT = 100
+#: Lookups in flight at once. Below the requests session's pool of 10 per host.
+TOP_MATCH_WORKERS = 8
+#: CVEs written into a vulnerability finding's message; all are in its details.
+CVE_MESSAGE_LIMIT = 20
+
+GATE_LABELS = {
+    GATE_PENDING: "pending files",
+    GATE_POLICY: "policy warnings",
+    GATE_VULNERABILITIES: "vulnerabilities",
+    GATE_APPROVALS: "component approvals",
+}
+
+
+@dataclass
+class GateRead:
+    """What one gate read, as the handler hands it over."""
+
+    #: ``ok``, ``failed`` or ``not_supported``.
+    status: str
+    #: Whether its ``--fail-on-*`` option was given.
+    enabled: bool
+    passed: bool
+    count: int
+    #: Pending: paths. Vulnerabilities: counted rows. Approvals: component rows.
+    items: List[Any] = field(default_factory=list)
+    #: Vulnerabilities only: rows VEX took out of the gate.
+    suppressed: List[Dict[str, Any]] = field(default_factory=list)
+    #: The gate's message when its read failed.
+    error: str = ""
+
+
+@dataclass
+class GateOptions:
+    """The ``--fail-on-*`` options in effect."""
+
+    fail_on_pending: bool = False
+    fail_on_policy: bool = False
+    vuln_threshold: Optional[str] = None
+    approval_fail_on: Sequence[str] = ()
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def _text(row: Dict[str, Any], *keys: str) -> str:
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, ""):
+            return str(value).strip()
+    return ""
+
+
+def _link(value: Any) -> Optional[Link]:
+    if isinstance(value, dict) and value.get("url"):
+        return Link(url=value["url"], label=value.get("message") or "")
+    return None
+
+
+def _links_attr(workbench_links: Any, name: str) -> Optional[Link]:
+    if workbench_links is None:
+        return None
+    try:
+        return _link(getattr(workbench_links, name, None))
+    except Exception as e:  # a link is never worth failing the output for
+        logger.debug("Could not build Workbench link '%s': %s", name, e)
+        return None
+
+
+def _file_link(workbench_links: Any, path: str) -> Optional[Link]:
+    file_link = getattr(workbench_links, "file", None) if workbench_links else None
+    if callable(file_link):
+        try:
+            link = _link(file_link(path))
+            if link:
+                return link
+        except Exception as e:
+            logger.debug("Could not build Workbench file link for '%s': %s", path, e)
+    return _links_attr(workbench_links, "pending")
+
+
+def _with_link(lines: List[str], links: List[Link]) -> str:
+    if links:
+        link = links[0]
+        lines.append(f"**Workbench**: [{link.label or link.url}]({link.url})")
+    return "\n\n".join(lines)
+
+
+def _component_label(name: str, version: str) -> str:
+    return " ".join(part for part in (name, version) if part) or "unknown component"
+
+
+# ---------------------------------------------------------- top matches
+
+
+def parse_top_match(match: Dict[str, Any]) -> TopMatch:
+    """A ``TopMatch`` from one ``identification.get_matches`` row."""
+    return TopMatch(
+        component=_text(match, "artifact"),
+        version=_text(match, "version"),
+        author=_text(match, "author"),
+        match_type=_text(match, "match_type"),
+        hits=_text(match, "hits"),
+        matched_file=_text(match, "file"),
+        source_url=_text(match, "url"),
+        file_license=_text(match, "file_license"),
+        file_license_category=_text(match, "file_license_category").upper(),
+        component_license=_text(match, "artifact_license"),
+        component_license_category=_text(match, "artifact_license_category").upper(),
+    )
+
+
+def look_up_top_matches(
+    client: "WorkbenchClient", scan_code: str, paths: Iterable[str]
+) -> Tuple[Dict[str, TopMatch], int, int]:
+    """
+    Each file's best KB match, which Workbench lists first.
+
+    Workbench has no call that returns these for a whole scan, so each file is
+    looked up on its own, ``TOP_MATCH_WORKERS`` at a time, for the first
+    ``TOP_MATCH_LIMIT`` paths. Returns ``(matches, looked_up, failed)``.
+    """
+
+    def lookup(path: str) -> Optional[Dict[str, Any]]:
+        results = client.identification.get_matches(scan_code, path) or {}
+        candidates = results.values() if isinstance(results, dict) else results
+        return next((m for m in candidates if isinstance(m, dict)), None)
+
+    selected = sorted({p for p in paths if p})[:TOP_MATCH_LIMIT]
+    matches: Dict[str, TopMatch] = {}
+    failed = 0
+    if not selected:
+        return matches, 0, 0
+    with ThreadPoolExecutor(max_workers=TOP_MATCH_WORKERS) as pool:
+        futures = {path: pool.submit(lookup, path) for path in selected}
+        for path, future in futures.items():
+            try:
+                top = future.result()
+            except (ApiError, NetworkError) as e:
+                failed += 1
+                logger.debug("Error fetching KB matches for '%s' in '%s': %s", path, scan_code, e)
+                continue
+            if top:
+                matches[path] = parse_top_match(top)
+    return matches, len(selected), failed
+
+
+def _licenses(match: TopMatch) -> List[str]:
+    """``IDENTIFIER (CATEGORY)`` for the file's license, then the component's if different."""
+    labels: List[str] = []
+    for identifier, category in (
+        (match.file_license, match.file_license_category),
+        (match.component_license, match.component_license_category),
+    ):
+        if identifier:
+            label = f"{identifier} ({category})" if category else identifier
+            if label not in labels:
+                labels.append(label)
+    return labels
+
+
+def _match_lines(match: TopMatch) -> List[str]:
+    summary = _component_label(match.component, match.version)
+    if match.author:
+        summary += f" by {match.author}"
+    extra = ", ".join(
+        v for v in (match.match_type and f"{match.match_type} match", match.hits) if v
+    )
+    if extra:
+        summary += f" ({extra})"
+    lines = [f"**Top match**: {summary}"]
+    licenses = _licenses(match)
+    if licenses:
+        lines.append(f"**License**: {', '.join(licenses)}")
+    if match.matched_file:
+        lines.append(f"**Matched file**: `{match.matched_file}`")
+    if match.source_url:
+        lines.append(f"**Source**: {match.source_url}")
+    return lines
+
+
+def _match_license(match: Optional[TopMatch]) -> Optional[License]:
+    """The license behind the risk: a copyleft one first, else the file's, then the component's."""
+    if match is None:
+        return None
+    pairs = [
+        (match.file_license, match.file_license_category),
+        (match.component_license, match.component_license_category),
+    ]
+    pairs = [(i, c) for i, c in pairs if i or c]
+    if not pairs:
+        return None
+    copyleft = [p for p in pairs if p[1] in rules.COPYLEFT_CATEGORIES]
+    identifier, category = (copyleft or pairs)[0]
+    return License(identifier=identifier, category=category)
+
+
+# ---------------------------------------------------------- findings
+
+
+def _pending_findings(
+    paths: Iterable[str],
+    matches: Dict[str, TopMatch],
+    options: GateOptions,
+    workbench_links: Any,
+) -> List[Finding]:
+    findings = []
+    for path in sorted({p for p in paths if p}):
+        match = matches.get(path)
+        links = [link for link in (_file_link(workbench_links, path),) if link]
+        title = f"Pending identification: {path}"
+        lines = [f"FossID found a file that needs identification: `{path}`."]
+        component = None
+        if match:
+            lines += _match_lines(match)
+            if match.component:
+                component = Component(match.component, match.version)
+        lines.append(
+            "**What to do**: confirm which component this file comes from, "
+            "or mark it as your own code."
+        )
+        details: Dict[str, Any] = {}
+        if match:
+            details["top_match"] = match
+        findings.append(
+            Finding(
+                id=rules.fingerprint(KIND_PENDING, path),
+                kind=KIND_PENDING,
+                risk=rules.pending_risk(match),
+                blocking=options.fail_on_pending,
+                title=title,
+                message=_with_link(lines, links),
+                location=Location(path=path),
+                component=component,
+                license=_match_license(match),
+                links=links,
+                details=details,
+            )
+        )
+    return findings
+
+
+def _policy_rules(client: Optional["WorkbenchClient"], scan_code: str) -> Optional[List[Dict]]:
+    """The scan's policy rules with findings; ``None`` when they cannot be read."""
+    if client is None:
+        return None
+    try:
+        data = client.policy.get_scan_policy_warnings_info_all(scan_code)
+    except (ApiError, NetworkError) as e:
+        logger.debug("Could not read policy rules for scan '%s': %s", scan_code, e)
+        return None
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        data = data["data"]
+    rows = data.get("policy_warnings_list") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return None
+    return [r for r in rows if isinstance(r, dict) and _as_int(r.get("findings")) > 0]
+
+
+def _as_int(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _rule_license(rule: Dict[str, Any]) -> License:
+    raw_info = rule.get("license_info")
+    info: Dict[str, Any] = raw_info if isinstance(raw_info, dict) else {}
+    identifier = _text(info, "rule_lic_identifier", "identifier", "name") or _text(
+        rule, "license_identifier"
+    )
+    return License(identifier=identifier, category=_text(rule, "license_category").upper())
+
+
+def _policy_findings(
+    count: int,
+    rules_with_findings: Optional[List[Dict[str, Any]]],
+    options: GateOptions,
+    workbench_links: Any,
+) -> List[Finding]:
+    links = [link for link in (_links_attr(workbench_links, "policy"),) if link]
+    if rules_with_findings:
+        findings = []
+        for rule in rules_with_findings:
+            license_ = _rule_license(rule)
+            target = license_.identifier or license_.category or f"rule {rule.get('id')}"
+            n = _as_int(rule.get("findings"))
+            title = f"License policy warning: {target} ({n} finding{'s' if n != 1 else ''})"
+            lines = [f"A license policy rule for **{target}** has {n} finding(s) in this scan."]
+            description = _text(rule, "description")
+            if description:
+                lines.append(f"**Rule**: {description}")
+            lines.append("**What to do**: review the policy warnings in Workbench.")
+            findings.append(
+                Finding(
+                    id=rules.fingerprint(KIND_POLICY, "rule", rule.get("id")),
+                    kind=KIND_POLICY,
+                    risk=rules.POLICY_RISK,
+                    blocking=options.fail_on_policy,
+                    title=title,
+                    message=_with_link(lines, links),
+                    license=license_ if (license_.identifier or license_.category) else None,
+                    links=links,
+                    details={
+                        "rule": {
+                            "id": rule.get("id"),
+                            "type": _text(rule, "type"),
+                            "action": _text(rule, "action"),
+                            "findings": n,
+                        }
+                    },
+                )
+            )
+        return findings
+    if count <= 0:
+        return []
+    # The rules could not be read, but the gate counted warnings: report the total.
+    title = f"License policy warnings: {count}"
+    lines = [f"This scan has {count} license policy warning(s).", "Review them in Workbench."]
+    return [
+        Finding(
+            id=rules.fingerprint(KIND_POLICY, "total"),
+            kind=KIND_POLICY,
+            risk=rules.POLICY_RISK,
+            blocking=options.fail_on_policy,
+            title=title,
+            message=_with_link(lines, links),
+            links=links,
+            details={"total": count},
+        )
+    ]
+
+
+def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
+    return (
+        _text(row, "component_name", "component", "name"),
+        _text(row, "version", "component_version"),
+    )
+
+
+def _cve(row: Dict[str, Any], suppressed: bool) -> Dict[str, Any]:
+    return {
+        "cve": _text(row, "cve") or "unknown CVE",
+        "severity": rules.vuln_severity(row),
+        "vex_state": str(row.get("vuln_exp_status") or "").strip().lower(),
+        "suppressed": suppressed,
+    }
+
+
+def _vulnerability_findings(
+    counted: List[Dict[str, Any]],
+    suppressed: List[Dict[str, Any]],
+    options: GateOptions,
+    workbench_links: Any,
+) -> List[Finding]:
+    groups: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
+    for rows, key in ((counted, "counted"), (suppressed, "suppressed")):
+        for row in rows:
+            group = groups.setdefault(_vuln_component(row), {"counted": [], "suppressed": []})
+            group[key].append(row)
+    links = [link for link in (_links_attr(workbench_links, "vulnerabilities"),) if link]
+    findings = []
+    for (name, version), group in groups.items():
+        if not group["counted"]:
+            continue  # every CVE suppressed by VEX: not a finding, as in the gate
+        severities = [rules.vuln_severity(r) for r in group["counted"]]
+        risk = rules.vulnerability_risk(severities)
+        label = _component_label(name, version)
+        cves = [_cve(r, False) for r in group["counted"]] + [
+            _cve(r, True) for r in group["suppressed"]
+        ]
+        order = rules.VULN_SEVERITIES + ("other",)
+        cves.sort(key=lambda c: (c["suppressed"], order.index(c["severity"]), c["cve"]))
+        n = len(group["counted"])
+        title = f"{label}: {n} vulnerabilit{'y' if n == 1 else 'ies'} (highest {risk.upper()})"
+        shown = [c for c in cves if not c["suppressed"]][:CVE_MESSAGE_LIMIT]
+        lines = [f"**{label}** has {n} counted vulnerabilit{'y' if n == 1 else 'ies'}:"]
+        lines.append("\n".join(f"- {c['cve']} ({c['severity'].upper()})" for c in shown))
+        if n > len(shown):
+            lines.append(f"... and {n - len(shown)} more.")
+        if group["suppressed"]:
+            lines.append(f"{len(group['suppressed'])} more suppressed by VEX.")
+        findings.append(
+            Finding(
+                id=rules.fingerprint(KIND_VULNERABILITY, name, version),
+                kind=KIND_VULNERABILITY,
+                risk=risk,
+                blocking=rules.vulnerability_blocking(severities, options.vuln_threshold),
+                title=title,
+                message=_with_link(lines, links),
+                component=Component(name or "unknown component", version),
+                links=links,
+                details={"cves": cves},
+            )
+        )
+    return findings
+
+
+def _approval_findings(
+    rows: List[Dict[str, Any]], options: GateOptions, workbench_links: Any
+) -> List[Finding]:
+    links = [link for link in (_links_attr(workbench_links, "project_components"),) if link]
+    findings = []
+    for row in rows:
+        status = approval_status(row)
+        if status == "approved":
+            continue
+        name, version = _text(row, "name"), _text(row, "version")
+        label = _component_label(name, version)
+        status_label = status.replace("_", " ")
+        approver = _text(row, "approver_username")
+        comment = _text(row, "approval_comment")
+        lines = [f"**{label}** is **{status_label}** for approval in this project."]
+        if approver and status == "rejected":
+            lines.append(f"**Rejected by**: {approver}")
+        if comment:
+            lines.append(f"**Comment**: {comment}")
+        findings.append(
+            Finding(
+                id=rules.fingerprint(KIND_APPROVAL, name, version),
+                kind=KIND_APPROVAL,
+                risk=rules.approval_risk(status),
+                blocking=status in options.approval_fail_on,
+                title=f"Component {status_label}: {label}",
+                message=_with_link(lines, links),
+                component=Component(name or "unknown component", version),
+                links=links,
+                details={"approval": {"status": status, "approver": approver, "comment": comment}},
+            )
+        )
+    return findings
+
+
+def _check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Finding:
+    label = GATE_LABELS[gate]
+    links = [link for link in (_links_attr(workbench_links, "scan"),) if link]
+    lines = [
+        f"FossID could not read the scan's {label}, so they are not in this report.",
+        f"**Error**: {read.error}" if read.error else "",
+    ]
+    return Finding(
+        id=rules.fingerprint(KIND_CHECK_ERROR, gate),
+        kind=KIND_CHECK_ERROR,
+        risk=rules.CHECK_ERROR_RISK,
+        blocking=read.enabled,
+        title=f"Could not read {label}",
+        message=_with_link([line for line in lines if line], links),
+        links=links,
+        details={"gate": gate, "error": read.error},
+    )
+
+
+# ---------------------------------------------------------- entry points
+
+
+def build_gate_results(
+    *,
+    reads: Dict[str, GateRead],
+    options: GateOptions,
+    project: Target,
+    scan: Target,
+    overall_passed: bool,
+    client: Optional["WorkbenchClient"] = None,
+    workbench_links: Any = None,
+    workbench_url: str = "",
+    workbench_version: str = "",
+    now: Optional[datetime] = None,
+) -> GateResults:
+    """
+    ``GateResults`` for one run. ``reads`` holds a ``GateRead`` per gate name.
+
+    With ``client``, pending files get their top KB match looked up and policy
+    warnings are reported per rule; without it, neither extra call is made.
+    """
+    findings: List[Finding] = []
+    entries: Dict[str, GateEntry] = {}
+    for gate in GATES:
+        read = reads[gate]
+        entries[gate] = GateEntry(
+            status=read.status, enabled=read.enabled, passed=read.passed, count=read.count
+        )
+        if read.status == STATUS_FAILED:
+            findings.append(_check_error_finding(gate, read, workbench_links))
+
+    pending = reads[GATE_PENDING]
+    if pending.status == STATUS_OK:
+        matches: Dict[str, TopMatch] = {}
+        looked_up = 0
+        if client is not None and pending.items:
+            matches, looked_up, failed = look_up_top_matches(client, scan.code, pending.items)
+            if failed:
+                print(
+                    f"⚠️ Warning: KB matches could not be fetched for {failed} pending "
+                    "file(s); they are reported without a top match."
+                )
+        entries[GATE_PENDING].top_matches_looked_up = looked_up
+        findings += _pending_findings(pending.items, matches, options, workbench_links)
+
+    policy = reads[GATE_POLICY]
+    if policy.status == STATUS_OK and policy.count > 0:
+        rules_with_findings = _policy_rules(client, scan.code)
+        findings += _policy_findings(policy.count, rules_with_findings, options, workbench_links)
+
+    vulns = reads[GATE_VULNERABILITIES]
+    if vulns.status == STATUS_OK:
+        findings += _vulnerability_findings(vulns.items, vulns.suppressed, options, workbench_links)
+
+    approvals = reads[GATE_APPROVALS]
+    if approvals.status == STATUS_OK:
+        findings += _approval_findings(approvals.items, options, workbench_links)
+
+    generated = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    return GateResults(
+        generator={"name": "workbench-agent", "version": __version__},
+        generated_at=generated.isoformat(timespec="seconds").replace("+00:00", "Z"),
+        workbench={"url": workbench_url, "version": workbench_version},
+        project=project,
+        scan=scan,
+        gates=entries,
+        overall_passed=overall_passed,
+        findings=rules.sort_findings(findings),
+    )
+
+
+def write_gate_results(results: GateResults, path: str) -> None:
+    """Write the results as JSON to ``path``, creating its directory. Raises ``OSError``."""
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(results.to_dict(), handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
