@@ -55,6 +55,7 @@ Command capabilities use the directory name `<command>-command`, for example `sc
 | `utilities/analyze/` | `analyze-ecosystems-and-first-party` |
 | `utilities/sbom_validator.py`, `utilities/result_utilities.py`, `utilities/vulnerability_display.py`, `utilities/post_import_summary.py`, `utilities/post_report_summary.py` | `report-validation-and-results` |
 | `utilities/error_handling.py`, `utilities/redaction.py`, `utilities/section.py` | `handler-errors-and-redaction` |
+| `services/gate_results/`, `services/annotators/` | `gate-results` (annotators: `scm-annotations`, once added) |
 
 `utilities/config_display.py` is startup output owned by `main.py`, not a command handler. It stays outside the handler capability set.
 

@@ -4,8 +4,10 @@ LinksService - Create links to the Workbench UI.
 
 from __future__ import annotations
 
+import base64
 import logging
 from typing import Dict, Optional
+from urllib.parse import quote
 
 from packaging import version as packaging_version
 
@@ -102,6 +104,20 @@ class WorkbenchLinks:
             view_param="pending_items",
             message="Review Pending IDs in Workbench",
         )
+
+    def file(self, path: str) -> Dict[str, str]:
+        """
+        Open one file of the scan in the audit view. The NUI takes the path
+        base64-encoded; the legacy UI has no per-file link, so it gets the
+        pending list instead.
+        """
+        if self._nui:
+            encoded = quote(base64.b64encode(path.encode("utf-8")).decode("ascii"), safe="")
+            return self._build_nui_link(
+                f"audit/all?path={encoded}",
+                message="Identify this file in Workbench",
+            )
+        return self.pending
 
     @property
     def identified(self) -> Dict[str, str]:
