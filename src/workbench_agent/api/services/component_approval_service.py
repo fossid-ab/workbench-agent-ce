@@ -36,6 +36,8 @@ APPROVAL_STATUSES = ("approved", "pending", "rejected", "not_requested")
 
 #: Workbench's page size cap for the components and approvals list.
 PAGE_SIZE = 500
+#: Passes over the pages when overlapping pages leave rows missing.
+FETCH_ATTEMPTS = 3
 
 
 def approval_status(row: Dict[str, Any]) -> str:
@@ -111,26 +113,42 @@ class ComponentApprovalService:
         """
         Every component of the project with its approval status, all pages.
 
-        Pages until ``count_results`` rows are read or a page comes back empty,
-        so a server that caps the page size below ``PAGE_SIZE`` is still read
-        in full.
+        Pages until ``count_results`` distinct rows are read or a page comes back
+        empty, so a server that caps the page size below ``PAGE_SIZE`` is still
+        read in full. Workbench does not keep row order stable between page
+        requests, so rows are de-duplicated by ``id`` and, when some are still
+        missing, the pages are read again (up to ``FETCH_ATTEMPTS`` passes).
         """
-        rows: List[Dict[str, Any]] = []
-        page = 1
+        merged: Dict[Any, Dict[str, Any]] = {}
+        unkeyed: List[Dict[str, Any]] = []
         expected = 0
-        while True:
-            result = self._projects.get_components_and_approvals(
-                project_code, page=page, records_per_page=PAGE_SIZE
-            )
-            batch = result["list"]
-            expected = max(expected, result["count_results"])
-            rows.extend(batch)
-            if not batch or (expected and len(rows) >= expected):
+        for attempt in range(1, FETCH_ATTEMPTS + 1):
+            page = 1
+            seen_this_pass = 0
+            while True:
+                result = self._projects.get_components_and_approvals(
+                    project_code, page=page, records_per_page=PAGE_SIZE
+                )
+                batch = result["list"]
+                expected = max(expected, result["count_results"])
+                for row in batch:
+                    key = row.get("id")
+                    if key is None:
+                        if attempt == 1:
+                            unkeyed.append(row)
+                    else:
+                        merged.setdefault(key, row)
+                seen_this_pass += len(batch)
+                found = len(merged) + len(unkeyed)
+                if not batch or (expected and found >= expected):
+                    break
+                if not expected and len(batch) < PAGE_SIZE:
+                    # No total to go by: a short page is the last one.
+                    break
+                page += 1
+            if not expected or len(merged) + len(unkeyed) >= expected or seen_this_pass == 0:
                 break
-            if not expected and len(batch) < PAGE_SIZE:
-                # No total to go by: a short page is the last one.
-                break
-            page += 1
+        rows = list(merged.values()) + unkeyed
         if len(rows) < expected:
             logger.warning(
                 "Read %d of %d components of project '%s'.", len(rows), expected, project_code

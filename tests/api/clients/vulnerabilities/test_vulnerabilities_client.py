@@ -57,6 +57,14 @@ def test_list_vulnerabilities_returns_page_data(mock_send, vulnerabilities_clien
     assert payload["action"] == "list_vulnerabilities"
     assert payload["data"]["scan_code"] == "scan1"
     assert payload["data"]["page"] == "1"
+    assert "order_by" not in payload["data"]
+
+
+@patch.object(BaseAPI, "_send_request")
+def test_list_vulnerabilities_sends_order_by(mock_send, vulnerabilities_client):
+    mock_send.return_value = {"status": "1", "data": {"list": []}}
+    vulnerabilities_client.list_vulnerabilities(scan_code="scan1", page=2, order_by="cve")
+    assert mock_send.call_args[0][0]["data"]["order_by"] == "cve"
 
 
 @patch.object(BaseAPI, "_send_request")

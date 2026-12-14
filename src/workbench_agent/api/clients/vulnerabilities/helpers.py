@@ -34,6 +34,7 @@ def build_list_payload(
     records_per_page: Optional[Union[int, str]] = None,
     page: Optional[Union[int, str]] = None,
     count_results: Optional[Union[bool, int, str]] = None,
+    order_by: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build ``list_vulnerabilities`` request ``data`` per API spec."""
     data: Dict[str, Any] = {}
@@ -49,4 +50,6 @@ def build_list_payload(
         data["page"] = optional_str(page)
     if count_results is not None:
         data["count_results"] = flag_str(count_results)
+    if order_by is not None:
+        data["order_by"] = order_by
     return data

@@ -211,7 +211,7 @@ class TestScansLiveReadOnly:
 
 @pytest.mark.usefixtures("scan_has_da_results")
 class TestScansLiveDependencyAnalysis:
-    """Dependency Analysis Test Scan — DA-only import, no KB identified components."""
+    """IDENTIFIED-WITH-DA test scan: KB identified components and Dependency Analysis results."""
 
     def test_get_dependency_analysis_results(
         self,
@@ -235,15 +235,24 @@ class TestScansLiveDependencyAnalysis:
         assert "version" in first
         assert first.get("package_id")
 
-    def test_no_kb_identified_components(
+    def test_kb_identified_components_payload(
         self,
         workbench_client,
         dependency_analysis_test_scan_code,
     ):
+        """
+        The scan's KB identified components, read alongside its Dependency
+        Analysis results. Checks the payload, not counts, which change as the
+        knowledge base grows.
+        """
         components = workbench_client.scans.get_scan_identified_components(
             dependency_analysis_test_scan_code
         )
-        assert components == []
+        assert components, "IDENTIFIED-WITH-DA should have KB identified components"
+        for component in components:
+            assert component.get("id")
+            assert component.get("name")
+            assert "version" in component
 
     def test_dependency_service_list_dependencies(
         self,

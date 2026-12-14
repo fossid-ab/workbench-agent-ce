@@ -47,11 +47,19 @@ class TestVulnerabilitiesLiveReadOnly:
             workbench_version=workbench_version,
         )
         listed = workbench_client.vulnerability.list_scan_vulnerabilities(scan_code)
-        # Workbench sorts on a column with ties and no tie-breaker, so paging
-        # can repeat or skip rows between two full fetches. Only the total is
-        # stable; compare that rather than the rows.
-        assert len(listed) == len(scan_has_vulnerabilities["vulnerabilities"])
+
+        # Check the payload, not counts or exact rows: new CVEs are disclosed
+        # daily, so the list can change between two fetches. Paging must still
+        # return each row once, with the fields gates and reports rely on.
         assert len(listed) >= 1
+        keys = [(r.get("component_id"), r.get("cve")) for r in listed]
+        assert len(set(keys)) == len(keys), "a vulnerability row was returned twice"
+        for row in listed:
+            assert row.get("cve")
+            assert row.get("component_id") is not None
+            assert row.get("component_name")
+            assert "severity" in row
+            assert "vuln_exp_status" in row
 
     def test_list_on_identified_scan(
         self,
