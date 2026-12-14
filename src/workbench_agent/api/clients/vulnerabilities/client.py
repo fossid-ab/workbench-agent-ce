@@ -38,9 +38,14 @@ class VulnerabilitiesClient:
         records_per_page: Optional[Union[int, str]] = None,
         page: Optional[Union[int, str]] = None,
         count_results: Optional[Union[bool, int, str]] = None,
+        order_by: Optional[str] = None,
     ) -> Any:
         """
         Single ``list_vulnerabilities`` API call.
+
+        ``order_by`` names the sort column (for example ``cve``); Workbench
+        rejects unknown columns. Without it rows are sorted by score, and rows
+        with equal scores come back in a different order on each request.
 
         Returns the response ``data`` object as-is: ``{count_results: N}``,
         ``{list: [...]}``, or other shapes per ``schema.md``. For a full
@@ -57,6 +62,7 @@ class VulnerabilitiesClient:
                     records_per_page=records_per_page,
                     page=page,
                     count_results=count_results,
+                    order_by=order_by,
                 ),
             }
         )
