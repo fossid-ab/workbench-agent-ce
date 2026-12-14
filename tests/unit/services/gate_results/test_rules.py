@@ -27,31 +27,25 @@ def test_pending_risk_without_match_is_low():
 
 
 @pytest.mark.parametrize(
-    "severities, risk",
-    [
-        (["medium", "critical"], "critical"),
-        (["low", "high"], "high"),
-        (["medium"], "medium"),
-        (["low", "other"], "low"),
-        (["other"], "info"),
-    ],
+    "severity, risk",
+    [("critical", "critical"), ("high", "high"), ("low", "low"), ("unscored", "info")],
 )
-def test_vulnerability_risk_is_the_highest_severity(severities, risk):
-    assert rules.vulnerability_risk(severities) == risk
+def test_vulnerability_risk_is_the_severity(severity, risk):
+    assert rules.vulnerability_risk(severity) == risk
 
 
 @pytest.mark.parametrize(
-    "severities, threshold, blocking",
+    "severity, threshold, blocking",
     [
-        (["critical"], "high", True),
-        (["high"], "high", True),
-        (["medium"], "high", False),
-        (["other"], "low", False),
-        (["critical"], None, False),
+        ("critical", "high", True),
+        ("high", "high", True),
+        ("medium", "high", False),
+        ("unscored", "low", False),
+        ("critical", None, False),
     ],
 )
-def test_vulnerability_blocking_follows_threshold(severities, threshold, blocking):
-    assert rules.vulnerability_blocking(severities, threshold) is blocking
+def test_vulnerability_blocking_follows_threshold(severity, threshold, blocking):
+    assert rules.vulnerability_blocking(severity, threshold) is blocking
 
 
 @pytest.mark.parametrize(
@@ -62,7 +56,9 @@ def test_approval_risk(status, risk):
     assert rules.approval_risk(status) == risk
 
 
-@pytest.mark.parametrize("value, severity", [("HIGH ", "high"), (None, "other"), ("x", "other")])
+@pytest.mark.parametrize(
+    "value, severity", [("HIGH ", "high"), (None, "unscored"), ("x", "unscored")]
+)
 def test_vuln_severity_is_normalized(value, severity):
     assert rules.vuln_severity({"severity": value}) == severity
 
@@ -115,7 +111,7 @@ def test_every_catalogue_rule_has_name_description_and_help():
 
 def test_unlisted_approval_status_gets_a_generic_rule():
     rule = rules.rule("component-approval/under-review")
-    assert rule.name == "Components under review"
+    assert rule.name == "Components under review in Workbench"
     assert "under review" in rule.description
 
 

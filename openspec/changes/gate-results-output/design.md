@@ -58,7 +58,7 @@ Each finding:
 | `links[]` | `{url, label}`, the Workbench page where it is resolved |
 | `details` | Kind-specific: `top_match` (pending), `rule` (policy), `severity`, `suppressed_by_vex` and `components[]` with their CVEs (vulnerability), `status` and `components[]` with approver and comment (approval), `workbench_path` when the location path differs from Workbench's, `gate` and `error` (check error) |
 
-The JSON is a debug artifact: it records what annotators are given. `schema_version` changes when a field is removed or changes meaning. The contract is `services/gate_results/gate-results.schema.json`, with its field reference in `schema.md` and a complete example in `gate-results.example.json`; tests validate the builder's output and the example against the schema, which is strict so that drift fails a test.
+The JSON is the annotators' input, for the agent's own annotators and for tools that read it in a later CI job. `schema_version` changes when a field is removed or changes meaning. The contract is `services/gate_results/gate-results.schema.json`, with its field reference in `schema.md` and a complete example in `gate-results.example.json`; tests validate the builder's output and the example against the schema, which is strict so that drift fails a test.
 
 ### 3. Findings per gate
 

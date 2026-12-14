@@ -351,7 +351,7 @@
         "high",
         "medium",
         "low",
-        "other"
+        "unscored"
       ]
     },
     "cve": {
@@ -377,12 +377,7 @@
         },
         "base_score": {
           "description": "CVSS base score, 0 to 10 (SARIF security-severity); null when unscored.",
-          "type": [
-            "number",
-            "null"
-          ],
-          "minimum": 0,
-          "maximum": 10
+          "$ref": "#/$defs/cvss_score"
         },
         "cvss_version": {
           "description": "e.g. 3.1; empty when unknown.",
@@ -519,12 +514,7 @@
             },
             "max_base_score": {
               "description": "Highest CVSS base score among the group's counted CVEs; null when none is scored.",
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 10
+              "$ref": "#/$defs/cvss_score"
             },
             "components": {
               "description": "Most counted CVEs first.",
@@ -560,12 +550,7 @@
                   },
                   "max_base_score": {
                     "description": "Highest CVSS base score among its counted CVEs; null when none is scored.",
-                    "type": [
-                      "number",
-                      "null"
-                    ],
-                    "minimum": 0,
-                    "maximum": 10
+                    "$ref": "#/$defs/cvss_score"
                   },
                   "kev": {
                     "description": "Whether any of its counted CVEs is in CISA's KEV catalog.",
@@ -894,6 +879,15 @@
           "type": "string"
         }
       }
+    },
+    "cvss_score": {
+      "description": "CVSS base score, 0 to 10; null when unscored. Fits SARIF's security-severity.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 10
     }
   }
 }

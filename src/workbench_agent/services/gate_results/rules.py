@@ -16,8 +16,11 @@ from workbench_agent.services.gate_results.model import KINDS, RISKS, Finding, R
 
 COPYLEFT_CATEGORIES = frozenset({"STRONG_COPYLEFT", "WEAK_COPYLEFT"})
 
-#: Workbench vulnerability severities, highest first. Anything else is ``other``.
+#: Workbench vulnerability severities, highest first. Anything else is ``unscored``.
 VULN_SEVERITIES = ("critical", "high", "medium", "low")
+UNSCORED = "unscored"
+#: Every severity a finding can carry, highest first.
+SEVERITIES = VULN_SEVERITIES + (UNSCORED,)
 
 
 def fingerprint(kind: str, *subject: Any) -> str:
@@ -27,9 +30,9 @@ def fingerprint(kind: str, *subject: Any) -> str:
 
 
 def vuln_severity(row: Dict[str, Any]) -> str:
-    """A vulnerability row's severity, normalized; ``other`` when missing or unknown."""
+    """A vulnerability row's severity, normalized; ``unscored`` when missing or unknown."""
     severity = str(row.get("severity") or "").strip().lower()
-    return severity if severity in VULN_SEVERITIES else "other"
+    return severity if severity in VULN_SEVERITIES else UNSCORED
 
 
 def pending_risk(match: Optional[TopMatch]) -> str:
@@ -40,21 +43,16 @@ def pending_risk(match: Optional[TopMatch]) -> str:
     return "high" if categories & COPYLEFT_CATEGORIES else "low"
 
 
-def vulnerability_risk(severities: Iterable[str]) -> str:
-    """The highest counted severity; ``other`` is ``info``."""
-    present = set(severities)
-    for severity in VULN_SEVERITIES:
-        if severity in present:
-            return severity
-    return "info"
+def vulnerability_risk(severity: str) -> str:
+    """A severity group's risk: the severity itself; ``unscored`` is ``info``."""
+    return severity if severity in VULN_SEVERITIES else "info"
 
 
-def vulnerability_blocking(severities: Iterable[str], threshold: Optional[str]) -> bool:
-    """Whether any counted severity is at or above the threshold (``other`` never is)."""
-    if not threshold or threshold not in VULN_SEVERITIES:
+def vulnerability_blocking(severity: str, threshold: Optional[str]) -> bool:
+    """Whether the severity is at or above the threshold (``unscored`` never is)."""
+    if threshold not in VULN_SEVERITIES or severity not in VULN_SEVERITIES:
         return False
-    gated = set(VULN_SEVERITIES[: VULN_SEVERITIES.index(threshold) + 1])
-    return any(severity in gated for severity in severities)
+    return VULN_SEVERITIES.index(severity) <= VULN_SEVERITIES.index(threshold)
 
 
 def approval_risk(status: str) -> str:
@@ -69,6 +67,13 @@ CHECK_ERROR_RISK = "medium"
 
 #: Where the rules are explained.
 HELP_URL = "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+
+#: Titles of approval findings, which are also their rules' names.
+APPROVAL_TITLES = {
+    "rejected": "Components rejected in Workbench are found in this scan",
+    "pending": "Components pending approval in Workbench",
+    "not_requested": "Components without an approval request in Workbench",
+}
 
 _PENDING_TODO = "Confirm which component it comes from in Workbench, or mark it as your own code."
 
@@ -106,15 +111,15 @@ RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
         "has counted vulnerabilities in. Informational.",
     ),
     "component-approval/rejected": (
-        "Rejected components",
+        APPROVAL_TITLES["rejected"],
         "Components rejected for this project in Workbench are part of this scan.",
     ),
     "component-approval/pending": (
-        "Components pending approval",
+        APPROVAL_TITLES["pending"],
         "Components of this scan await an approval decision in Workbench.",
     ),
     "component-approval/not-requested": (
-        "Components without an approval request",
+        APPROVAL_TITLES["not_requested"],
         "Components of this scan have no approval request in Workbench.",
     ),
     "check-error": (
@@ -131,12 +136,15 @@ def slug(value: str) -> str:
 
 
 def rule(rule_id: str) -> Rule:
-    """The ``Rule`` for an id; an approval status without its own entry gets a generic one."""
+    """
+    The ``Rule`` for an id. Its name is the title of the findings that use it.
+    An approval status without its own entry gets a generic one.
+    """
     if rule_id in RULE_CATALOGUE:
         name, description = RULE_CATALOGUE[rule_id]
     else:
         status = rule_id.rpartition("/")[2].replace("-", " ")
-        name = f"Components {status}"
+        name = f"Components {status} in Workbench"
         description = f"Components of this scan are {status} for approval in Workbench."
     return Rule(name=name, description=description, help_url=HELP_URL)
 

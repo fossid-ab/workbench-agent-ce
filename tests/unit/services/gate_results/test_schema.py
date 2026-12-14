@@ -180,7 +180,7 @@ def test_every_kind_and_details_variant_matches_the_schema(tmp_path, validator):
     assert any("workbench_path" in d and "top_match" in d for d in details)
     assert any(d == {} for d in details)  # a pending file without a match
     assert any(isinstance(d.get("suppressed_by_vex"), dict) for d in details)
-    assert any(d.get("severity") == "other" for d in details)
+    assert any(d.get("severity") == "unscored" for d in details)
     assert {d.get("status") for d in details} >= {"rejected", "pending", "not_requested"}
 
 

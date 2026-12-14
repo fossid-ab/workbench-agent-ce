@@ -5,7 +5,8 @@ The gate results model: what ``evaluate-gates`` found, independent of any SCM.
 
 ``GateResults`` is built once per run by ``builder.build_gate_results`` and is
 what annotators render. ``to_dict`` gives its JSON shape (``schema_version``
-``"1"``), which ``--gate-result-save-path`` writes as a debug artifact.
+``"1"``), which ``--gate-result-save-path`` writes for annotators in later CI
+jobs or other tools.
 
 ``gate-results.schema.json`` (JSON Schema, draft 2020-12) is the contract for
 that shape and ``schema.md`` its field reference; ``load_schema`` reads it.

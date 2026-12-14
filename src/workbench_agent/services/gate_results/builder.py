@@ -264,13 +264,19 @@ def look_up_top_matches(
     return lookups, len(selected), failed
 
 
+def _license_pairs(match: TopMatch) -> List[Tuple[str, str]]:
+    """``(identifier, category)`` of the file's license, then the component's, when known."""
+    pairs = [
+        (match.file_license, match.file_license_category),
+        (match.component_license, match.component_license_category),
+    ]
+    return [(i, c) for i, c in pairs if i or c]
+
+
 def _licenses(match: TopMatch) -> List[str]:
     """``IDENTIFIER (CATEGORY)`` for the file's license, then the component's if different."""
     labels: List[str] = []
-    for identifier, category in (
-        (match.file_license, match.file_license_category),
-        (match.component_license, match.component_license_category),
-    ):
+    for identifier, category in _license_pairs(match):
         if identifier:
             label = f"{identifier} ({category})" if category else identifier
             if label not in labels:
@@ -300,13 +306,7 @@ def _match_lines(match: TopMatch) -> List[str]:
 
 def _match_license(match: Optional[TopMatch]) -> Optional[License]:
     """The license behind the risk: a copyleft one first, else the file's, then the component's."""
-    if match is None:
-        return None
-    pairs = [
-        (match.file_license, match.file_license_category),
-        (match.component_license, match.component_license_category),
-    ]
-    pairs = [(i, c) for i, c in pairs if i or c]
+    pairs = _license_pairs(match) if match else []
     if not pairs:
         return None
     copyleft = [p for p in pairs if p[1] in rules.COPYLEFT_CATEGORIES]
@@ -339,11 +339,11 @@ def _pending_findings(
         lines = [f"FossID found a file that needs identification: `{path}`."]
         component = None
         location = Location(path=path)
+        license_ = _match_license(match)
         if match:
             lines += _match_lines(match)
             if match.component:
                 component = Component(match.component, match.version)
-                license_ = _match_license(match)
                 extra = ", ".join(
                     v
                     for v in (
@@ -388,7 +388,7 @@ def _pending_findings(
                 message=_with_link(lines, links),
                 location=location,
                 component=component,
-                license=_match_license(match),
+                license=license_,
                 links=links,
                 details=details,
             )
@@ -526,25 +526,18 @@ def _max_score(cves: Iterable[Dict[str, Any]]) -> Optional[float]:
     return max(scores) if scores else None
 
 
-_SEVERITY_ORDER = rules.VULN_SEVERITIES + ("other",)
-
-
-def _severity_label(severity: str) -> str:
-    return "Unscored" if severity == "other" else severity.capitalize()
-
-
 def _plural(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
 def _breakdown(cves: List[Dict[str, Any]]) -> str:
     """``1 critical, 2 high`` for a component's counted CVEs."""
-    counts = {s: sum(1 for c in cves if c["severity"] == s) for s in _SEVERITY_ORDER}
-    return ", ".join(f"{n} {'unscored' if s == 'other' else s}" for s, n in counts.items() if n)
+    counts = {s: sum(1 for c in cves if c["severity"] == s) for s in rules.SEVERITIES}
+    return ", ".join(f"{n} {s}" for s, n in counts.items() if n)
 
 
 def _vex_line(severity: str, n: int) -> str:
-    label = _severity_label(severity)
+    label = severity.capitalize()
     return f"{_plural(n, f'{label} CVE is', f'{label} CVEs are')} suppressed by VEX."
 
 
@@ -566,15 +559,15 @@ def _vulnerability_findings(
         for row in rows:
             group = components.setdefault(_vuln_component(row), {"counted": [], "suppressed": []})
             group[key].append(_cve(row, key == "suppressed"))
-    by_severity: Dict[str, List[Dict[str, Any]]] = {s: [] for s in _SEVERITY_ORDER}
+    by_severity: Dict[str, List[Dict[str, Any]]] = {s: [] for s in rules.SEVERITIES}
     for (name, version), group in components.items():
         cves = sorted(
             group["counted"] + group["suppressed"],
-            key=lambda c: (c["suppressed"], _SEVERITY_ORDER.index(c["severity"]), c["cve"]),
+            key=lambda c: (c["suppressed"], rules.SEVERITIES.index(c["severity"]), c["cve"]),
         )
         if group["counted"]:
-            worst = min(_SEVERITY_ORDER.index(c["severity"]) for c in group["counted"])
-            by_severity[_SEVERITY_ORDER[worst]].append(
+            worst = min(rules.SEVERITIES.index(c["severity"]) for c in group["counted"])
+            by_severity[rules.SEVERITIES[worst]].append(
                 {
                     "name": name or "unknown component",
                     "version": version,
@@ -586,25 +579,24 @@ def _vulnerability_findings(
                 }
             )
     vex_counts = {
-        s: sum(1 for r in suppressed if rules.vuln_severity(r) == s) for s in _SEVERITY_ORDER
+        s: sum(1 for r in suppressed if rules.vuln_severity(r) == s) for s in rules.SEVERITIES
     }
     links = [link for link in (_links_attr(workbench_links, "vulnerabilities"),) if link]
 
     findings = []
     leftover_vex = {}
-    for severity in _SEVERITY_ORDER:
+    for severity in rules.SEVERITIES:
         group_rows = by_severity[severity]
         if not group_rows:
             if vex_counts[severity]:
                 leftover_vex[severity] = vex_counts[severity]
             continue
         group_rows.sort(key=lambda c: (-c["counted"], c["name"], c["version"]))
-        label = _severity_label(severity)
         n = len(group_rows)
         total = sum(c["counted"] for c in group_rows)
-        kind_label = "Unscored" if severity == "other" else f"{label} Severity"
+        kind_label = severity if severity == rules.UNSCORED else f"{severity} severity"
         lines = [
-            f"{_plural(n, 'component has', 'components have')} {kind_label.lower()} "
+            f"{_plural(n, 'component has', 'components have')} {kind_label} "
             f"vulnerabilities ({_plural(total, 'counted CVE', 'counted CVEs')} in all):"
         ]
         shown = group_rows[:COMPONENT_MESSAGE_LIMIT]
@@ -616,13 +608,13 @@ def _vulnerability_findings(
         if n > len(shown):
             lines.append(f"... and {n - len(shown)} more.")
         summary = (
-            f"{_plural(n, 'component has', 'components have')} {kind_label.lower()} "
+            f"{_plural(n, 'component has', 'components have')} {kind_label} "
             f"vulnerabilities: {_names(group_rows)}"
         )
         if vex_counts[severity]:
             lines.append(_vex_line(severity, vex_counts[severity]))
             summary += f"; {_vex_line(severity, vex_counts[severity])[:-1]}"
-        risk = rules.vulnerability_risk([severity])
+        rule_id = f"vulnerability/{severity}"
         findings.append(
             Finding(
                 id=rules.fingerprint(
@@ -631,10 +623,10 @@ def _vulnerability_findings(
                     *sorted(f"{c['name']}@{c['version']}" for c in group_rows),
                 ),
                 kind=KIND_VULNERABILITY,
-                rule_id=f"vulnerability/{'unscored' if severity == 'other' else severity}",
-                risk=risk,
-                blocking=rules.vulnerability_blocking([severity], options.vuln_threshold),
-                title=f"Components with {kind_label} Vulnerabilities",
+                rule_id=rule_id,
+                risk=rules.vulnerability_risk(severity),
+                blocking=rules.vulnerability_blocking(severity, options.vuln_threshold),
+                title=rules.rule(rule_id).name,
                 summary=summary + ".",
                 message=_with_link(lines, links),
                 links=links,
@@ -658,7 +650,7 @@ def _vulnerability_findings(
                 rule_id="vulnerability/vex-suppressed",
                 risk="info",
                 blocking=False,
-                title="Vulnerabilities suppressed by VEX",
+                title=rules.rule("vulnerability/vex-suppressed").name,
                 summary=" ".join(lines[:-1]),
                 message=_with_link(lines, links),
                 links=links,
@@ -670,12 +662,6 @@ def _vulnerability_findings(
 
 #: Approval statuses reported even when not gated; others only when gated.
 REPORTED_APPROVAL_STATUSES = ("rejected", "pending")
-
-APPROVAL_TITLES = {
-    "rejected": "Components rejected in Workbench are found in this scan",
-    "pending": "Components pending approval in Workbench",
-    "not_requested": "Components without an approval request in Workbench",
-}
 
 
 def _approval_findings(
@@ -725,6 +711,7 @@ def _approval_findings(
         if n > len(shown):
             lines.append(f"... and {n - len(shown)} more.")
         lines.append("**What to do**: please review them in Workbench.")
+        rule_id = f"component-approval/{rules.slug(status)}"
         if status == "not_requested":
             summary = f"{_plural(n, 'component has', 'components have')} no approval request"
         else:
@@ -737,10 +724,10 @@ def _approval_findings(
                     *(f"{c['name']}@{c['version']}" for c in components),
                 ),
                 kind=KIND_APPROVAL,
-                rule_id=f"component-approval/{rules.slug(status)}",
+                rule_id=rule_id,
                 risk=rules.approval_risk(status),
                 blocking=status in options.approval_fail_on,
-                title=APPROVAL_TITLES.get(status, f"Components {status_label} in Workbench"),
+                title=rules.rule(rule_id).name,
                 summary=f"{summary}: {_names(components)}.",
                 message=_with_link(lines, links),
                 links=links,

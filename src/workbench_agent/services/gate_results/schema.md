@@ -139,7 +139,7 @@ Blocking when the severity is at or above `--fail-on-vuln-severity`.
 
 | Field | Meaning |
 |---|---|
-| `severity` | `critical`, `high`, `medium`, `low` or `other` (unscored) |
+| `severity` | `critical`, `high`, `medium`, `low` or `unscored` |
 | `suppressed_by_vex` | CVEs of this severity, in any component, that VEX took out of the gate. The message says e.g. "54 Critical CVEs are suppressed by VEX." |
 | `max_base_score` | Highest CVSS base score among the group's counted CVEs, or `null` |
 | `components[]` | `{name, version, counted, breakdown, max_base_score, kev, cves[]}`, most counted CVEs first. `breakdown` reads like "1 critical, 2 high". `kev`: any counted CVE is in CISA's Known Exploited Vulnerabilities catalog |

@@ -294,17 +294,17 @@
   ],
   "rules": {
     "component-approval/not-requested": {
-      "name": "Components without an approval request",
+      "name": "Components without an approval request in Workbench",
       "description": "Components of this scan have no approval request in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "component-approval/pending": {
-      "name": "Components pending approval",
+      "name": "Components pending approval in Workbench",
       "description": "Components of this scan await an approval decision in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "component-approval/rejected": {
-      "name": "Rejected components",
+      "name": "Components rejected in Workbench are found in this scan",
       "description": "Components rejected for this project in Workbench are part of this scan.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
