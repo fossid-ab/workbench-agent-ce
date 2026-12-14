@@ -8,6 +8,7 @@ from workbench_agent.api.clients.component_approval import ComponentApprovalClie
 from workbench_agent.api.clients.projects import ProjectsClient
 from workbench_agent.api.exceptions import ApiError
 from workbench_agent.api.services.component_approval_service import (
+    FETCH_ATTEMPTS,
     PAGE_SIZE,
     ComponentApprovalService,
     ScanApprovals,
@@ -164,11 +165,25 @@ class TestPaging:
         assert [r["id"] for r in service.list_project_components("P")] == [1, 2, 3, 4, 5]
         assert projects.get_components_and_approvals.call_count == 3
 
-    def test_empty_page_stops_and_warns(self, caplog):
-        service, _ = _service(pages=[_page([{"id": 1}], 3), _page([], 3)])
+    def test_empty_page_stops_and_warns_after_every_pass(self, caplog):
+        passes = [_page([{"id": 1}], 3), _page([], 3)] * FETCH_ATTEMPTS
+        service, projects = _service(pages=passes)
         with caplog.at_level("WARNING", logger="workbench-agent"):
             assert len(service.list_project_components("P")) == 1
         assert "Read 1 of 3 components" in caplog.text
+        assert projects.get_components_and_approvals.call_count == 2 * FETCH_ATTEMPTS
+
+    def test_overlapping_pages_are_deduplicated_and_reread(self):
+        """Workbench's page order is unstable: a pass can repeat one row and miss another."""
+        passes = [
+            _page([{"id": 1}, {"id": 2}], 4),
+            _page([{"id": 2}, {"id": 3}], 4),  # repeats 2, misses 4
+            _page([], 4),
+            _page([{"id": 4}, {"id": 1}], 4),  # second pass finds 4
+        ]
+        service, projects = _service(pages=passes)
+        assert sorted(r["id"] for r in service.list_project_components("P")) == [1, 2, 3, 4]
+        assert projects.get_components_and_approvals.call_count == 4
 
     def test_missing_count_stops_on_short_page(self):
         service, projects = _service(pages=[_page([{"id": 1}], 0)])

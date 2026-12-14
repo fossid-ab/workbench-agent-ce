@@ -173,6 +173,7 @@ client.vulnerability.create_vex(
 | `page` | O | `page` | Coerced to string |
 | `search_value` | O | `search_value` | CVE, component CPE, PURL, or `name,version` (partial match OK) |
 | `count_results` | O | `count_results` | `"1"` → count only |
+| `order_by` | O | `order_by` | Sort column, e.g. `cve`. Unknown columns are rejected (`Invalid column for sorting`); `id`, `component_id`, `scan_id` and `cpe` are not accepted. Default sort is by score, whose ties come back in a different order on each request (live, 2026.3.1) |
 
 Provide **`scan_code` or `project_code`** (API validates).
 
