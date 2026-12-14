@@ -1,0 +1,268 @@
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.15.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://workbench.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "my-app",
+    "code": "MY_APP_12",
+    "id": 7
+  },
+  "scan": {
+    "name": "my-app-main",
+    "code": "MY_APP_MAIN_42",
+    "id": 42
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "top_matches_looked_up": 3
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 2,
+      "top_matches_looked_up": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "top_matches_looked_up": null
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "top_matches_looked_up": null
+    }
+  },
+  "overall_passed": false,
+  "findings": [
+    {
+      "id": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
+      "kind": "vulnerability",
+      "risk": "critical",
+      "blocking": true,
+      "title": "Components with Critical Severity Vulnerabilities",
+      "message": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "severity": "critical",
+        "suppressed_by_vex": 1,
+        "components": [
+          {
+            "name": "lib",
+            "version": "1.0",
+            "counted": 2,
+            "breakdown": "1 critical, 1 medium",
+            "cves": [
+              {
+                "cve": "CVE-1",
+                "severity": "critical",
+                "vex_state": "",
+                "suppressed": false
+              },
+              {
+                "cve": "CVE-2",
+                "severity": "medium",
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
+      "kind": "pending_identification",
+      "risk": "high",
+      "blocking": true,
+      "title": "Pending identification: src/gpl.c",
+      "message": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 (full match)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT)\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=aG9tZS9ydW5uZXIvd29yay9teS1hcHAvbXktYXBwL3NyYy9ncGwuYw%3D%3D)",
+      "location": {
+        "path": "src/gpl.c",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": {
+        "name": "op6",
+        "version": "1.0"
+      },
+      "license": {
+        "identifier": "GPL-2.0-only",
+        "category": "STRONG_COPYLEFT"
+      },
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/audit/all?path=aG9tZS9ydW5uZXIvd29yay9teS1hcHAvbXktYXBwL3NyYy9ncGwuYw%3D%3D",
+          "label": "Identify this file in Workbench"
+        }
+      ],
+      "details": {
+        "workbench_path": "home/runner/work/my-app/my-app/src/gpl.c",
+        "top_match": {
+          "component": "op6",
+          "version": "1.0",
+          "author": "",
+          "match_type": "full",
+          "hits": "",
+          "matched_file": "",
+          "source_url": "",
+          "file_license": "GPL-2.0-only",
+          "file_license_category": "STRONG_COPYLEFT",
+          "component_license": "",
+          "component_license_category": ""
+        }
+      }
+    },
+    {
+      "id": "ba4891e045392e8768f97376419f5f58f717d3d5b209b81920ffbeb721fd2632",
+      "kind": "component_approval",
+      "risk": "high",
+      "blocking": true,
+      "title": "Components rejected in Workbench are found in this scan",
+      "message": "1 component is rejected in Workbench:\n\n- openssl 1.1.1 (by jdoe, “GPL not allowed”)\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://workbench.example.com/nui/project/7/components)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/project/7/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "openssl",
+            "version": "1.1.1",
+            "approver": "jdoe",
+            "comment": "GPL not allowed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "abef404449b396305c8b9cca7340aefb66bc80a1a628b1d1a449045b653d5bfa",
+      "kind": "policy_warning",
+      "risk": "medium",
+      "blocking": true,
+      "title": "License policy warning: WEAK_COPYLEFT (2 findings)",
+      "message": "A license policy rule for **WEAK_COPYLEFT** has 2 finding(s) in this scan.\n\n**What to do**: review the policy warnings in Workbench.\n\n**Workbench**: [Review policy warnings in Workbench](https://workbench.example.com/nui/scans/42/risk-review/license-review)",
+      "location": null,
+      "component": null,
+      "license": {
+        "identifier": "",
+        "category": "WEAK_COPYLEFT"
+      },
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/risk-review/license-review",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "details": {
+        "rule": {
+          "id": 12,
+          "type": "license_category",
+          "action": "generate_warning",
+          "findings": 2
+        }
+      }
+    },
+    {
+      "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
+      "kind": "pending_identification",
+      "risk": "low",
+      "blocking": true,
+      "title": "Pending identification: src/snippet.c",
+      "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match)\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D)",
+      "location": {
+        "path": "src/snippet.c",
+        "begin_line": 2,
+        "end_line": 3
+      },
+      "component": {
+        "name": "zlib",
+        "version": "1.3"
+      },
+      "license": {
+        "identifier": "Zlib",
+        "category": "PERMISSIVE"
+      },
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D",
+          "label": "Identify this file in Workbench"
+        }
+      ],
+      "details": {
+        "top_match": {
+          "component": "zlib",
+          "version": "1.3",
+          "author": "",
+          "match_type": "partial",
+          "hits": "",
+          "matched_file": "",
+          "source_url": "",
+          "file_license": "Zlib",
+          "file_license_category": "PERMISSIVE",
+          "component_license": "",
+          "component_license_category": ""
+        },
+        "line_source": "highlighting",
+        "matched_ranges": [
+          {
+            "begin_line": 2,
+            "end_line": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
+      "kind": "vulnerability",
+      "risk": "info",
+      "blocking": false,
+      "title": "Vulnerabilities suppressed by VEX",
+      "message": "1 Low CVE is suppressed by VEX.\n\nNo component has a counted vulnerability of these severities.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "suppressed_by_vex": {
+          "low": 1
+        }
+      }
+    }
+  ]
+}

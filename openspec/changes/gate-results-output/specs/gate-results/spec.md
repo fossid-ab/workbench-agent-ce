@@ -9,6 +9,13 @@ The gate results SHALL hold `schema_version` `"1"`, the generator name and versi
 - **WHEN** every gate reads successfully and finds nothing
 - **THEN** the results have every gate at status `ok` and an empty findings list
 
+### Requirement: Published schema
+The gate results JSON MUST validate against `services/gate_results/gate-results.schema.json` (JSON Schema draft 2020-12) for its `schema_version`. The schema SHALL be shipped with the package, readable through `load_schema()`, and documented field by field in `schema.md` next to it with a complete example file. A change to the JSON's fields MUST update the schema, the reference and the example together.
+
+#### Scenario: Output drifts from the schema
+- **WHEN** the builder writes a field the schema does not define
+- **THEN** the schema test fails
+
 ### Requirement: Finding fields and order
 Each finding MUST have an `id`, `kind`, `risk`, `blocking`, `title`, `message` and `location`, which is a path with begin and end line or null for the whole scan. It SHALL have `component`, `license`, `links` and kind-specific `details` when known. Findings MUST be sorted blocking first, then by risk from `critical` to `info`, then by kind, location path and title.
 

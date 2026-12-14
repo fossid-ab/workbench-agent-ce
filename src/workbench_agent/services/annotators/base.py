@@ -6,6 +6,9 @@ The interface every SCM annotator implements.
 An annotator renders ``GateResults`` for one SCM's review UI: a report file the
 CI uploads, commands printed to the job log, or API calls. It never calls
 Workbench, and it never decides whether the job passes.
+
+What each field means, and how risk and blocking map to an SCM's levels, is in
+``services/gate_results/schema.md``.
 """
 
 from abc import ABC, abstractmethod

@@ -69,6 +69,10 @@ exclude = '''
 [tool.setuptools.packages.find]
 where = ["src"] 
 
+[tool.setuptools.package-data]
+# Data files read at runtime: the gate results JSON Schema.
+workbench_agent = ["services/gate_results/*.json"]
+
 [tool.isort]
 profile = "black"
 line_length = 100

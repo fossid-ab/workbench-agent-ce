@@ -17,6 +17,7 @@
 - [x] 2.5 Add `services/gate_results/snippets.py`: snippet line ranges from highlight blocks, then `local_file` matched lines; tests including the captured 2026.1 rows
 - [x] 2.6 Group vulnerability findings by severity, with VEX-suppressed counts, and approval findings by status (after the live run)
 - [x] 2.7 Add `services/gate_results/paths.py`: repository-relative paths for blind scans
+- [x] 2.8 Publish the JSON Schema (`gate-results.schema.json`, packaged, `load_schema()`), its field reference (`schema.md`) and an example; test builder output and the example against it
 
 ## 3. Annotator interface
 

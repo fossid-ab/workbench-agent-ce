@@ -1,0 +1,178 @@
+# Gate results JSON (schema version 1)
+
+`workbench-agent evaluate-gates --gate-result-save-path PATH` writes what the four gates found as
+one JSON file, independent of any SCM. Annotators, the agent's own and anyone else's, render it in
+an SCM's review UI: GitLab Code Quality, GitHub annotations, and so on.
+
+| File | What it is |
+|---|---|
+| [`gate-results.schema.json`](gate-results.schema.json) | The contract: JSON Schema, draft 2020-12. In Python: `from workbench_agent.services.gate_results import load_schema` |
+| [`gate-results.example.json`](gate-results.example.json) | A complete example, with every kind of finding |
+| This file | The field reference, and how to render findings |
+
+Tests check the builder's output and the example against the schema, so all three stay in step
+with the code.
+
+## Versioning
+
+- `schema_version` is `"1"`. It changes when a field is removed or changes meaning.
+- Within a version, new fields can appear. The schema is strict (`additionalProperties: false`) so
+  that the agent's tests catch changes. If you validate in an annotator, do it with the schema of
+  the agent version that wrote the file, or ignore unknown fields.
+- Fields that are empty strings mean "unknown"; `null` means "not applicable".
+
+## Top level
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schema_version` | `"1"` | See above |
+| `generator` | `{name, version}` | `workbench-agent` and its version |
+| `generated_at` | string | UTC time of the run, e.g. `2026-12-14T12:00:00Z` |
+| `workbench` | `{url, version}` | Workbench base URL and version; empty when unknown |
+| `project`, `scan` | `{name, code, id}` | What was checked. `code` is Workbench's internal code; `id` is the numeric id or `null` |
+| `gates` | object | One entry per gate, always all four (see below) |
+| `overall_passed` | boolean | The command's result: `false` exactly when `evaluate-gates` failed its gates |
+| `findings` | array | See below. Sorted blocking first, then by risk, kind, location path and title |
+
+### `gates`
+
+Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approvals`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | `ok` \| `failed` \| `not_supported` | `failed`: the read failed, and a `check_error` finding says why. `not_supported`: this Workbench version has no such check (approvals before 2026.3.0) |
+| `enabled` | boolean | Whether the gate's `--fail-on-*` option was given |
+| `passed` | boolean | |
+| `count` | integer | Pending files, policy warnings, counted vulnerabilities (after VEX), or scan components |
+| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100). Files past that have no `top_match` and are rated `low` |
+
+An empty `findings` list with every gate `ok` is a clean scan. Check `status` before you show "no
+findings": a gate that could not be read is not a clean one.
+
+## Findings
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | 64 hex characters | Stable fingerprint: SHA-256 of the kind and subject only, never of risk, blocking or message. Use it as the SCM's fingerprint, so a finding is tracked across runs and an option change never makes it look new |
+| `kind` | enum | `pending_identification`, `policy_warning`, `vulnerability`, `component_approval`, `check_error` |
+| `risk` | enum | `critical`, `high`, `medium`, `low`, `info`. From the finding's content, never from options |
+| `blocking` | boolean | Whether it fails its gate under the `--fail-on-*` options given |
+| `title` | string | One line, plain text |
+| `message` | string | Markdown. Ends with a `**Workbench**: [label](url)` line when there is a link |
+| `location` | object \| null | `{path, begin_line, end_line}`. `null` means the whole scan: everything except pending files |
+| `component` | object \| null | `{name, version}`, a pending file's top match. `null` for grouped findings |
+| `license` | object \| null | `{identifier, category}`: the license behind the risk |
+| `links` | array | `{url, label}`: the Workbench page where the finding is resolved |
+| `details` | object | Depends on `kind` (see below) |
+
+`location.path` is relative to the directory `evaluate-gates` ran in, which is the repository root in
+CI, with forward slashes. Lines are 1-based. `end_line` is inclusive, or `null` when only the start
+is known. For blind scans the path is made repository-relative, and Workbench's own path is kept in
+`details.workbench_path`.
+
+### Rendering risk and blocking
+
+Show `blocking` findings at the platform's top level, then map `risk` below it. The agent's own
+annotators will use this mapping (specified in the `gitlab-annotations` and `github-annotations`
+OpenSpec changes):
+
+| | GitLab Code Quality `severity` | GitHub annotation level |
+|---|---|---|
+| `blocking: true` | `blocker` | `error` |
+| `critical` | `critical` | `warning` |
+| `high` | `major` | `warning` |
+| `medium` | `minor` | `notice` |
+| `low`, `info` | `info` | `notice` |
+
+Findings with a `null` location belong at the platform's whole-report place, for example GitLab's
+repository root or a GitHub job summary.
+
+## `details` by kind
+
+### `pending_identification`: one per pending file
+
+Located at the file. A snippet's location is its first matched block of lines; otherwise it's line 1.
+Risk is `high` when the top match's file or component license is copyleft (`STRONG_COPYLEFT` or
+`WEAK_COPYLEFT`), and `low` otherwise.
+
+| Field | When | Meaning |
+|---|---|---|
+| `top_match` | The file was looked up and has a match | The best KB match: `component`, `version`, `author`, `match_type` (e.g. `full`, `partial`), `hits`, `matched_file` (its path in the component), `source_url`, `file_license`, `file_license_category`, `component_license`, `component_license_category` |
+| `line_source` | The top match is `partial` | Where the lines came from. `highlighting` or `matched_lines`: lines read from the scanned files. `unavailable`: unknown (always for blind scans), so the location stays at line 1 |
+| `matched_ranges` | Lines are known | Every block `{begin_line, end_line}` the snippet covers. `location` holds the first one; annotators that take one location per finding can list the rest in the message |
+| `workbench_path` | The path was rewritten | Workbench's path, for blind scans |
+
+`details` is `{}` for a file that wasn't looked up or has no match.
+
+### `policy_warning`: one per policy rule with findings
+
+Whole scan, risk `medium`. `details.rule` is `{id, type, action, findings}`. If the rules couldn't
+be read but the gate counted warnings, there is a single finding with `details.total` instead.
+
+### `vulnerability`: one per severity
+
+Whole scan. Each finding is a group, titled "Components with Critical Severity Vulnerabilities" (or
+High, Medium, Low, Unscored). It lists the components whose highest counted CVE has that severity,
+and each component appears in exactly one group. Risk is the severity, with Unscored as `info`.
+Blocking when the severity is at or above `--fail-on-vuln-severity`.
+
+| Field | Meaning |
+|---|---|
+| `severity` | `critical`, `high`, `medium`, `low` or `other` (unscored) |
+| `suppressed_by_vex` | CVEs of this severity, in any component, that VEX took out of the gate. The message says e.g. "54 Critical CVEs are suppressed by VEX." |
+| `components[]` | `{name, version, counted, breakdown, cves[]}`, most counted CVEs first. `breakdown` reads like "1 critical, 2 high". `cves[]` are `{cve, severity, vex_state, suppressed}`, counted CVEs first, then the suppressed ones |
+
+When VEX suppressed CVEs of a severity that has no group, they are reported in one extra finding,
+"Vulnerabilities suppressed by VEX". It has risk `info`, is never blocking, and its
+`details.suppressed_by_vex` maps severity to count, e.g. `{"low": 1}`.
+
+A CVE is suppressed when its VEX state is `not_affected`, `false_positive`, `resolved`,
+`resolved_with_pedigree` or `fixed`, unless `--ignore-vex` was given. `exploitable` and `in_triage`
+are counted.
+
+The fingerprint covers the severity and the sorted component list. A merge request that adds a
+vulnerable component therefore shows as a new finding. Any change to the list, including a CVE
+published between two runs, shows as one finding resolved and one new.
+
+### `component_approval`: one per approval status
+
+Whole scan. One finding for `rejected` ("Components rejected in Workbench are found in this scan",
+risk `high`) and one for `pending` ("Components pending approval in Workbench", risk `low`). Any
+other status, such as `not_requested`, gets a finding only when `--fail-on-approval-status` names
+it. Blocking when the status is gated.
+
+| Field | Meaning |
+|---|---|
+| `status` | The approval status |
+| `components[]` | `{name, version, approver, comment}`, sorted by name and version |
+
+The fingerprint covers the status and the component list, as for vulnerabilities.
+
+### `check_error`: one per gate whose read failed
+
+Whole scan, risk `medium`. Blocking when that gate's `--fail-on-*` option was given, because the gate
+fails on read errors then. `details` is `{gate, error}`.
+
+## Example
+
+A pending snippet, abridged from [`gate-results.example.json`](gate-results.example.json):
+
+```json
+{
+  "id": "…64 hex characters…",
+  "kind": "pending_identification",
+  "risk": "low",
+  "blocking": true,
+  "title": "Pending identification: src/snippet.c",
+  "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match)\n\n…\n\n**Matched lines**: 2–3\n\n…",
+  "location": { "path": "src/snippet.c", "begin_line": 2, "end_line": 3 },
+  "component": { "name": "zlib", "version": "1.3" },
+  "license": { "identifier": "Zlib", "category": "PERMISSIVE" },
+  "links": [{ "url": "https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D", "label": "Identify this file in Workbench" }],
+  "details": {
+    "top_match": { "component": "zlib", "version": "1.3", "match_type": "partial", "file_license": "Zlib", "file_license_category": "PERMISSIVE", "…": "" },
+    "line_source": "highlighting",
+    "matched_ranges": [{ "begin_line": 2, "end_line": 3 }]
+  }
+}
+```

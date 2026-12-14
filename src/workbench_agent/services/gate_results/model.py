@@ -6,12 +6,28 @@ The gate results model: what ``evaluate-gates`` found, independent of any SCM.
 ``GateResults`` is built once per run by ``builder.build_gate_results`` and is
 what annotators render. ``to_dict`` gives its JSON shape (``schema_version``
 ``"1"``), which ``--gate-result-save-path`` writes as a debug artifact.
+
+``gate-results.schema.json`` (JSON Schema, draft 2020-12) is the contract for
+that shape and ``schema.md`` its field reference; ``load_schema`` reads it.
 """
 
+import json
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 SCHEMA_VERSION = "1"
+
+#: The JSON Schema of ``GateResults.to_dict()`` for ``SCHEMA_VERSION``.
+SCHEMA_FILE = Path(__file__).with_name("gate-results.schema.json")
+
+
+def load_schema() -> Dict[str, Any]:
+    """The gate results JSON Schema, for annotators and tests to validate against."""
+    with SCHEMA_FILE.open(encoding="utf-8") as handle:
+        schema: Dict[str, Any] = json.load(handle)
+    return schema
+
 
 # Finding kinds, in report order within the same blocking and risk.
 KIND_PENDING = "pending_identification"
