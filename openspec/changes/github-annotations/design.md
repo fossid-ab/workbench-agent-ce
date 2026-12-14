@@ -8,7 +8,7 @@ See proposal.md, `gate-results-output` (model, annotator interface) and `gitlab-
 
 ### 1. Workflow commands
 
-Per finding: `::<level> file=<path>,line=<n>,title=<title>::<message>`, with no `file`/`line` for a `null` location (a run-level annotation). GitHub's escaping applies: `%`, CR and LF everywhere, and `:` and `,` in properties.
+Per finding: `::<level> file=<path>,line=<begin>,endLine=<end>,title=<title>::<message>` (`endLine` only when the finding has one, as snippets do), with no `file`/`line` for a `null` location (a run-level annotation). GitHub's escaping applies: `%`, CR and LF everywhere, and `:` and `,` in properties.
 
 | Finding | Level |
 |---|---|

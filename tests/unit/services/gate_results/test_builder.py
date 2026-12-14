@@ -398,3 +398,93 @@ def test_unexpected_policy_rules_payload_falls_back_to_total(bad):
     client.policy.get_scan_policy_warnings_info_all.return_value = bad
     (finding,) = _build(_reads(**{GATE_POLICY: _read(count=2)}), client=client).findings
     assert finding.title == "License policy warnings: 2"
+
+
+# ------------------------------------------------------------ snippet lines
+
+
+def _snippet_client(row, matched_lines=None):
+    client = MagicMock()
+    client.identification.get_matches.return_value = {"74": row}
+    client.identification.get_matched_content.return_value = matched_lines or {}
+    return client
+
+
+def _highlighted(*blocks, match_type="partial"):
+    highlight = {
+        "local_highlight": {"blocks": [{"byte_range": {"begin": b, "end": e}} for b, e in blocks]}
+    }
+    return {"artifact": "ofp", "match_type": match_type, "highlighting": json.dumps(highlight)}
+
+
+def _pending_reads(path="src/a.c"):
+    return _reads(**{GATE_PENDING: _read(count=1, items=[path])})
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.c").write_text("".join(f"line {n:02}\n" for n in range(1, 11)))
+    return tmp_path
+
+
+def _build_from(client, root):
+    return build_gate_results(
+        reads=_pending_reads(),
+        options=GateOptions(),
+        project=Target(name="P", code="P"),
+        scan=Target(name="S", code="S"),
+        overall_passed=True,
+        client=client,
+        source_root=str(root),
+    ).findings[0]
+
+
+def test_snippet_located_at_its_first_block_from_highlighting(checkout):
+    client = _snippet_client(_highlighted((16, 32), (56, 64)))
+    finding = _build_from(client, checkout)
+
+    assert finding.location == Location("src/a.c", 3, 4)
+    assert finding.details["matched_ranges"] == [
+        {"begin_line": 3, "end_line": 4},
+        {"begin_line": 8, "end_line": 8},
+    ]
+    assert finding.details["line_source"] == "highlighting"
+    assert "**Matched lines**: 3–4, 8" in finding.message
+    client.identification.get_matched_content.assert_not_called()
+
+
+def test_snippet_falls_back_to_local_matched_lines(tmp_path):
+    lines = {"local_file": {"20": "20", "21": "21"}, "mirror_file": {"5": "5"}}
+    client = _snippet_client({**_highlighted((0, 8)), "id": "74"}, lines)
+    finding = _build_from(client, tmp_path)  # file not in this checkout
+
+    client.identification.get_matched_content.assert_called_once_with("S", "src/a.c", "74")
+    assert finding.location == Location("src/a.c", 20, 21)
+    assert finding.details["line_source"] == "matched_lines"
+
+
+def test_snippet_without_local_lines_stays_at_line_one(tmp_path):
+    client = _snippet_client(_highlighted(), {"local_file": [], "mirror_file": {"5": "5"}})
+    finding = _build_from(client, tmp_path)
+
+    assert finding.location == Location("src/a.c", 1, None)
+    assert finding.details["line_source"] == "unavailable"
+    assert finding.details["matched_ranges"] == []
+
+
+def test_matched_lines_error_stays_at_line_one(tmp_path):
+    client = _snippet_client(_highlighted())
+    client.identification.get_matched_content.side_effect = ApiError("no")
+    finding = _build_from(client, tmp_path)
+    assert finding.location.begin_line == 1
+    assert finding.details["line_source"] == "unavailable"
+
+
+def test_full_match_needs_no_line_lookup(checkout):
+    client = _snippet_client(_highlighted((16, 32), match_type="full"))
+    finding = _build_from(client, checkout)
+
+    assert finding.location == Location("src/a.c", 1, None)
+    assert "line_source" not in finding.details
+    client.identification.get_matched_content.assert_not_called()

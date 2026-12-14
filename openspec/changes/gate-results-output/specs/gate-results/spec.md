@@ -23,16 +23,33 @@ A finding's `id` MUST be derived only from its kind and subject: the file path, 
 - **WHEN** the same pending file is reported once with `--fail-on-pending` and once without
 - **THEN** both findings have the same `id`
 
-### Requirement: File-level findings
-The builder SHALL produce one `pending_identification` finding per pending file, located at that file from line 1. It SHALL produce one `policy_warning` finding per file with a policy warning, located at that file, when Workbench reports the file, and otherwise one per policy rule with findings and a null location. When the rules cannot be read but the gate counted warnings, it SHALL produce one `policy_warning` finding for the total with a null location.
+### Requirement: Pending file findings
+The builder SHALL produce one `pending_identification` finding per pending file, located at that file from line 1 unless its top match is a snippet with known lines.
 
 #### Scenario: Pending file
-- **WHEN** `src/a.c` is pending
+- **WHEN** `src/a.c` is pending and its top match is a full-file match
 - **THEN** the results hold a `pending_identification` finding located at `src/a.c` line 1
+
+### Requirement: Policy warning findings
+The builder SHALL produce one `policy_warning` finding per file with a policy warning, located at that file, when Workbench reports the file, and otherwise one per policy rule with findings and a null location. When the rules cannot be read but the gate counted warnings, it SHALL produce one `policy_warning` finding for the total with a null location.
 
 #### Scenario: Policy rules cannot be read
 - **WHEN** the policy gate counts 3 warnings and reading the policy rules returns an API error
 - **THEN** the results hold one `policy_warning` finding for 3 warnings with a null location
+
+### Requirement: Snippet line ranges
+When a pending file's top match is `partial`, its finding SHALL be located at the first contiguous block of lines the match covers in the scanned file, and SHALL list every block in its details with the source used. Without known lines it MUST stay at line 1. A `full` match MUST NOT trigger a matched-lines call.
+
+#### Scenario: Snippet in two blocks
+- **WHEN** a pending file's top match is partial and covers lines 3 to 4 and line 8 of the scanned file
+- **THEN** its finding is located at lines 3 to 4 and lists both blocks
+
+### Requirement: Snippet line sources
+Snippet lines MUST come from the match's local highlight blocks read against the file in the working directory, and otherwise from the `local_file` lines of `get_matched_lines`. Lines of the matched component file (`mirror_file`) MUST NOT be used. A file that is missing, outside the working directory, or shorter than a highlight block MUST NOT be used for highlight blocks.
+
+#### Scenario: Only matched component lines known
+- **WHEN** the file is not in the working directory and `get_matched_lines` returns an empty `local_file` and a non-empty `mirror_file`
+- **THEN** the finding is located at line 1 and records the lines as unavailable
 
 ### Requirement: Component-level findings
 The builder SHALL produce one `vulnerability` finding per component with counted vulnerabilities, listing its CVEs, and one `component_approval` finding per scan component whose approval status is not `approved`. A component finding MUST be located at the component's manifest when Workbench gives it, and have a null location otherwise.

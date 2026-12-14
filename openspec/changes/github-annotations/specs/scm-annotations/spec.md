@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: GitHub annotator
-The GitHub annotator SHALL print one workflow command per finding: `error` for a blocking finding, `warning` for risk `critical` or `high`, `notice` otherwise. It MUST set `file` and `line` from the finding's location, omit them for a null location, and apply GitHub's escaping to properties and message.
+The GitHub annotator SHALL print one workflow command per finding: `error` for a blocking finding, `warning` for risk `critical` or `high`, `notice` otherwise. It MUST set `file`, `line` and, when the finding has an end line, `endLine` from the finding's location, omit them for a null location, and apply GitHub's escaping to properties and message.
 
 #### Scenario: Advisory copyleft file
 - **WHEN** a pending file has risk `high` and is not blocking

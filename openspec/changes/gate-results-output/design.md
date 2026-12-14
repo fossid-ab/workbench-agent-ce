@@ -64,7 +64,7 @@ The JSON is a debug artifact: it records what annotators are given. `schema_vers
 
 | Gate | One finding per | Location |
 |---|---|---|
-| Pending files | Pending file | The file, line 1 |
+| Pending files | Pending file | The file: a snippet's first matched block (decision 6), otherwise line 1 |
 | Policy warnings | File with a policy warning, when Workbench reports the file; otherwise policy rule with findings (`policy.get_scan_policy_warnings_info_all`) | The file, line 1; `null` for a rule |
 | Vulnerabilities | Component with counted CVEs (CVEs listed in `details.cves`) | The component's manifest when Workbench gives it; otherwise `null` |
 | Component approvals | Component whose status is not `approved` | As for vulnerabilities |
@@ -106,19 +106,29 @@ Pending-file risk needs each file's top KB match. The builder looks up matches f
 
 If `scans.get_results` (one call for the whole scan) carries license categories, the builder can use it instead and drop the limit; see Open Questions.
 
-### 6. CLI
+### 6. Snippet line ranges
+
+When a pending file's top match is `partial`, its finding is located at the lines the snippet covers in the scanned file. Sources, in order:
+
+1. **The match row's `highlighting`** (from the same `get_matches` call): `local_highlight.blocks` are byte ranges in the scanned file. They become lines by reading the file at its path under the working directory (the CI checkout that was scanned). No extra Workbench call. Not used when the file is missing, resolves outside the working directory, or is shorter than a block (it is not the file that was scanned).
+2. **`files_and_folders.get_matched_lines`** with the match's id as `client_result_id`: the `local_file` line map. `mirror_file` holds lines of the *matched* component file and is never used for the location. On 2026.1 `local_file` is often empty, which is why highlighting comes first.
+3. Otherwise line 1.
+
+Ranges are merged into contiguous blocks. `location` is the first block (GitLab Code Quality takes one location per finding; GitHub annotations take a line span); `details.matched_ranges` lists every block and `details.line_source` says which source was used (`highlighting`, `matched_lines` or `unavailable`). A `full` match needs no lines and stays at line 1. Only the top match is placed; other matches in the same file are not.
+
+### 7. CLI
 
 `--gate-result-save-path PATH` writes the gate results JSON to PATH, creating its directory. Results are written after the summary and next steps, whether gates pass or fail, and not after a pre-flight failure. Without the option, no results are built and no extra Workbench calls are made.
 
-### 7. Annotator interface
+### 8. Annotator interface
 
 `services/annotators/base.py` defines `Annotator` (`name`, `detect(env) -> bool`, `write(results, path, env) -> AnnotationOutcome`) and `services/annotators/__init__.py` a registry in detection order. `auto` will run the first annotator whose `detect` is true. This change registers none; `gitlab-annotations` adds the first one with `--annotate`.
 
-### 8. Failure handling
+### 9. Failure handling
 
-The JSON is extra output. A write error prints a warning naming the path; the command's return value is unchanged. A failed top-match or policy-rule lookup degrades the finding (decisions 3 and 5) and never fails the command.
+The JSON is extra output. A write error prints a warning naming the path; the command's return value is unchanged. A failed top-match, matched-lines or policy-rule lookup degrades the finding (decisions 3, 5 and 6) and never fails the command.
 
-### 9. Reuse from PR #53
+### 10. Reuse from PR #53
 
 Kept: `TopMatch` fields and parsing, parallel lookups, `WorkbenchLinks.file(path)`, `GateResult.items`/`errored`. Changed: severity moves from the renderer to the builder; the fast/full flag pair becomes the lookup limit; the optional-package check goes; console output moves out of the collector into the handler. The Code Quality renderer moves to `gitlab-annotations`.
 
@@ -127,9 +137,11 @@ Kept: `TopMatch` fields and parsing, parallel lookups, `WorkbenchLinks.file(path
 1. **Per-file policy warnings.** `policy.get_scan_identification_policy_warnings_info` returns rules with a finding count, not files. Find a call that lists the files (or derive them from identified files and their licenses).
 2. **Manifest paths.** Whether `scans.get_dependency_analysis_results` rows give the manifest a dependency was declared in, to anchor vulnerability and approval findings.
 3. **Whole-scan matches.** Whether `scans.get_results` rows carry file and component license categories, which would replace per-file lookups.
+4. **Snippet lines on a live Workbench.** Confirm that `local_highlight` byte ranges line up with the checked-out file, and how often `local_file` is filled, on current versions.
 
 ## Risks / Trade-offs
 
 - [Lookup cost on large first scans] → capped at 100 files; the rest are reported with `low` risk.
+- [Snippet lines from the checkout] → a file changed since the scan can misplace or drop the range; a block past the end of file falls back to the next source.
 - [Component and policy findings without a location] → annotators show them at the platform's whole-report location.
 - [Severity depends on options] → intended; the JSON keeps content risk, and fingerprints are stable.

@@ -10,6 +10,7 @@ PR #53 proposed a GitLab Code Quality report built into `evaluate-gates`. Its da
 
 - `evaluate-gates` can build one **gate results** model from what its four gates read: pending identifications and policy warnings, vulnerabilities and component approvals. Each finding carries a content-based **risk** and a **blocking** flag derived from the `--fail-on-*` options in effect.
 - New `--gate-result-save-path PATH` writes that model as JSON after the summary, whether the gates pass or fail.
+- A pending file whose top match is a snippet is located at the lines it covers, from the match's highlight blocks (read against the checked-out file) or, failing that, Workbench's matched lines for the scanned file.
 - A gate whose read fails is recorded as failed and reported as a `check_error` finding, so the output never looks like a clean scan it could not read.
 - An annotator interface and registry (`services/annotators/`) that later changes plug SCMs into. No annotator and no `--annotate` option yet.
 - `WorkbenchLinks.file(path)` opens one file in the Workbench audit view (from PR #53).
@@ -29,11 +30,11 @@ PR #53 proposed a GitLab Code Quality report built into `evaluate-gates`. Its da
 
 - SCM annotators and `--annotate` (later changes).
 - Per-file policy warnings and manifest locations for component findings, until Workbench calls for them are confirmed (see design Open Questions).
-- Snippet line ranges for partial matches (pending files are anchored at line 1; the model carries ranges for later).
+- Snippet ranges for matches other than a file's top match.
 - Gate behavior, messages or exit codes changing when no new option is given.
 
 ## Impact
 
-- New: `services/gate_results/` (model, builder, rules), `services/annotators/` (interface and registry)
+- New: `services/gate_results/` (model, builder, rules, snippet line ranges), `services/annotators/` (interface and registry)
 - Changed: `handlers/evaluate_gates.py` (gate results keep their rows and read errors; results written after next steps), `cli/parser.py`, `api/services/links_service.py` (`WorkbenchLinks.file`)
 - Docs: evaluate-gates usage, `openspec/README.md` module table

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence,
 from workbench_agent import __version__
 from workbench_agent.api.exceptions import ApiError, NetworkError
 from workbench_agent.api.services.component_approval_service import approval_status
-from workbench_agent.services.gate_results import rules
+from workbench_agent.services.gate_results import rules, snippets
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -163,39 +163,91 @@ def parse_top_match(match: Dict[str, Any]) -> TopMatch:
     )
 
 
+@dataclass
+class MatchLookup:
+    """A pending file's top match and, for a snippet, where it lies in the file."""
+
+    top_match: TopMatch
+    #: Inclusive line ranges of a partial match, merged and sorted; empty otherwise.
+    ranges: List[snippets.LineRange] = field(default_factory=list)
+    #: Partial matches only: ``highlighting``, ``matched_lines`` or ``unavailable``.
+    line_source: str = ""
+
+
+def _first_match(results: Any) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """The first (best) match row and its id, which is its ``client_result_id``."""
+    items = results.items() if isinstance(results, dict) else enumerate(results or [])
+    for key, row in items:
+        if isinstance(row, dict):
+            return str(row.get("id") or key), row
+    return "", None
+
+
+def _snippet_ranges(
+    client: "WorkbenchClient",
+    scan_code: str,
+    path: str,
+    match_id: str,
+    row: Dict[str, Any],
+    source_root: str,
+) -> Tuple[List[snippets.LineRange], str]:
+    ranges = snippets.ranges_from_highlighting(row, source_root, path)
+    if ranges:
+        return ranges, snippets.SOURCE_HIGHLIGHTING
+    if match_id:
+        try:
+            matched = client.identification.get_matched_content(scan_code, path, match_id)
+            ranges = snippets.ranges_from_matched_lines(matched)
+        except (ApiError, NetworkError) as e:
+            logger.debug("Error fetching matched lines for '%s' in '%s': %s", path, scan_code, e)
+        if ranges:
+            return ranges, snippets.SOURCE_MATCHED_LINES
+    return [], snippets.SOURCE_UNAVAILABLE
+
+
 def look_up_top_matches(
-    client: "WorkbenchClient", scan_code: str, paths: Iterable[str]
-) -> Tuple[Dict[str, TopMatch], int, int]:
+    client: "WorkbenchClient",
+    scan_code: str,
+    paths: Iterable[str],
+    source_root: Optional[str] = None,
+) -> Tuple[Dict[str, MatchLookup], int, int]:
     """
-    Each file's best KB match, which Workbench lists first.
+    Each file's best KB match, which Workbench lists first, and for a partial
+    match the lines it covers in the file (see ``snippets``).
 
     Workbench has no call that returns these for a whole scan, so each file is
     looked up on its own, ``TOP_MATCH_WORKERS`` at a time, for the first
-    ``TOP_MATCH_LIMIT`` paths. Returns ``(matches, looked_up, failed)``.
+    ``TOP_MATCH_LIMIT`` paths. Returns ``(lookups, looked_up, failed)``.
     """
+    root = source_root or os.getcwd()
 
-    def lookup(path: str) -> Optional[Dict[str, Any]]:
-        results = client.identification.get_matches(scan_code, path) or {}
-        candidates = results.values() if isinstance(results, dict) else results
-        return next((m for m in candidates if isinstance(m, dict)), None)
+    def lookup(path: str) -> Optional[MatchLookup]:
+        match_id, row = _first_match(client.identification.get_matches(scan_code, path))
+        if row is None:
+            return None
+        top = parse_top_match(row)
+        if top.match_type != "partial":
+            return MatchLookup(top)
+        ranges, source = _snippet_ranges(client, scan_code, path, match_id, row, root)
+        return MatchLookup(top, ranges, source)
 
     selected = sorted({p for p in paths if p})[:TOP_MATCH_LIMIT]
-    matches: Dict[str, TopMatch] = {}
+    lookups: Dict[str, MatchLookup] = {}
     failed = 0
     if not selected:
-        return matches, 0, 0
+        return lookups, 0, 0
     with ThreadPoolExecutor(max_workers=TOP_MATCH_WORKERS) as pool:
         futures = {path: pool.submit(lookup, path) for path in selected}
         for path, future in futures.items():
             try:
-                top = future.result()
+                found = future.result()
             except (ApiError, NetworkError) as e:
                 failed += 1
                 logger.debug("Error fetching KB matches for '%s' in '%s': %s", path, scan_code, e)
                 continue
-            if top:
-                matches[path] = parse_top_match(top)
-    return matches, len(selected), failed
+            if found:
+                lookups[path] = found
+    return lookups, len(selected), failed
 
 
 def _licenses(match: TopMatch) -> List[str]:
@@ -251,23 +303,34 @@ def _match_license(match: Optional[TopMatch]) -> Optional[License]:
 # ---------------------------------------------------------- findings
 
 
+def _range_label(begin: int, end: int) -> str:
+    return f"{begin}" if begin == end else f"{begin}–{end}"
+
+
 def _pending_findings(
     paths: Iterable[str],
-    matches: Dict[str, TopMatch],
+    lookups: Dict[str, MatchLookup],
     options: GateOptions,
     workbench_links: Any,
 ) -> List[Finding]:
     findings = []
     for path in sorted({p for p in paths if p}):
-        match = matches.get(path)
+        found = lookups.get(path)
+        match = found.top_match if found else None
         links = [link for link in (_file_link(workbench_links, path),) if link]
         title = f"Pending identification: {path}"
         lines = [f"FossID found a file that needs identification: `{path}`."]
         component = None
+        location = Location(path=path)
         if match:
             lines += _match_lines(match)
             if match.component:
                 component = Component(match.component, match.version)
+        if found and found.ranges:
+            begin, end = found.ranges[0]
+            location = Location(path=path, begin_line=begin, end_line=end)
+            labels = ", ".join(_range_label(b, e) for b, e in found.ranges)
+            lines.append(f"**Matched lines**: {labels}")
         lines.append(
             "**What to do**: confirm which component this file comes from, "
             "or mark it as your own code."
@@ -275,6 +338,9 @@ def _pending_findings(
         details: Dict[str, Any] = {}
         if match:
             details["top_match"] = match
+        if found and found.line_source:
+            details["line_source"] = found.line_source
+            details["matched_ranges"] = [{"begin_line": b, "end_line": e} for b, e in found.ranges]
         findings.append(
             Finding(
                 id=rules.fingerprint(KIND_PENDING, path),
@@ -283,7 +349,7 @@ def _pending_findings(
                 blocking=options.fail_on_pending,
                 title=title,
                 message=_with_link(lines, links),
-                location=Location(path=path),
+                location=location,
                 component=component,
                 license=_match_license(match),
                 links=links,
@@ -518,6 +584,7 @@ def build_gate_results(
     workbench_links: Any = None,
     workbench_url: str = "",
     workbench_version: str = "",
+    source_root: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> GateResults:
     """
@@ -525,6 +592,8 @@ def build_gate_results(
 
     With ``client``, pending files get their top KB match looked up and policy
     warnings are reported per rule; without it, neither extra call is made.
+    ``source_root`` (default: the working directory) is where the scanned files
+    are read to place snippet matches on their lines.
     """
     findings: List[Finding] = []
     entries: Dict[str, GateEntry] = {}
@@ -538,17 +607,19 @@ def build_gate_results(
 
     pending = reads[GATE_PENDING]
     if pending.status == STATUS_OK:
-        matches: Dict[str, TopMatch] = {}
+        lookups: Dict[str, MatchLookup] = {}
         looked_up = 0
         if client is not None and pending.items:
-            matches, looked_up, failed = look_up_top_matches(client, scan.code, pending.items)
+            lookups, looked_up, failed = look_up_top_matches(
+                client, scan.code, pending.items, source_root
+            )
             if failed:
                 print(
                     f"⚠️ Warning: KB matches could not be fetched for {failed} pending "
                     "file(s); they are reported without a top match."
                 )
         entries[GATE_PENDING].top_matches_looked_up = looked_up
-        findings += _pending_findings(pending.items, matches, options, workbench_links)
+        findings += _pending_findings(pending.items, lookups, options, workbench_links)
 
     policy = reads[GATE_POLICY]
     if policy.status == STATUS_OK and policy.count > 0:
