@@ -660,12 +660,13 @@ def _build_gate_results(
     results: GateResults,
     workbench_links: Any,
     path: str,
-    lookups: bool = True,
+    look_up: bool = True,
+    annotating: bool = False,
 ) -> Optional[ResultsModel]:
     """
     The gate results model of what the gates read; ``None``, with a warning, on
     any error. Extra output never changes the command's result. Without
-    ``lookups``, no Workbench calls are made beyond the gates' own.
+    ``look_up``, no Workbench calls are made beyond the gates' own.
     """
     approval_fail_on = list(getattr(params, "fail_on_approval_status", None) or [])
     try:
@@ -695,13 +696,18 @@ def _build_gate_results(
             ),
             overall_passed=results.all_passed,
             client=client,
-            look_up=lookups,
+            look_up=look_up,
             workbench_links=workbench_links,
             workbench_url=client.api_url.replace("/api.php", "").rstrip("/"),
             workbench_version=client.get_workbench_version(),
         )
     except Exception as e:  # extra output must never change the gate result
-        print(f"\n⚠️ Warning: Gate results not written to {path}: {e}")
+        skipped = (
+            "Gate results not written, and no annotations"
+            if annotating
+            else "Gate results not written"
+        )
+        print(f"\n⚠️ Warning: {skipped} ({path}): {e}")
         logger.debug("Failed to build gate results", exc_info=True)
         return None
 
@@ -744,7 +750,8 @@ def _annotate(gate_results: ResultsModel, target: str, mode: str, path: Optional
         print(f"\n⚠️ Warning: {annotator.name} annotations failed: {e}")
         logger.debug("Annotator '%s' failed", annotator.name, exc_info=True)
         return
-    line = f"\nAnnotations ({annotator.name}): {outcome.annotated} finding(s) annotated"
+    count = outcome.annotated
+    line = f"\nAnnotations ({annotator.name}): {count} annotation{'' if count == 1 else 's'}"
     if outcome.path:
         line += f", written to {outcome.path}"
     print(line + (f"; {outcome.note}" if outcome.note else ""))
@@ -897,9 +904,17 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     mode = getattr(params, "annotation_mode", None) or MODE_SUMMARY
     if save_path:
         # Summaries need only the gates' own reads; skip the extra lookups for them.
-        lookups = not (annotate and mode == MODE_SUMMARY)
+        look_up = not (annotate and mode == MODE_SUMMARY)
         gate_results = _build_gate_results(
-            client, params, targets, scan_id, results, workbench_links, save_path, lookups
+            client,
+            params,
+            targets,
+            scan_id,
+            results,
+            workbench_links,
+            save_path,
+            look_up,
+            bool(annotate),
         )
         if gate_results is not None:
             _save_gate_results(gate_results, save_path)

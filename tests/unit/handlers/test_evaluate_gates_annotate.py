@@ -50,7 +50,7 @@ def test_bare_flag_in_github_actions_annotates(tmp_path, monkeypatch, capsys):
         "::error title=FossID%3A Pending files gate failed::1 file is pending identification."
         in out
     )
-    assert "Annotations (github): 1 finding(s) annotated" in out
+    assert "Annotations (github): 1 annotation, written to " in out
     assert "## FossID gate results" in summary.read_text()
     data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
     assert data["findings"][0]["location"]["path"] == "src/a.c"
@@ -230,3 +230,16 @@ def test_policy_counter_split_reaches_the_gate_results(tmp_path, monkeypatch, no
     assert gate["policy_warnings"]["summary"] == (
         "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
     )
+
+
+def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    with patch(
+        "workbench_agent.handlers.evaluate_gates.build_gate_results",
+        side_effect=RuntimeError("boom"),
+    ):
+        passed = handle_evaluate_gates(_client(), _annotate_params("github"))
+    out = capsys.readouterr().out
+    assert passed is False
+    assert "Gate results not written, and no annotations (fossid-gate-results.json): boom" in out
+    assert "::" not in out

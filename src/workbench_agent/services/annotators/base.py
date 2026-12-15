@@ -29,7 +29,7 @@ MODES = (MODE_SUMMARY, MODE_DETAILED)
 class AnnotationOutcome:
     """What an annotator did, for the command's console output."""
 
-    #: Findings annotated.
+    #: Annotations made: commands printed, entries written or comments posted.
     annotated: int
     #: The file written, when the annotator writes one.
     path: Optional[str] = None

@@ -208,9 +208,9 @@ def test_one_annotation_per_gate_however_many_findings(capsys, tmp_path):
 
     lines = capsys.readouterr().out.splitlines()
     assert [line.split(" ")[0] for line in lines] == ["::error", "::warning"]
-    assert outcome.annotated == 301
+    assert outcome.annotated == 2
     assert outcome.path == str(summary)
-    assert outcome.note == "2 annotations"
+    assert outcome.note == ""
     assert summary.read_text().count("| ❌ Yes |") == 300
 
 
@@ -218,7 +218,7 @@ def test_without_a_step_summary_only_commands_are_printed(capsys):
     outcome = GitHubAnnotator().write(_results([_pending("a.c")]), None, {})
     assert len(capsys.readouterr().out.splitlines()) == 1
     assert outcome.path is None
-    assert outcome.note == "1 annotation"
+    assert outcome.annotated == 1 and outcome.note == ""
 
 
 def test_no_findings_prints_nothing(capsys):
@@ -242,7 +242,8 @@ def test_detailed_mode_also_writes_sarif(capsys, tmp_path):
     sarif = json.loads(path.read_text())
     assert len(sarif["runs"][0]["results"]) == 1
     assert outcome.path == str(path)
-    assert outcome.note == "2 annotations; 1 with a file in the SARIF"
+    assert outcome.annotated == 2
+    assert outcome.note == "1 finding with a file in the SARIF"
 
 
 def test_summary_mode_writes_no_sarif(tmp_path):

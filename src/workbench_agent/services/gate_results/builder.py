@@ -398,20 +398,13 @@ def _pending_findings(
     return findings
 
 
-#: Policy findings by source: rule id, title, and the noun its count is of.
-POLICY_SOURCES = {
-    "files": ("policy-warning/files", ("identified file has", "identified files have")),
-    "dependencies": ("policy-warning/dependencies", ("dependency has", "dependencies have")),
-}
-
-
 def _policy_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
     """
     One finding per source with warnings, identified files and dependencies, each
     linking to its Workbench tab; which rule each one triggers is listed there.
     Without Workbench's split, one finding for the total.
     """
-    links = {source: link for source, link in _source_links(read, workbench_links)}
+    links = _source_links(read, workbench_links)
     counts = [(s, n) for s, n in read.by_source.items() if n > 0 and s in POLICY_SOURCES]
     if not counts:
         counts = [("all", read.count)]
@@ -422,7 +415,7 @@ def _policy_findings(read: GateRead, options: GateOptions, workbench_links: Any)
             summary = _policy_summary(read)
             source_links = _policy_links(read, workbench_links)
         else:
-            rule_id, (one, many) = POLICY_SOURCES[source]
+            rule_id, (one, many), _, _ = POLICY_SOURCES[source]
             summary = f"{_plural(count, one, many)} policy warnings."
             source_links = [links[source]] if source in links else []
         lines = [
@@ -730,27 +723,37 @@ GATE_LINKS = {
 }
 
 
-#: Policy warnings by source: the Workbench page and its label.
-POLICY_SOURCE_LINKS = {
-    "files": ("identified", "Review policy warnings in identified files"),
-    "dependencies": ("dependencies", "Review policy warnings in dependencies"),
+#: Policy findings by source: rule id, what the count is of (one, many), and the
+#: Workbench tab where they are reviewed, with its label.
+POLICY_SOURCES = {
+    "files": (
+        "policy-warning/files",
+        ("identified file has", "identified files have"),
+        "identified",
+        "Review policy warnings in identified files",
+    ),
+    "dependencies": (
+        "policy-warning/dependencies",
+        ("dependency has", "dependencies have"),
+        "dependencies",
+        "Review policy warnings in dependencies",
+    ),
 }
 
 
-def _source_links(read: GateRead, workbench_links: Any) -> List[Tuple[str, Link]]:
-    """``(source, link)`` for the sources with warnings: the Identified or Dependencies tab."""
-    links = []
-    for source, (name, label) in POLICY_SOURCE_LINKS.items():
-        if read.by_source.get(source):
-            link = _links_attr(workbench_links, name)
-            if link:
-                links.append((source, Link(url=link.url, label=label)))
+def _source_links(read: GateRead, workbench_links: Any) -> Dict[str, Link]:
+    """The Identified or Dependencies tab, by source, for the sources with warnings."""
+    links = {}
+    for source, (_, _, name, label) in POLICY_SOURCES.items():
+        link = _links_attr(workbench_links, name) if read.by_source.get(source) else None
+        if link:
+            links[source] = Link(url=link.url, label=label)
     return links
 
 
 def _policy_links(read: GateRead, workbench_links: Any) -> List[Link]:
     """The tabs of the sources with warnings; the license review when Workbench gives none."""
-    links = [link for _, link in _source_links(read, workbench_links)]
+    links = list(_source_links(read, workbench_links).values())
     return links or [link for link in (_links_attr(workbench_links, "policy"),) if link]
 
 

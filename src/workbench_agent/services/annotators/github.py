@@ -30,7 +30,14 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.gate_results.model import GATES, Finding, GateResults, Link
+from workbench_agent.services.gate_results.model import (
+    GATE_POLICY,
+    GATES,
+    KIND_CHECK_ERROR,
+    Finding,
+    GateResults,
+    Link,
+)
 
 #: GitHub refuses a step summary over 1 MiB; stay below it.
 SUMMARY_MAX_BYTES = 1_000_000
@@ -81,7 +88,7 @@ def gate_message(results: GateResults, gate: str, findings: List[Finding]) -> st
 
 def gate_title(gate: str, findings: List[Finding]) -> str:
     """A gate's annotation title."""
-    if len(findings) == 1 and findings[0].kind == "check_error":
+    if len(findings) == 1 and findings[0].kind == KIND_CHECK_ERROR:
         return f"FossID: {findings[0].title}"
     label = _GATE_LABELS.get(gate, gate)
     return f"FossID: {label} gate failed" if level(findings) == "error" else f"FossID: {label}"
@@ -96,7 +103,9 @@ def command(results: GateResults, gate: str, findings: List[Finding]) -> str:
 
 #: Gates annotated once per finding instead of once per gate: policy warnings,
 #: whose findings are its sources (identified files, dependencies), each with its tab.
-PER_FINDING_GATES = ("policy_warnings",)
+PER_FINDING_GATES = (GATE_POLICY,)
+#: Shown first among a gate's per-finding annotations: FossID's own finding.
+FIRST_RULE = "policy-warning/files"
 
 
 def _links_text(links: List[Link]) -> List[str]:
@@ -117,9 +126,8 @@ def commands(results: GateResults) -> List[str]:
     """
     lines = []
     for gate, findings in by_gate(results.findings):
-        if gate in PER_FINDING_GATES and all(f.kind != "check_error" for f in findings):
-            # Identified files before dependencies: FossID's own finding first.
-            ordered = sorted(findings, key=lambda f: f.rule_id != "policy-warning/files")
+        if gate in PER_FINDING_GATES and all(f.kind != KIND_CHECK_ERROR for f in findings):
+            ordered = sorted(findings, key=lambda f: f.rule_id != FIRST_RULE)
             lines += [finding_command(f) for f in ordered]
         else:
             lines.append(command(results, gate, findings))
@@ -219,7 +227,7 @@ class GitHubAnnotator(Annotator):
         if summary_path:
             with open(summary_path, "a", encoding="utf-8") as handle:
                 handle.write(step_summary(results))
-        note = f"{len(printed)} annotation{'' if len(printed) == 1 else 's'}"
+        note = ""
         written = summary_path
         if mode == MODE_DETAILED and path:
             if os.path.dirname(path):
@@ -228,8 +236,9 @@ class GitHubAnnotator(Annotator):
                 json.dump(sarif.to_sarif(results), handle, indent=2)
                 handle.write("\n")
             written = path
-            note += f"; {len(sarif.located(results))} with a file in the SARIF"
-        return AnnotationOutcome(annotated=len(results.findings), path=written, note=note)
+            located = len(sarif.located(results))
+            note = f"{located} finding{'' if located == 1 else 's'} with a file in the SARIF"
+        return AnnotationOutcome(annotated=len(printed), path=written, note=note)
 
 
 __all__ = [
