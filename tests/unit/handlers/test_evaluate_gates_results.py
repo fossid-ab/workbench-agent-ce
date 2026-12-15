@@ -112,7 +112,6 @@ def test_no_option_means_no_extra_calls(tmp_path, monkeypatch):
     handle_evaluate_gates(client, _params())
 
     client.identification.get_matches.assert_not_called()
-    client.policy.get_scan_policy_warnings_info_all.assert_not_called()
     assert list(tmp_path.iterdir()) == []
 
 

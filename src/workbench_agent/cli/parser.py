@@ -605,9 +605,10 @@ Examples:
     evaluate_gates_parser.add_argument(
         "--annotation-mode",
         help=(
-            "What the annotations show. 'summary' (default): one per gate, with no "
-            "Workbench calls beyond the gates' own. 'detailed': every finding with its "
-            "file and lines (on GitHub, a SARIF file for code scanning). Needs --annotate."
+            "What the annotations show. 'summary' (default): one per gate, and policy "
+            "warnings per source, with no Workbench calls beyond the gates' own. "
+            "'detailed': every finding with its file and lines (on GitHub, a SARIF file "
+            "for code scanning). Needs --annotate."
         ),
         choices=list(ANNOTATION_MODES),
         default=None,

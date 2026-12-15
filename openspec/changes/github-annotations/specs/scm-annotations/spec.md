@@ -10,7 +10,7 @@
 - **THEN** the workflow commands are printed
 
 ### Requirement: GitHub annotator
-In every mode, the GitHub annotator SHALL print one workflow command per gate with findings, in gate order and without `file` or `line`: `error` when any of the gate's findings is blocking, `warning` otherwise. The title SHALL name the gate, adding `gate failed` for an `error`, or be the check error's title. The message SHALL be the gate's `summary` followed by its first link. GitHub's escaping MUST apply to properties and message.
+In every mode, the GitHub annotator SHALL print one workflow command per gate with findings, in gate order and without `file` or `line`: `error` when any of the gate's findings is blocking, `warning` otherwise. The title SHALL name the gate, adding `gate failed` for an `error`, or be the check error's title. The message SHALL be the gate's `summary` followed by each of its links with its label. GitHub's escaping MUST apply to properties and message.
 
 #### Scenario: Failed pending files gate
 - **WHEN** 300 files are pending and `--fail-on-pending` is set
@@ -19,6 +19,13 @@ In every mode, the GitHub annotator SHALL print one workflow command per gate wi
 #### Scenario: Text with a newline
 - **WHEN** a gate's summary contains a newline followed by `::error::`
 - **THEN** the command is printed on one line, with the newline escaped
+
+### Requirement: GitHub policy annotations
+The GitHub annotator SHALL print one workflow command per policy warning finding instead of one for the gate, identified files first, titled with the finding's title, with its summary and links. A policy check error SHALL stay one gate command.
+
+#### Scenario: Files and dependencies
+- **WHEN** 51 identified files and 522 dependencies have policy warnings and `--fail-on-policy` is set
+- **THEN** two `error` commands are printed, `FossID: Identified files with policy warnings` first, each linking to its Workbench tab
 
 ### Requirement: GitHub step summary
 When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that file the overall result, each gate's result, and a table of every finding with whether it fails the job, its risk, title, summary, location and Workbench link, stopping before 1,000,000 bytes with a line pointing to the gate results JSON.

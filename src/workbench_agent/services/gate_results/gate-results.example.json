@@ -40,12 +40,16 @@
       "status": "ok",
       "enabled": true,
       "passed": false,
-      "count": 2,
-      "summary": "This scan has 2 policy warnings.",
+      "count": 3,
+      "summary": "This scan has 3 policy warnings: 1 in identified files, 2 in dependencies.",
       "links": [
         {
-          "url": "https://workbench.example.com/nui/scans/42/risk-review/license-review",
-          "label": "Review policy warnings in Workbench"
+          "url": "https://workbench.example.com/nui/scans/42/audit/identified",
+          "label": "Review policy warnings in identified files"
+        },
+        {
+          "url": "https://workbench.example.com/nui/scans/42/audit/dependencies",
+          "label": "Review policy warnings in dependencies"
         }
       ],
       "top_matches_looked_up": null
@@ -218,34 +222,51 @@
       }
     },
     {
-      "id": "abef404449b396305c8b9cca7340aefb66bc80a1a628b1d1a449045b653d5bfa",
+      "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
       "kind": "policy_warning",
       "gate": "policy_warnings",
-      "rule_id": "policy-warning",
+      "rule_id": "policy-warning/dependencies",
       "risk": "medium",
       "blocking": true,
-      "title": "License policy warning: WEAK_COPYLEFT (2 findings)",
-      "summary": "A license policy rule for WEAK_COPYLEFT has 2 findings in this scan.",
-      "message": "A license policy rule for **WEAK_COPYLEFT** has 2 finding(s) in this scan.\n\n**What to do**: review the policy warnings in Workbench.\n\n**Workbench**: [Review policy warnings in Workbench](https://workbench.example.com/nui/scans/42/risk-review/license-review)",
+      "title": "Dependencies with policy warnings",
+      "summary": "2 dependencies have policy warnings.",
+      "message": "2 dependencies have policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in dependencies](https://workbench.example.com/nui/scans/42/audit/dependencies)",
       "location": null,
       "component": null,
-      "license": {
-        "identifier": "",
-        "category": "WEAK_COPYLEFT"
-      },
+      "license": null,
       "links": [
         {
-          "url": "https://workbench.example.com/nui/scans/42/risk-review/license-review",
-          "label": "Review policy warnings in Workbench"
+          "url": "https://workbench.example.com/nui/scans/42/audit/dependencies",
+          "label": "Review policy warnings in dependencies"
         }
       ],
       "details": {
-        "rule": {
-          "id": 12,
-          "type": "license_category",
-          "action": "generate_warning",
-          "findings": 2
+        "source": "dependencies",
+        "count": 2
+      }
+    },
+    {
+      "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+      "kind": "policy_warning",
+      "gate": "policy_warnings",
+      "rule_id": "policy-warning/files",
+      "risk": "medium",
+      "blocking": true,
+      "title": "Identified files with policy warnings",
+      "summary": "1 identified file has policy warnings.",
+      "message": "1 identified file has policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in identified files](https://workbench.example.com/nui/scans/42/audit/identified)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/audit/identified",
+          "label": "Review policy warnings in identified files"
         }
+      ],
+      "details": {
+        "source": "files",
+        "count": 1
       }
     },
     {
@@ -352,9 +373,14 @@
       "description": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
-    "policy-warning": {
-      "name": "License policy warning",
-      "description": "A license policy rule in Workbench has findings in this scan. Review them in Workbench.",
+    "policy-warning/dependencies": {
+      "name": "Dependencies with policy warnings",
+      "description": "Dependencies found by dependency analysis trigger a license policy rule. Review them in Workbench's Dependencies tab, which shows the rule each one triggers.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning/files": {
+      "name": "Identified files with policy warnings",
+      "description": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "vulnerability/critical": {

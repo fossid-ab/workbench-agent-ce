@@ -3,10 +3,9 @@
 """
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
 
-The gates' own reads come in as ``GateRead`` values. The builder makes two
-kinds of extra Workbench call, both optional and both degrading quietly: the
-top KB match of up to ``TOP_MATCH_LIMIT`` pending files, and the scan's
-policy rules with findings.
+The gates' own reads come in as ``GateRead`` values. The builder makes one
+kind of extra Workbench call, optional and degrading quietly: the top KB match
+of up to ``TOP_MATCH_LIMIT`` pending files.
 """
 
 import json
@@ -80,6 +79,8 @@ class GateRead:
     items: List[Any] = field(default_factory=list)
     #: Vulnerabilities only: rows VEX took out of the gate.
     suppressed: List[Dict[str, Any]] = field(default_factory=list)
+    #: Policy only: warnings in identified ``files`` and in ``dependencies``, when known.
+    by_source: Dict[str, int] = field(default_factory=dict)
     #: The gate's message when its read failed.
     error: str = ""
 
@@ -397,103 +398,54 @@ def _pending_findings(
     return findings
 
 
-def _policy_rules(client: Optional["WorkbenchClient"], scan_code: str) -> Optional[List[Dict]]:
-    """The scan's policy rules with findings; ``None`` when they cannot be read."""
-    if client is None:
-        return None
-    try:
-        data = client.policy.get_scan_policy_warnings_info_all(scan_code)
-    except (ApiError, NetworkError) as e:
-        logger.debug("Could not read policy rules for scan '%s': %s", scan_code, e)
-        return None
-    if isinstance(data, dict) and isinstance(data.get("data"), dict):
-        data = data["data"]
-    rows = data.get("policy_warnings_list") if isinstance(data, dict) else None
-    if not isinstance(rows, list):
-        return None
-    return [r for r in rows if isinstance(r, dict) and _as_int(r.get("findings")) > 0]
+#: Policy findings by source: rule id, title, and the noun its count is of.
+POLICY_SOURCES = {
+    "files": ("policy-warning/files", ("identified file has", "identified files have")),
+    "dependencies": ("policy-warning/dependencies", ("dependency has", "dependencies have")),
+}
 
 
-def _as_int(value: Any) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0
-
-
-def _rule_license(rule: Dict[str, Any]) -> License:
-    raw_info = rule.get("license_info")
-    info: Dict[str, Any] = raw_info if isinstance(raw_info, dict) else {}
-    identifier = _text(info, "rule_lic_identifier", "identifier", "name") or _text(
-        rule, "license_identifier"
-    )
-    return License(identifier=identifier, category=_text(rule, "license_category").upper())
-
-
-def _policy_findings(
-    count: int,
-    rules_with_findings: Optional[List[Dict[str, Any]]],
-    options: GateOptions,
-    workbench_links: Any,
-) -> List[Finding]:
-    links = [link for link in (_links_attr(workbench_links, "policy"),) if link]
-    if rules_with_findings:
-        findings = []
-        for rule in rules_with_findings:
-            license_ = _rule_license(rule)
-            target = license_.identifier or license_.category or f"rule {rule.get('id')}"
-            n = _as_int(rule.get("findings"))
-            title = f"License policy warning: {target} ({n} finding{'s' if n != 1 else ''})"
-            lines = [f"A license policy rule for **{target}** has {n} finding(s) in this scan."]
-            description = _text(rule, "description")
-            if description:
-                lines.append(f"**Rule**: {description}")
-            lines.append("**What to do**: review the policy warnings in Workbench.")
-            findings.append(
-                Finding(
-                    id=rules.fingerprint(KIND_POLICY, "rule", rule.get("id")),
-                    kind=KIND_POLICY,
-                    gate=GATE_POLICY,
-                    rule_id="policy-warning",
-                    risk=rules.POLICY_RISK,
-                    blocking=options.fail_on_policy,
-                    title=title,
-                    summary=f"A license policy rule for {target} has "
-                    f"{_plural(n, 'finding', 'findings')} in this scan.",
-                    message=_with_link(lines, links),
-                    license=license_ if (license_.identifier or license_.category) else None,
-                    links=links,
-                    details={
-                        "rule": {
-                            "id": rule.get("id"),
-                            "type": _text(rule, "type"),
-                            "action": _text(rule, "action"),
-                            "findings": n,
-                        }
-                    },
-                )
+def _policy_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
+    """
+    One finding per source with warnings, identified files and dependencies, each
+    linking to its Workbench tab; which rule each one triggers is listed there.
+    Without Workbench's split, one finding for the total.
+    """
+    links = {source: link for source, link in _source_links(read, workbench_links)}
+    counts = [(s, n) for s, n in read.by_source.items() if n > 0 and s in POLICY_SOURCES]
+    if not counts:
+        counts = [("all", read.count)]
+    findings = []
+    for source, count in counts:
+        if source == "all":
+            rule_id = "policy-warning"
+            summary = _policy_summary(read)
+            source_links = _policy_links(read, workbench_links)
+        else:
+            rule_id, (one, many) = POLICY_SOURCES[source]
+            summary = f"{_plural(count, one, many)} policy warnings."
+            source_links = [links[source]] if source in links else []
+        lines = [
+            summary,
+            "**What to do**: review them in Workbench, which shows the policy rule each one "
+            "triggers.",
+        ]
+        findings.append(
+            Finding(
+                id=rules.fingerprint(KIND_POLICY, source),
+                kind=KIND_POLICY,
+                gate=GATE_POLICY,
+                rule_id=rule_id,
+                risk=rules.POLICY_RISK,
+                blocking=options.fail_on_policy,
+                title=rules.rule(rule_id).name,
+                summary=summary,
+                message=_with_link(lines, source_links),
+                links=source_links,
+                details={"source": source, "count": count},
             )
-        return findings
-    if count <= 0:
-        return []
-    # The rules could not be read, but the gate counted warnings: report the total.
-    title = f"License policy warnings: {count}"
-    lines = [f"This scan has {count} license policy warning(s).", "Review them in Workbench."]
-    return [
-        Finding(
-            id=rules.fingerprint(KIND_POLICY, "total"),
-            kind=KIND_POLICY,
-            gate=GATE_POLICY,
-            rule_id="policy-warning",
-            risk=rules.POLICY_RISK,
-            blocking=options.fail_on_policy,
-            title=title,
-            summary=f"This scan has {_plural(count, 'policy warning', 'policy warnings')}.",
-            message=_with_link(lines, links),
-            links=links,
-            details={"total": count},
         )
-    ]
+    return findings
 
 
 def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
@@ -530,7 +482,8 @@ def _max_score(cves: Iterable[Dict[str, Any]]) -> Optional[float]:
 
 
 def _plural(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
+    """``1 file`` or ``6,888 files``."""
+    return f"{n:,} {one if n == 1 else many}"
 
 
 def _breakdown(cves: List[Dict[str, Any]]) -> str:
@@ -777,14 +730,52 @@ GATE_LINKS = {
 }
 
 
+#: Policy warnings by source: the Workbench page and its label.
+POLICY_SOURCE_LINKS = {
+    "files": ("identified", "Review policy warnings in identified files"),
+    "dependencies": ("dependencies", "Review policy warnings in dependencies"),
+}
+
+
+def _source_links(read: GateRead, workbench_links: Any) -> List[Tuple[str, Link]]:
+    """``(source, link)`` for the sources with warnings: the Identified or Dependencies tab."""
+    links = []
+    for source, (name, label) in POLICY_SOURCE_LINKS.items():
+        if read.by_source.get(source):
+            link = _links_attr(workbench_links, name)
+            if link:
+                links.append((source, Link(url=link.url, label=label)))
+    return links
+
+
+def _policy_links(read: GateRead, workbench_links: Any) -> List[Link]:
+    """The tabs of the sources with warnings; the license review when Workbench gives none."""
+    links = [link for _, link in _source_links(read, workbench_links)]
+    return links or [link for link in (_links_attr(workbench_links, "policy"),) if link]
+
+
 def _gate_links(gate: str, read: GateRead, workbench_links: Any) -> List[Link]:
-    name = "scan" if read.status == STATUS_FAILED else GATE_LINKS[gate]
-    return [link for link in (_links_attr(workbench_links, name),) if link]
+    if read.status == STATUS_FAILED:
+        return [link for link in (_links_attr(workbench_links, "scan"),) if link]
+    if gate == GATE_POLICY:
+        return _policy_links(read, workbench_links)
+    return [link for link in (_links_attr(workbench_links, GATE_LINKS[gate]),) if link]
+
+
+def _policy_summary(read: GateRead) -> str:
+    """``This scan has 573 policy warnings: 51 in identified files, 522 in dependencies.``"""
+    text = f"This scan has {_plural(read.count, 'policy warning', 'policy warnings')}"
+    files, dependencies = read.by_source.get("files", 0), read.by_source.get("dependencies", 0)
+    if files and dependencies:
+        return f"{text}: {files:,} in identified files, {dependencies:,} in dependencies."
+    if files or dependencies:
+        return f"{text}, all in {'identified files' if files else 'dependencies'}."
+    return text + "."
 
 
 def _counts(counts: Dict[str, int]) -> str:
     """``12 critical, 31 high`` for the non-zero counts, in order."""
-    return ", ".join(f"{n} {label}" for label, n in counts.items() if n)
+    return ", ".join(f"{n:,} {label}" for label, n in counts.items() if n)
 
 
 def _gate_summary(gate: str, read: GateRead, findings: List[Finding]) -> str:
@@ -797,7 +788,7 @@ def _gate_summary(gate: str, read: GateRead, findings: List[Finding]) -> str:
     if gate == GATE_PENDING:
         return f"{_plural(len(gate_findings), 'file is', 'files are')} pending identification."
     if gate == GATE_POLICY:
-        return f"This scan has {_plural(read.count, 'policy warning', 'policy warnings')}."
+        return _policy_summary(read)
     if gate == GATE_VULNERABILITIES:
         severities = [rules.vuln_severity(r) for r in read.items if isinstance(r, dict)]
         vex = len(read.suppressed)
@@ -805,7 +796,7 @@ def _gate_summary(gate: str, read: GateRead, findings: List[Finding]) -> str:
         if severities:
             text += f": {_counts({s: severities.count(s) for s in rules.SEVERITIES})}"
         if vex:
-            text += f"; {vex} suppressed by VEX"
+            text += f"; {vex:,} suppressed by VEX"
         return text + "."
     statuses = {
         f.details.get("status", ""): len(f.details.get("components", [])) for f in gate_findings
@@ -837,8 +828,8 @@ def build_gate_results(
     ``GateResults`` for one run. ``reads`` holds a ``GateRead`` per gate name.
 
     With ``client`` and ``look_up``, pending files get their top KB match looked
-    up and policy warnings are reported per rule; otherwise neither extra call is
-    made, and the gates' own reads are all that is used.
+    up; otherwise no extra call is made, and the gates' own reads are all that
+    is used.
     ``source_root`` (default: the working directory) is where the scanned files
     are read to place snippet matches on their lines.
     """
@@ -872,8 +863,7 @@ def build_gate_results(
 
     policy = reads[GATE_POLICY]
     if policy.status == STATUS_OK and policy.count > 0:
-        rules_with_findings = _policy_rules(client, scan.code)
-        findings += _policy_findings(policy.count, rules_with_findings, options, workbench_links)
+        findings += _policy_findings(policy, options, workbench_links)
 
     vulns = reads[GATE_VULNERABILITIES]
     if vulns.status == STATUS_OK:

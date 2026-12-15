@@ -452,57 +452,28 @@
       }
     },
     "details_policy": {
+      "description": "One finding per source with warnings; which rule each item triggers is shown in Workbench.",
       "type": "object",
+      "required": [
+        "source",
+        "count"
+      ],
       "additionalProperties": false,
       "properties": {
-        "rule": {
-          "description": "The policy rule with findings.",
-          "type": "object",
-          "required": [
-            "id",
-            "type",
-            "action",
-            "findings"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "id": {
-              "type": [
-                "integer",
-                "string",
-                "null"
-              ]
-            },
-            "type": {
-              "type": "string"
-            },
-            "action": {
-              "type": "string"
-            },
-            "findings": {
-              "type": "integer",
-              "minimum": 0
-            }
-          }
+        "source": {
+          "description": "files: identified files (rule policy-warning/files); dependencies: dependencies (policy-warning/dependencies); all: the gate's total, when Workbench does not split it (policy-warning).",
+          "enum": [
+            "files",
+            "dependencies",
+            "all"
+          ]
         },
-        "total": {
-          "description": "Set instead of rule when the rules could not be read: the gate's warning count.",
+        "count": {
+          "description": "Identified files or dependencies with policy warnings, or the total warnings for all.",
           "type": "integer",
           "minimum": 0
         }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "rule"
-          ]
-        },
-        {
-          "required": [
-            "total"
-          ]
-        }
-      ]
+      }
     },
     "details_vulnerability": {
       "oneOf": [
@@ -712,7 +683,7 @@
           ]
         },
         "rule_id": {
-          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning, vulnerability/critical|high|medium|low|unscored|vex-suppressed, component-approval/<status with dashes>, check-error.",
+          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning/files or /dependencies (policy-warning without a split), vulnerability/critical|high|medium|low|unscored|vex-suppressed, component-approval/<status with dashes>, check-error.",
           "type": "string",
           "pattern": "^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)?$"
         },

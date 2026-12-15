@@ -74,6 +74,8 @@ class GateResult:
     suppressed: int = 0
     #: Components per approval status (approvals gate only).
     by_status: Optional[Dict[str, int]] = None
+    #: Warnings in identified files and in dependencies (policy gate only).
+    by_source: Optional[Dict[str, int]] = None
     #: The gate could not run on this Workbench version.
     unsupported: bool = False
     #: The check failed with an API or network error.
@@ -125,6 +127,21 @@ def _extract_policy_count(policy_data: Any) -> int:
 
     # Handle flat structure with fallback
     return int(policy_data.get("policy_warnings_total", policy_data.get("total")) or 0)
+
+
+def _policy_sources(policy_data: Any) -> Optional[Dict[str, int]]:
+    """Warnings in identified files and in dependencies, when the counter has both."""
+    if isinstance(policy_data, dict) and isinstance(policy_data.get("data"), dict):
+        policy_data = policy_data["data"]
+    if not isinstance(policy_data, dict):
+        return None
+    keys = {"files": "identified_files_with_warnings", "dependencies": "dependencies_with_warnings"}
+    if not all(key in policy_data for key in keys.values()):
+        return None
+    try:
+        return {source: int(policy_data[key] or 0) for source, key in keys.items()}
+    except (TypeError, ValueError):
+        return None
 
 
 def _display_vulnerability_breakdown(vuln_counts: Dict[str, int]) -> None:
@@ -262,6 +279,7 @@ def _check_policy_warnings_gate(
     try:
         policy_data = client.policy.get_policy_warnings(scan_code)
         count = _extract_policy_count(policy_data)
+        by_source = _policy_sources(policy_data)
 
         if count > 0:
             print(f"\n⚠️ Warning: Found {count} license policy warnings.")
@@ -270,6 +288,7 @@ def _check_policy_warnings_gate(
                     passed=False,
                     count=count,
                     message=f"❌ Gate Failed: Found {count} policy warnings.",
+                    by_source=by_source,
                 )
             else:
                 print("Note: Gate is not set to fail " "(--fail-on-policy not specified).")
@@ -277,6 +296,7 @@ def _check_policy_warnings_gate(
                     passed=True,
                     count=count,
                     message=f"Found {count} policy warnings",
+                    by_source=by_source,
                 )
         else:
             print("\n✅ No policy warnings found.")
@@ -623,6 +643,7 @@ def _gate_read(result: GateResult, enabled: bool) -> GateRead:
         count=result.count,
         items=list(result.items),
         suppressed=list(result.suppressed_items),
+        by_source=dict(result.by_source or {}),
         error=result.message if result.errored else "",
     )
 

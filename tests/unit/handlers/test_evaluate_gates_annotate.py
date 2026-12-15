@@ -215,3 +215,18 @@ def test_unsupported_mode_falls_back_with_a_warning(tmp_path, monkeypatch, no_ci
         handle_evaluate_gates(_client(), _annotate_params("github", annotation_mode="detailed"))
     assert seen == [("summary", None)]
     assert "github has no detailed annotation mode; using summary." in capsys.readouterr().out
+
+
+def test_policy_counter_split_reaches_the_gate_results(tmp_path, monkeypatch, no_ci):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.policy.get_policy_warnings.return_value = {
+        "policy_warnings_total": 573,
+        "identified_files_with_warnings": 51,
+        "dependencies_with_warnings": 522,
+    }
+    handle_evaluate_gates(client, _annotate_params("github"))
+    gate = json.loads((tmp_path / "fossid-gate-results.json").read_text())["gates"]
+    assert gate["policy_warnings"]["summary"] == (
+        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
+    )

@@ -149,7 +149,7 @@ def test_gate_annotation_uses_the_gate_summary_and_link():
     results = _results(findings, summaries={"pending_files": "5 files are pending identification."})
     assert github.command(results, "pending_files", findings) == (
         "::error title=FossID%3A Pending files gate failed"
-        "::5 files are pending identification.%0AReview in Workbench: https://wb/pending"
+        "::5 files are pending identification.%0AReview Pending IDs: https://wb/pending"
     )
 
 
@@ -160,14 +160,14 @@ def test_advisory_gate_is_a_warning_without_failed_in_its_title():
     )
     assert github.command(results, "vulnerabilities", findings) == (
         "::warning title=FossID%3A Vulnerabilities"
-        "::2 counted vulnerabilities: 2 high.%0AReview in Workbench: https://wb/security"
+        "::2 counted vulnerabilities: 2 high.%0AReview: https://wb/security"
     )
 
 
 def test_without_a_gate_summary_the_first_finding_speaks():
     findings = [_pending("src/a.c")]
     message = github.gate_message(_results(findings), "pending_files", findings)
-    assert message == "src/a.c needs identification.\nReview in Workbench: https://wb/pending"
+    assert message == "src/a.c needs identification.\nReview Pending IDs: https://wb/pending"
 
 
 def test_check_error_uses_its_title():
@@ -210,7 +210,7 @@ def test_one_annotation_per_gate_however_many_findings(capsys, tmp_path):
     assert [line.split(" ")[0] for line in lines] == ["::error", "::warning"]
     assert outcome.annotated == 301
     assert outcome.path == str(summary)
-    assert outcome.note == "2 annotations, one per gate"
+    assert outcome.note == "2 annotations"
     assert summary.read_text().count("| ❌ Yes |") == 300
 
 
@@ -218,7 +218,7 @@ def test_without_a_step_summary_only_commands_are_printed(capsys):
     outcome = GitHubAnnotator().write(_results([_pending("a.c")]), None, {})
     assert len(capsys.readouterr().out.splitlines()) == 1
     assert outcome.path is None
-    assert outcome.note == "1 annotation, one per gate"
+    assert outcome.note == "1 annotation"
 
 
 def test_no_findings_prints_nothing(capsys):
@@ -242,7 +242,7 @@ def test_detailed_mode_also_writes_sarif(capsys, tmp_path):
     sarif = json.loads(path.read_text())
     assert len(sarif["runs"][0]["results"]) == 1
     assert outcome.path == str(path)
-    assert outcome.note == "2 annotations, one per gate; 1 with a file in the SARIF"
+    assert outcome.note == "2 annotations; 1 with a file in the SARIF"
 
 
 def test_summary_mode_writes_no_sarif(tmp_path):
@@ -294,3 +294,78 @@ def test_step_summary_stays_under_githubs_limit(monkeypatch):
     text = github.step_summary(_results(findings))
     assert len(text.encode("utf-8")) <= 2000 + 100
     assert "more findings: see the gate results JSON." in text
+
+
+def test_every_gate_link_is_listed():
+    findings = [_finding(kind="policy_warning", gate="policy_warnings")]
+    results = _results(findings)
+    results.gates["policy_warnings"].summary = (
+        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
+    )
+    results.gates["policy_warnings"].links = [
+        Link("https://wb/identified", "Review policy warnings in identified files"),
+        Link("https://wb/dependencies", "Review policy warnings in dependencies"),
+    ]
+    assert github.gate_message(results, "policy_warnings", findings).splitlines() == [
+        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies.",
+        "Review policy warnings in identified files: https://wb/identified",
+        "Review policy warnings in dependencies: https://wb/dependencies",
+    ]
+
+
+def test_gate_table_shows_summaries_and_links():
+    results = _results(summaries={"pending_files": "1 file is pending identification."})
+    text = github.step_summary(results)
+    assert (
+        "| Pending files | ✅ Passed | 1 file is pending identification. | Yes "
+        "| [Review Pending IDs](https://wb/pending) |"
+    ) in text
+    assert "| Policy warnings | ✅ Passed | 0 | No |  |" in text
+
+
+def _policy(source, count, blocking):
+    noun = "identified files have" if source == "files" else "dependencies have"
+    title = (
+        "Identified files with policy warnings"
+        if source == "files"
+        else "Dependencies with policy warnings"
+    )
+    return _finding(
+        title=title,
+        summary=f"{count} {noun} policy warnings.",
+        kind="policy_warning",
+        gate="policy_warnings",
+        blocking=blocking,
+        links=[Link(f"https://wb/{source}", f"Review policy warnings in {source}")],
+        details={"source": source, "count": count},
+    )
+
+
+def test_policy_gets_one_annotation_per_source_files_first(capsys):
+    dependencies = _policy("dependencies", 522, True)
+    dependencies.rule_id = "policy-warning/dependencies"
+    files = _policy("files", 51, True)
+    files.rule_id = "policy-warning/files"
+
+    lines = github.commands(_results([dependencies, files, _pending("a.c")]))
+
+    assert lines[0].startswith("::warning title=FossID%3A Pending files::")
+    assert lines[1:] == [
+        "::error title=FossID%3A Identified files with policy warnings"
+        "::51 identified files have policy warnings."
+        "%0AReview policy warnings in files: https://wb/files",
+        "::error title=FossID%3A Dependencies with policy warnings"
+        "::522 dependencies have policy warnings."
+        "%0AReview policy warnings in dependencies: https://wb/dependencies",
+    ]
+
+
+def test_policy_check_error_stays_one_gate_annotation():
+    error = _finding(
+        title="Could not read policy warnings",
+        kind="check_error",
+        gate="policy_warnings",
+        blocking=True,
+    )
+    (line,) = github.commands(_results([error]))
+    assert line.startswith("::error title=FossID%3A Could not read policy warnings::")
