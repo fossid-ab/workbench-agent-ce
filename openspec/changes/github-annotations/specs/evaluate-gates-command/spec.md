@@ -25,7 +25,7 @@
 - **THEN** the command exits with code 2
 
 ### Requirement: Annotation mode
-`--annotation-mode` SHALL take `summary` or `detailed`, default `summary`, and MUST be a usage error without `--annotate`. In `summary` mode the command MUST NOT look up top matches. `--gate-result-save-path` without `--annotate`, and `detailed` mode, SHALL look them up. An annotator without the mode SHALL use its first mode and print a warning.
+`--annotation-mode` SHALL take `summary` or `detailed`, default `summary`, and MUST be a usage error without `--annotate`. In `summary` mode the command MUST NOT look up top matches. `--gate-result-save-path` without `--annotate`, and `detailed` mode, SHALL look them up. An annotator without the mode SHALL use its first mode, deciding the lookups, and print a warning when the mode was given.
 
 #### Scenario: Default summary mode
 - **WHEN** `--annotate github` is given with pending files

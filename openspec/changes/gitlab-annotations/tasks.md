@@ -2,7 +2,7 @@
 
 ## 1. Annotator
 
-- [ ] 1.1 Add `services/annotators/gitlab.py` (from PR #53's renderer) and register it; tests for severity mapping, null locations, empty report, fingerprints
+- [ ] 1.1 Decide GitLab's `modes` (Open Question 1) and add `services/annotators/gitlab.py` (from PR #53's renderer), registered in `ANNOTATORS`, with `modes` and `default_paths`; tests for severity mapping, null locations, empty report, fingerprints, policy findings per source
 
 ## 2. evaluate-gates
 

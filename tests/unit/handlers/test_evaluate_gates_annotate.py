@@ -243,3 +243,25 @@ def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_c
     assert passed is False
     assert "Gate results not written, and no annotations (fossid-gate-results.json): boom" in out
     assert "::" not in out
+
+
+def test_annotator_without_summary_gets_its_lookups_and_no_warning(
+    tmp_path, monkeypatch, no_ci, capsys
+):
+    """An annotator with only ``detailed`` runs in it by default, with its lookups, silently."""
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    seen = []
+
+    def write(self, results, path, env, mode):
+        seen.append(mode)
+        return _outcome()
+
+    with (
+        patch.object(GitHubAnnotator, "modes", ("detailed",)),
+        patch.object(GitHubAnnotator, "write", write),
+    ):
+        handle_evaluate_gates(client, _annotate_params("github"))
+    assert seen == ["detailed"]
+    client.identification.get_matches.assert_called()
+    assert "annotation mode" not in capsys.readouterr().out

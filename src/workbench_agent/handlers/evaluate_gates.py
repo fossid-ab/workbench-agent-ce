@@ -723,25 +723,33 @@ def _save_gate_results(gate_results: ResultsModel, path: str) -> None:
     print(f"\nGate results: {len(gate_results.findings)} finding(s) written to {path}")
 
 
-def _annotate(gate_results: ResultsModel, target: str, mode: str, path: Optional[str]) -> None:
+def _resolve_annotator(target: str, requested: Optional[str]) -> Tuple[Any, str]:
     """
-    Run the ``--annotate`` target's annotator in ``mode``: ``auto`` detects the
-    CI. No CI detected, or an annotator error, only warns.
+    The ``--annotate`` target's annotator (``auto`` detects the CI; ``None``,
+    with a warning, when none is) and the mode it runs in: the one asked for,
+    else ``summary``. An annotator without that mode uses its first, with a
+    warning only when the mode was asked for.
     """
-    env = os.environ
-    annotator = detect_annotator(env) if target == "auto" else get_annotator(target)
+    mode = requested or MODE_SUMMARY
+    annotator = detect_annotator(os.environ) if target == "auto" else get_annotator(target)
     if annotator is None:
         print(
             "\n⚠️ Warning: No annotations: no supported CI detected. "
             "Name one with --annotate <target>."
         )
-        return
-    if mode not in annotator.modes:
-        print(
-            f"\n⚠️ Warning: {annotator.name} has no {mode} annotation mode; "
-            f"using {annotator.modes[0]}."
-        )
+    elif mode not in annotator.modes:
+        if requested:
+            print(
+                f"\n⚠️ Warning: {annotator.name} has no {mode} annotation mode; "
+                f"using {annotator.modes[0]}."
+            )
         mode = annotator.modes[0]
+    return annotator, mode
+
+
+def _annotate(gate_results: ResultsModel, annotator: Any, mode: str, path: Optional[str]) -> None:
+    """Run ``annotator`` in ``mode``; an annotator error only warns."""
+    env = os.environ
     try:
         outcome = annotator().write(
             gate_results, path or annotator.default_paths.get(mode), env, mode
@@ -901,7 +909,10 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     save_path = getattr(params, "gate_result_save_path", None)
     if annotate and not save_path:
         save_path = DEFAULT_GATE_RESULTS_PATH
-    mode = getattr(params, "annotation_mode", None) or MODE_SUMMARY
+    annotator, mode = None, MODE_SUMMARY
+    if annotate:
+        # Before building: the mode the annotator runs in decides the lookups.
+        annotator, mode = _resolve_annotator(annotate, getattr(params, "annotation_mode", None))
     if save_path:
         # Summaries need only the gates' own reads; skip the extra lookups for them.
         look_up = not (annotate and mode == MODE_SUMMARY)
@@ -914,11 +925,11 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
             workbench_links,
             save_path,
             look_up,
-            bool(annotate),
+            bool(annotator),
         )
         if gate_results is not None:
             _save_gate_results(gate_results, save_path)
-            if annotate:
-                _annotate(gate_results, annotate, mode, getattr(params, "annotate_path", None))
+            if annotator is not None:
+                _annotate(gate_results, annotator, mode, getattr(params, "annotate_path", None))
 
     return results.all_passed
