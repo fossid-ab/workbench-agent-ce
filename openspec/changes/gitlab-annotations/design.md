@@ -33,7 +33,4 @@ Detects `GITLAB_CI == "true"`, registered after GitHub. Writes a CodeClimate JSO
 
 - [Whole-scan findings at `.`] → GitLab needs a path per finding; `.` shows as `.:1`.
 - [Summary fingerprints are per gate] → The merge request widget lists entries new or resolved against the target branch's report, so a gate that already fails there shows as unchanged even when its count moves. The fingerprint stays per gate so entries don't churn on every count change; the full report keeps the current summary.
-
-## Open Questions
-
-1. **check_name.** `fossid-<kind>` or the finding's `rule_id` (`vulnerability/critical`)?
+- [`check_name` is the finding's `kind`, not its `rule_id`] → `fossid-vulnerability` rather than `fossid-vulnerability/critical`: one stable label per type of finding, with the severity column carrying the level. GitLab tracks entries by `fingerprint`, so the label changes nothing in the widget.

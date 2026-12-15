@@ -10,7 +10,7 @@ from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.cli.validators import validate_parsed_args
 from workbench_agent.exceptions import ValidationError
 from workbench_agent.handlers.evaluate_gates import handle_evaluate_gates
-from workbench_agent.services.annotators import GitHubAnnotator
+from workbench_agent.services.annotators import GitHubAnnotator, GitLabAnnotator
 
 
 @pytest.fixture(autouse=True)
@@ -265,3 +265,64 @@ def test_annotator_without_summary_gets_its_lookups_and_no_warning(
     assert seen == ["detailed"]
     client.identification.get_matches.assert_called()
     assert "annotation mode" not in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ GitLab
+
+
+def test_bare_flag_in_gitlab_ci_writes_code_quality(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITLAB_CI", "true")
+    client = _client()
+
+    passed = handle_evaluate_gates(client, _annotate_params("auto"))
+
+    assert passed is False
+    (entry,) = json.loads((tmp_path / "fossid-code-quality.json").read_text())
+    assert entry["check_name"] == "fossid-pending_files"
+    assert entry["severity"] == "blocker"
+    assert entry["location"] == {"path": ".", "lines": {"begin": 1}}
+    assert entry["description"].startswith("1 file is pending identification.")
+    assert (tmp_path / "fossid-gate-results.json").exists()
+    client.identification.get_matches.assert_not_called()
+    assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (
+        capsys.readouterr().out
+    )
+
+
+def test_gitlab_target_with_annotate_path(tmp_path, monkeypatch, no_ci):
+    monkeypatch.chdir(tmp_path)
+
+    handle_evaluate_gates(
+        _client(), _params(annotate="gitlab", annotate_path="cq.json", annotation_mode=None)
+    )
+
+    assert len(json.loads((tmp_path / "cq.json").read_text())) == 1
+    assert not (tmp_path / "fossid-code-quality.json").exists()
+
+
+def test_gitlab_detailed_mode_looks_up_matches_and_writes_findings(
+    tmp_path, monkeypatch, no_ci, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+
+    handle_evaluate_gates(client, _annotate_params("gitlab", annotation_mode="detailed"))
+
+    client.identification.get_matches.assert_called()
+    (entry,) = json.loads((tmp_path / "fossid-code-quality.json").read_text())
+    results = json.loads((tmp_path / "fossid-gate-results.json").read_text())
+    assert entry["check_name"] == "fossid-pending_identification"
+    assert entry["location"]["path"] == "src/a.c"
+    assert entry["fingerprint"] == results["findings"][0]["id"]
+    assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (
+        capsys.readouterr().out
+    )
+
+
+def test_gitlab_annotator_error_keeps_the_result(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    with patch.object(GitLabAnnotator, "write", side_effect=OSError("read-only")):
+        passed = handle_evaluate_gates(_client(), _annotate_params("gitlab"))
+    assert passed is False
+    assert "Warning: gitlab annotations failed: read-only" in capsys.readouterr().out

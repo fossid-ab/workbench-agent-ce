@@ -20,11 +20,12 @@ from workbench_agent.services.annotators.base import (
     Annotator,
 )
 from workbench_agent.services.annotators.github import GitHubAnnotator
+from workbench_agent.services.annotators.gitlab import GitLabAnnotator
 from workbench_agent.services.gate_results.model import GateResults
 
 logger = logging.getLogger("workbench-agent")
 
-ANNOTATORS: List[Type[Annotator]] = [GitHubAnnotator]
+ANNOTATORS: List[Type[Annotator]] = [GitHubAnnotator, GitLabAnnotator]
 
 
 def annotator_names() -> List[str]:
@@ -99,6 +100,7 @@ __all__ = [
     "AnnotationOutcome",
     "Annotator",
     "GitHubAnnotator",
+    "GitLabAnnotator",
     "annotator_names",
     "detect_annotator",
     "get_annotator",

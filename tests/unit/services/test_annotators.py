@@ -24,8 +24,8 @@ def _annotator(name, variable):
 
 
 def test_registered_annotators():
-    assert annotator_names() == ["github"]
-    assert detect_annotator({"GITLAB_CI": "true"}) is None
+    assert annotator_names() == ["github", "gitlab"]
+    assert detect_annotator({"GITLAB_CI": "true"}).name == "gitlab"
 
 
 def test_lookup_and_detection_order(monkeypatch):

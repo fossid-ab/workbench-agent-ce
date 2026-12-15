@@ -521,8 +521,8 @@ Examples:
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-pending --gate-result-save-path fossid-gate-results.json
 
-  # Annotate the pull request with what the gates found (CI detected
-  # automatically: GitHub Actions)
+  # Annotate the pull or merge request with what the gates found (CI
+  # detected automatically: GitHub Actions or GitLab CI)
   workbench-agent evaluate-gates --project "MyProj" --scan "PR-12" \\
       --fail-on-pending --fail-on-vuln-severity high --annotate
 """,
@@ -608,7 +608,7 @@ Examples:
             "What the annotations show. 'summary' (default): one per gate, and policy "
             "warnings per source, with no Workbench calls beyond the gates' own. "
             "'detailed': every finding with its file and lines (on GitHub, a SARIF file "
-            "for code scanning). Needs --annotate."
+            "for code scanning; on GitLab, a Code Quality entry each). Needs --annotate."
         ),
         choices=list(ANNOTATION_MODES),
         default=None,
