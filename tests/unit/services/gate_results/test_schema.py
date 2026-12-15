@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from workbench_agent.api.exceptions import ApiError
 from workbench_agent.services.gate_results import (
     SCHEMA_FILE,
     SCHEMA_VERSION,
@@ -15,6 +14,7 @@ from workbench_agent.services.gate_results import (
     GateRead,
     build_gate_results,
     load_schema,
+    look_up_top_matches,
 )
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
@@ -77,13 +77,16 @@ def _links():
 
 
 def _build(reads, options, client=None, source_root=None):
+    matches = None
+    if client:
+        matches = look_up_top_matches(client, "SCAN", reads[GATE_PENDING].items, source_root)
     return build_gate_results(
         reads=reads,
         options=options,
         project=Target(name="Proj", code="PROJ"),
         scan=Target(name="Scan", code="SCAN", id=1),
         overall_passed=False,
-        client=client,
+        top_matches=matches,
         workbench_links=_links(),
         workbench_url="https://wb",
         workbench_version="2026.3.1",

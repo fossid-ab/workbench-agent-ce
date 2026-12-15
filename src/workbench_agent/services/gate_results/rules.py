@@ -35,6 +35,11 @@ def vuln_severity(row: Dict[str, Any]) -> str:
     return severity if severity in VULN_SEVERITIES else UNSCORED
 
 
+def vex_state(row: Dict[str, Any]) -> str:
+    """A vulnerability row's scan-level VEX state, normalized; empty when it has none."""
+    return str(row.get("vuln_exp_status") or "").strip().lower()
+
+
 def pending_risk(match: Optional[TopMatch]) -> str:
     """``high`` for a copyleft top match, ``low`` otherwise (including none)."""
     if match is None:
@@ -77,6 +82,9 @@ APPROVAL_TITLES = {
 
 _PENDING_TODO = "Confirm which component it comes from in Workbench, or mark it as your own code."
 
+#: Rule of the policy finding for identified files, which annotators show first.
+POLICY_FILES_RULE = "policy-warning/files"
+
 #: ``Finding.rule_id`` to name and description (plain text).
 RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
     "pending-identification/file": (
@@ -89,7 +97,7 @@ RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
         "Part of a file matches code in the FossID knowledge base and needs identification. "
         + _PENDING_TODO,
     ),
-    "policy-warning/files": (
+    POLICY_FILES_RULE: (
         "Identified files with policy warnings",
         "Files identified in Workbench trigger a license policy rule. Review them in Workbench's "
         "Identified tab, which shows the rule each one triggers.",

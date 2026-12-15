@@ -12,9 +12,9 @@ See proposal.md and the `gate-results` spec (archived change `gate-results-outpu
 |---|---|
 | `--annotate [TARGET]` | `auto` (the default when bare) or a registered annotator name. Choices come from the registry. Opt-in |
 | `--annotation-mode MODE` | `summary` (default) or `detailed`; requires `--annotate` |
-| `--annotate-path PATH` | Output file for annotators that write one in the chosen mode; requires `--annotate` |
+| `--annotation-file-path PATH` | Output file for annotators that write one in the chosen mode; requires `--annotate` |
 
-With `--annotate` and no save path, the JSON goes to `fossid-gate-results.json` in the working directory, written before the annotator runs so it exists for debugging when the annotator fails. A named target runs outside its CI too (`--annotate github` prints the commands locally), which keeps annotators testable. The handler builds the model once; a JSON write error still runs the annotator on it.
+A target writes only its own output. One path option therefore covers every target, and `--annotate json` replaces `--gate-result-save-path`. What that gives up is the JSON next to a CI's annotations from one run; GitHub's job summary lists every finding instead. `json` and `sarif` (`services/annotators/files.py`) are file targets for other tools: never detected, only named. `--annotate json --annotation-mode detailed` is how to get the JSON with top matches and no annotations. A named target runs outside its CI too (`--annotate github` prints the commands locally), which keeps annotators testable.
 
 ### 2. Annotation modes
 
@@ -26,7 +26,7 @@ The modes say what the user wants to see, not how an SCM draws it; each annotato
 | `detailed` | Every finding, with its file, lines and top match | Plus top matches (up to 100 files) |
 | `diff` (`annotation-diff-mode`) | Gate summaries, plus findings in the files the change touches | Lookups for those files only |
 
-`summary` is JT's fast report (PR #53) under a name that says what it is for: summaries need nothing beyond the gates' reads, so the builder skips the lookups (`look_up=False`). `--gate-result-save-path` without `--annotate` keeps looking them up, as before. The JSON has the same shape in every mode; `top_matches_looked_up` is 0 when they were skipped.
+`summary` is JT's fast report (PR #53) under a name that says what it is for: summaries need nothing beyond the gates' reads, so the builder skips the lookups (`look_up=False`). The mode alone decides the lookups. The JSON has the same shape in every mode; `top_matches_looked_up` is 0 when they were skipped.
 
 ### 3. Gate summaries in the model
 
@@ -48,11 +48,11 @@ One per gate with findings, in gate order: `::<level> title=FossID: <Gate>[ gate
 
 ### 5. Step summary
 
-When `GITHUB_STEP_SUMMARY` is set, the annotator appends markdown in both modes: the overall result with a link to the scan, a table of the four gates, and a table of every finding (whether it fails the job, risk, title and summary, location, Workbench link). GitHub refuses a step summary over 1 MiB, so rows stop before `SUMMARY_MAX_BYTES = 1,000,000` with a line pointing to the gate results JSON.
+When `GITHUB_STEP_SUMMARY` is set, the annotator appends markdown in both modes: the overall result with a link to the scan, a table of the four gates, and a table of every finding (whether it fails the job, risk, title and summary, location, Workbench link). GitHub refuses a step summary over 1 MiB, so rows stop before `SUMMARY_MAX_BYTES = 1,000,000` with a line pointing to Workbench.
 
 ### 6. SARIF in `detailed` mode
 
-GitHub shows at most 10 inline annotations per level per step, too few for every finding, so `detailed` writes SARIF 2.1.0 (`services/annotators/sarif.py`, reusable by other SARIF readers) to `--annotate-path`, default `fossid-gate-results.sarif`, for `github/codeql-action/upload-sarif`. Code scanning then shows the findings without a cap, tracks them across runs and limits pull request alerts to the diff. The gate annotations and step summary are printed as in `summary`.
+GitHub shows at most 10 inline annotations per level per step, too few for every finding, so `detailed` writes SARIF 2.1.0 (`services/annotators/sarif.py`, reusable by other SARIF readers) to `--annotation-file-path`, default `fossid-gate-results.sarif`, for `github/codeql-action/upload-sarif`. Code scanning then shows the findings without a cap, tracks them across runs and limits pull request alerts to the diff. The gate annotations and step summary are printed as in `summary`.
 
 - Only findings with a location become results, since SARIF results need a file; whole-scan findings stay in the gate annotations and step summary.
 - Rules are the used entries of `GateResults.rules` (`shortDescription` its name, `fullDescription` its description, `helpUri`).
@@ -78,5 +78,5 @@ What `summary` mode shows is SCM-neutral, so it lives in `services/annotators/no
 ## Risks / Trade-offs
 
 - [No inline annotations in `summary`] → gate annotations show on the run and checks, not on changed lines; `diff` adds inline ones for the change, and `detailed` puts every file finding in code scanning.
-- [`summary` JSON has no top matches] → pending-file risk is `low` throughout; `--gate-result-save-path` without `--annotate`, or `detailed`, looks them up.
+- [`summary` JSON has no top matches] → pending-file risk is `low` throughout; `detailed` looks them up, and `top_matches_looked_up` tells the two apart.
 - [SARIF needs code scanning] → opt-in; the gate annotations and step summary still work without it.

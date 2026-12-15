@@ -7,7 +7,7 @@ GitLab merge requests show findings from any tool that writes a Code Quality (Co
 ## What Changes
 
 - `--annotate` accepts `gitlab`; `auto` selects it when `GITLAB_CI` is `true`.
-- The GitLab annotator writes a Code Quality report to `--annotate-path` (default `fossid-code-quality.json`) in both `--annotation-mode`s: `summary` (default, PR #53's fast report) has one entry per gate note, `detailed` one per finding. Severity comes from the blocking flag and risk.
+- The GitLab annotator writes a Code Quality report to `--annotation-file-path` (default `fossid-code-quality.json`) in both `--annotation-mode`s: `summary` (default, PR #53's fast report) has one entry per gate note, `detailed` one per finding. Severity comes from the blocking flag and risk.
 
 ## Capabilities
 

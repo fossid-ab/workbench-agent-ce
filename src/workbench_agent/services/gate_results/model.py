@@ -5,7 +5,7 @@ The gate results model: what ``evaluate-gates`` found, independent of any SCM.
 
 ``GateResults`` is built once per run by ``builder.build_gate_results`` and is
 what annotators render. ``to_dict`` gives its JSON shape (``schema_version``
-``"1"``), which ``--gate-result-save-path`` writes for annotators in later CI
+``"1"``), which ``--annotate json`` writes for annotators in later CI
 jobs or other tools.
 
 ``gate-results.schema.json`` (JSON Schema, draft 2020-12) is the contract for
@@ -52,6 +52,14 @@ GATE_POLICY = "policy_warnings"
 GATE_VULNERABILITIES = "vulnerabilities"
 GATE_APPROVALS = "component_approvals"
 GATES = (GATE_PENDING, GATE_POLICY, GATE_VULNERABILITIES, GATE_APPROVALS)
+
+#: What each gate is called where people read it.
+GATE_LABELS = {
+    GATE_PENDING: "Pending files",
+    GATE_POLICY: "Policy warnings",
+    GATE_VULNERABILITIES: "Vulnerabilities",
+    GATE_APPROVALS: "Component approvals",
+}
 
 
 @dataclass

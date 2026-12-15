@@ -7,6 +7,12 @@ An annotator renders ``GateResults`` for one SCM's review UI: a report file the
 CI uploads, commands printed to the job log, or API calls. It never calls
 Workbench, and it never decides whether the job passes.
 
+Each SCM's module stands alone, so a change in its platform's API or report
+format is a change to that module only. It may import this module, ``notes``, a
+format such as ``sarif``, the gate results ``model`` and ``json_output``, never
+another SCM's module, the builder or the handler
+(``tests/unit/services/annotators/test_boundaries.py`` checks this).
+
 What each field means, and how risk and blocking map to an SCM's levels, is in
 ``services/gate_results/schema.md``.
 """
@@ -44,7 +50,7 @@ class Annotator(ABC):
     name: str = ""
     #: The ``MODES`` it supports; the first is used for any other.
     modes: Tuple[str, ...] = (MODE_SUMMARY,)
-    #: The file it writes in a mode when ``--annotate-path`` is not given.
+    #: The file it writes in a mode when ``--annotation-file-path`` is not given.
     default_paths: Dict[str, str] = {}
 
     @classmethod

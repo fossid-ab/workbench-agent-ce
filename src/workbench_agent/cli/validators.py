@@ -80,12 +80,6 @@ def _validate_project_scan_target(args: Namespace, *, scan_required: bool) -> No
                 "use --project-code with --scan-code, or use "
                 "--project-name with --scan-name"
             )
-        if scan_code and not project_code:
-            raise ValidationError(
-                "Cannot use --scan-code without --project-code; "
-                "use --project-code with --scan-code, or use "
-                "--project-name with --scan-name"
-            )
 
     validate_project_scan_target_fields(
         project_name=project_name,
@@ -117,8 +111,8 @@ def _validate_command_specific_args(args: Namespace) -> None:
         _validate_project_scan_target(args, scan_required=True)
     elif command == "evaluate-gates":
         _validate_project_scan_target(args, scan_required=True)
-        if getattr(args, "annotate_path", None) and not getattr(args, "annotate", None):
-            raise ValidationError("--annotate-path needs --annotate")
+        if getattr(args, "annotation_file_path", None) and not getattr(args, "annotate", None):
+            raise ValidationError("--annotation-file-path needs --annotate")
         if getattr(args, "annotation_mode", None) and not getattr(args, "annotate", None):
             raise ValidationError("--annotation-mode needs --annotate")
     elif command == "quick-scan":

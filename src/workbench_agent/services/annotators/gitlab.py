@@ -18,9 +18,7 @@ is resolved goes into its text. The widget shows ``description`` as plain text,
 so it uses ``summary`` texts; ``content.body`` is rendered as markdown.
 """
 
-import json
-import os
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Union
 
 from workbench_agent.services.annotators.base import (
     MODE_DETAILED,
@@ -31,11 +29,11 @@ from workbench_agent.services.annotators.base import (
 from workbench_agent.services.annotators.notes import Note, gate_notes, link_lines
 from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
-    KIND_VULNERABILITY,
     Finding,
     GateResults,
     Link,
 )
+from workbench_agent.services.json_output import write_json
 
 #: GitLab severity by risk, for findings and notes that do not fail the job.
 SEVERITY_BY_RISK = {
@@ -72,41 +70,37 @@ def _location(finding: Finding) -> Dict[str, Any]:
     location = finding.location
     if location is None:
         return _root()
-    path = location.path
-    while path.startswith("./"):
-        path = path[2:]
     lines: Dict[str, int] = {"begin": location.begin_line}
     if location.end_line is not None:
         lines["end"] = location.end_line
-    return {"path": path or ROOT_PATH, "lines": lines}
+    return {"path": location.path, "lines": lines}
+
+
+def _entry(
+    source: Union[Finding, Note], check: str, body: str, location: Dict[str, Any]
+) -> Dict[str, Any]:
+    """A Code Quality entry: the one place that knows its fields."""
+    return {
+        "type": "issue",
+        "check_name": f"fossid-{check}",
+        "description": _description(source.summary, source.links),
+        "content": {"body": body},
+        "categories": ["Security" if source.gate == GATE_VULNERABILITIES else "Compatibility"],
+        "severity": severity(source.blocking, source.risk),
+        "fingerprint": source.id,
+        "location": location,
+    }
 
 
 def finding_entry(finding: Finding) -> Dict[str, Any]:
     """The ``detailed`` entry for one finding."""
-    return {
-        "type": "issue",
-        "check_name": f"fossid-{finding.kind}",
-        "description": _description(finding.summary, finding.links),
-        "content": {"body": finding.message},
-        "categories": ["Security" if finding.kind == KIND_VULNERABILITY else "Compatibility"],
-        "severity": severity(finding.blocking, finding.risk),
-        "fingerprint": finding.id,
-        "location": _location(finding),
-    }
+    return _entry(finding, finding.kind, finding.message, _location(finding))
 
 
 def note_entry(note: Note) -> Dict[str, Any]:
     """The ``summary`` entry for one gate note, at the repository root."""
-    return {
-        "type": "issue",
-        "check_name": f"fossid-{note.gate}",
-        "description": _description(note.summary, note.links),
-        "content": {"body": "\n\n".join([note.summary, *link_lines(note.links)])},
-        "categories": ["Security" if note.gate == GATE_VULNERABILITIES else "Compatibility"],
-        "severity": severity(note.blocking, note.risk),
-        "fingerprint": note.id,
-        "location": _root(),
-    }
+    body = "\n\n".join([note.summary, *link_lines(note.links)])
+    return _entry(note, note.gate, body, _root())
 
 
 def report(results: GateResults, mode: str = MODE_SUMMARY) -> List[Dict[str, Any]]:
@@ -134,14 +128,9 @@ class GitLabAnnotator(Annotator):
         env: Mapping[str, str],
         mode: str = MODE_SUMMARY,
     ) -> AnnotationOutcome:
-        target = path or self.default_paths[mode if mode in self.modes else MODE_SUMMARY]
+        target = path or DEFAULT_PATH
         entries = report(results, mode)
-        if os.path.dirname(target):
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-        # UTF-8 without a byte-order mark: GitLab does not parse a report that starts with one.
-        with open(target, "w", encoding="utf-8") as handle:
-            json.dump(entries, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
+        write_json(target, entries)
         return AnnotationOutcome(annotated=len(entries), path=target)
 
 

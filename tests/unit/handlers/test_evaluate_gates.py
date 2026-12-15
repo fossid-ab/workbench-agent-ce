@@ -10,8 +10,8 @@ from workbench_agent.api.services.component_approval_service import ScanApproval
 from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.handlers.evaluate_gates import (
     VEX_SUPPRESSING_STATES,
-    GateResult,
-    GateResults,
+    GateCheck,
+    GateChecks,
     _check_approvals_gate,
     _check_vulnerabilities_gate,
     _print_gate_summary,
@@ -185,27 +185,27 @@ def _summary(vulns, threshold="high"):
     params = argparse.Namespace(
         fail_on_pending=False, fail_on_policy=False, fail_on_vuln_severity=threshold
     )
-    other = GateResult(passed=True, count=0, message="")
-    _print_gate_summary(params, GateResults(other, other, vulns, other))
+    other = GateCheck(passed=True, count=0, message="")
+    _print_gate_summary(params, GateChecks(other, other, vulns, other))
 
 
 @pytest.mark.unit
 class TestGateSummary:
     def test_gate_line_shows_counted_and_suppressed(self, capsys):
-        _summary(GateResult(passed=True, count=4, message="", suppressed=2))
+        _summary(GateCheck(passed=True, count=4, message="", suppressed=2))
         assert (
             "Vulnerability Gate: ✅ PASSED (Threshold: HIGH; 4 counted, 2 suppressed by VEX)"
             in (capsys.readouterr().out)
         )
 
     def test_gate_line_without_vex(self, capsys):
-        _summary(GateResult(passed=False, count=3, message=""))
+        _summary(GateCheck(passed=False, count=3, message=""))
         assert (
             "Vulnerability Gate: ❌ FAILED (Threshold: HIGH; 3 counted)" in capsys.readouterr().out
         )
 
     def test_informational_line_shows_suppressed(self, capsys):
-        _summary(GateResult(passed=True, count=1, message="", suppressed=2), threshold=None)
+        _summary(GateCheck(passed=True, count=1, message="", suppressed=2), threshold=None)
         assert "Vulnerabilities: 1, 2 suppressed by VEX ⚠️" in capsys.readouterr().out
 
 
@@ -341,14 +341,14 @@ class TestApprovalsGate:
             fail_on_vuln_severity=None,
             fail_on_approval_status=["rejected"],
         )
-        other = GateResult(passed=True, count=0, message="")
-        approvals = GateResult(
+        other = GateCheck(passed=True, count=0, message="")
+        approvals = GateCheck(
             passed=False,
             count=2,
             message="",
             by_status={"approved": 1, "pending": 0, "rejected": 1, "not_requested": 0},
         )
-        _print_gate_summary(params, GateResults(other, other, other, approvals))
+        _print_gate_summary(params, GateChecks(other, other, other, approvals))
         assert (
             "Component Approvals Gate: ❌ FAILED (Fail on: rejected; 1 approved, 1 rejected)"
             in capsys.readouterr().out
@@ -361,9 +361,9 @@ class TestApprovalsGate:
             fail_on_vuln_severity=None,
             fail_on_approval_status=None,
         )
-        other = GateResult(passed=True, count=0, message="")
-        errored = GateResult(passed=True, count=0, message="", errored=True)
-        _print_gate_summary(params, GateResults(other, other, other, errored))
+        other = GateCheck(passed=True, count=0, message="")
+        errored = GateCheck(passed=True, count=0, message="", errored=True)
+        _print_gate_summary(params, GateChecks(other, other, other, errored))
         assert "Component Approvals: check failed ⚠️" in capsys.readouterr().out
 
 
@@ -372,9 +372,9 @@ def _next_steps(fail_on, by_status, request=False, passed=False):
     links.project_scans = {"url": "https://wb/nui/project/9/scans/active", "message": "Request"}
     links.project_components = {"url": "https://wb/nui/project/9/components", "message": "Review"}
     params = argparse.Namespace(fail_on_approval_status=fail_on, request_approvals=request)
-    ok = GateResult(passed=True, count=0, message="")
-    approvals = GateResult(passed=passed, count=1, message="", by_status=by_status)
-    _print_next_steps(links, params, GateResults(ok, ok, ok, approvals))
+    ok = GateCheck(passed=True, count=0, message="")
+    approvals = GateCheck(passed=passed, count=1, message="", by_status=by_status)
+    _print_next_steps(links, params, GateChecks(ok, ok, ok, approvals))
 
 
 @pytest.mark.unit

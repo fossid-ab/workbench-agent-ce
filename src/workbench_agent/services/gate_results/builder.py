@@ -3,28 +3,26 @@
 """
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
 
-The gates' own reads come in as ``GateRead`` values. The only extra Workbench
-calls, optional and degrading quietly, are the top KB match lookups in
-``lookups``.
+The gates' own reads come in as ``GateRead`` values and the top KB matches, when
+looked up, as ``TopMatches``. The builder makes no Workbench calls itself.
 """
 
-import json
 import logging
-import os
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from workbench_agent import __version__
 from workbench_agent.api.services.component_approval_service import approval_status
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.lookups import (
     MatchLookup,
-    look_up_top_matches,
+    TopMatches,
 )
 from workbench_agent.services.gate_results.lookups import row_text as _text
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
+    GATE_LABELS,
     GATE_PENDING,
     GATE_POLICY,
     GATE_VULNERABILITIES,
@@ -48,20 +46,10 @@ from workbench_agent.services.gate_results.model import (
 )
 from workbench_agent.services.gate_results.paths import repository_path
 
-if TYPE_CHECKING:
-    from workbench_agent.api import WorkbenchClient
-
 logger = logging.getLogger("workbench-agent")
 
 #: Components written into a grouped finding's message; all are in its details.
 COMPONENT_MESSAGE_LIMIT = 20
-
-GATE_LABELS = {
-    GATE_PENDING: "pending files",
-    GATE_POLICY: "policy warnings",
-    GATE_VULNERABILITIES: "vulnerabilities",
-    GATE_APPROVALS: "component approvals",
-}
 
 
 @dataclass
@@ -347,7 +335,7 @@ def _cve(row: Dict[str, Any], suppressed: bool) -> Dict[str, Any]:
         "vector": _text(row, "vector_string"),
         "epss_score": _as_float(row.get("epss_score")),
         "kev": str(row.get("has_kev") or "").strip().lower() in ("1", "true"),
-        "vex_state": str(row.get("vuln_exp_status") or "").strip().lower(),
+        "vex_state": rules.vex_state(row),
         "suppressed": suppressed,
     }
 
@@ -573,7 +561,7 @@ def _approval_findings(
 
 
 def _check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Finding:
-    label = GATE_LABELS[gate]
+    label = GATE_LABELS[gate].lower()
     links = [link for link in (_links_attr(workbench_links, "scan"),) if link]
     lines = [
         f"FossID could not read the scan's {label}, so they are not in this report.",
@@ -610,7 +598,7 @@ GATE_LINKS = {
 #: Workbench tab where they are reviewed, with its label.
 POLICY_SOURCES = {
     "files": (
-        "policy-warning/files",
+        rules.POLICY_FILES_RULE,
         ("identified file has", "identified files have"),
         "identified",
         "Review policy warnings in identified files",
@@ -702,25 +690,22 @@ def build_gate_results(
     project: Target,
     scan: Target,
     overall_passed: bool,
-    client: Optional["WorkbenchClient"] = None,
+    top_matches: Optional[TopMatches] = None,
     workbench_links: Any = None,
     workbench_url: str = "",
     workbench_version: str = "",
     source_root: Optional[str] = None,
-    look_up: bool = True,
     now: Optional[datetime] = None,
 ) -> GateResults:
     """
     ``GateResults`` for one run. ``reads`` holds a ``GateRead`` per gate name.
 
-    With ``client`` and ``look_up``, pending files get their top KB match looked
-    up; otherwise no extra call is made, and the gates' own reads are all that
-    is used.
-    ``source_root`` (default: the working directory) is where the scanned files
-    are read to place snippet matches on their lines.
+    ``top_matches`` (see ``lookups``) adds each pending file's best KB match;
+    without it, the gates' own reads are all that is used.
+    ``source_root`` (default: the working directory) is the checkout that file
+    paths are made relative to.
     """
-    if not look_up:
-        client = None
+    matches = top_matches or TopMatches()
     findings: List[Finding] = []
     entries: Dict[str, GateEntry] = {}
     for gate in GATES:
@@ -733,19 +718,10 @@ def build_gate_results(
 
     pending = reads[GATE_PENDING]
     if pending.status == STATUS_OK:
-        lookups: Dict[str, MatchLookup] = {}
-        looked_up = 0
-        if client is not None and pending.items:
-            lookups, looked_up, failed = look_up_top_matches(
-                client, scan.code, pending.items, source_root
-            )
-            if failed:
-                print(
-                    f"⚠️ Warning: KB matches could not be fetched for {failed} pending "
-                    "file(s); they are reported without a top match."
-                )
-        entries[GATE_PENDING].top_matches_looked_up = looked_up
-        findings += _pending_findings(pending.items, lookups, options, workbench_links, source_root)
+        entries[GATE_PENDING].top_matches_looked_up = matches.looked_up
+        findings += _pending_findings(
+            pending.items, matches.by_path, options, workbench_links, source_root
+        )
 
     policy = reads[GATE_POLICY]
     if policy.status == STATUS_OK and policy.count > 0:
@@ -783,13 +759,3 @@ def _with_url(target: Target, workbench_links: Any, link_name: str) -> Target:
         return target
     link = _links_attr(workbench_links, link_name)
     return replace(target, url=link.url) if link else target
-
-
-def write_gate_results(results: GateResults, path: str) -> None:
-    """Write the results as JSON to ``path``, creating its directory. Raises ``OSError``."""
-    directory = os.path.dirname(path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump(results.to_dict(), handle, indent=2, ensure_ascii=False)
-        handle.write("\n")

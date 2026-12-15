@@ -221,11 +221,6 @@ def test_snippet_keeps_its_lines_and_a_file_its_first_line():
     }
 
 
-def test_path_never_starts_with_dot_slash():
-    entry = gitlab.finding_entry(_finding(location=Location("./src/a.c")))
-    assert entry["location"]["path"] == "src/a.c"
-
-
 def test_whole_scan_findings_go_at_the_root_including_both_policy_sources():
     results = _example()
     entries = gitlab.report(results, "detailed")
@@ -341,3 +336,11 @@ def test_text_is_utf8_without_escapes(tmp_path):
     finding = _finding(summary="Lines 2–3 match zlib.")
     GitLabAnnotator().write(_results([finding]), str(path), {}, "detailed")
     assert "Lines 2–3" in path.read_text(encoding="utf-8")
+
+
+def test_unreadable_vulnerabilities_are_security_in_both_modes():
+    error = _finding(kind="check_error", gate="vulnerabilities", location=None)
+    results = _results([error])
+    for mode in ("summary", "detailed"):
+        (entry,) = gitlab.report(results, mode)
+        assert entry["categories"] == ["Security"]

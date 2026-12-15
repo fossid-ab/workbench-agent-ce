@@ -280,7 +280,7 @@ def test_step_summary_stays_under_githubs_limit(monkeypatch):
     findings = [_finding(title=f"finding {i}", summary="x" * 100) for i in range(50)]
     text = github.step_summary(_results(findings))
     assert len(text.encode("utf-8")) <= 2000 + 100
-    assert "more findings: see the gate results JSON." in text
+    assert "more findings: see them in Workbench." in text
 
 
 def test_every_gate_link_is_listed():
@@ -332,12 +332,16 @@ def test_policy_gets_one_annotation_per_source_files_first(capsys):
 
     assert lines[0].startswith("::warning title=FossID%3A Pending files::")
     assert lines[1:] == [
-        "::error title=FossID%3A Identified files with policy warnings"
-        "::51 identified files have policy warnings."
-        "%0AReview policy warnings in files: https://wb/files",
-        "::error title=FossID%3A Dependencies with policy warnings"
-        "::522 dependencies have policy warnings."
-        "%0AReview policy warnings in dependencies: https://wb/dependencies",
+        (
+            "::error title=FossID%3A Identified files with policy warnings"
+            "::51 identified files have policy warnings."
+            "%0AReview policy warnings in files: https://wb/files"
+        ),
+        (
+            "::error title=FossID%3A Dependencies with policy warnings"
+            "::522 dependencies have policy warnings."
+            "%0AReview policy warnings in dependencies: https://wb/dependencies"
+        ),
     ]
 
 

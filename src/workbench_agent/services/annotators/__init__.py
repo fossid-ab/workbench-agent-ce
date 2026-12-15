@@ -2,7 +2,8 @@
 SCM annotators for gate results.
 
 ``ANNOTATORS`` lists the annotator classes in detection order: ``auto`` picks
-the first whose ``detect`` is true. Adding an SCM is a new module here and an
+the first whose ``detect`` is true, never a file target (``files``: ``json`` and
+``sarif``), which is only run by name. Adding an SCM is a new module here and an
 entry in that list. ``notes`` is what ``summary`` mode shows, shared by every
 annotator. ``resolve_annotator`` and ``run_annotator`` are what
 ``evaluate-gates --annotate`` calls: no CI detected, or an annotator error, only
@@ -19,13 +20,19 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
+from workbench_agent.services.annotators.files import JsonAnnotator, SarifAnnotator
 from workbench_agent.services.annotators.github import GitHubAnnotator
 from workbench_agent.services.annotators.gitlab import GitLabAnnotator
 from workbench_agent.services.gate_results.model import GateResults
 
 logger = logging.getLogger("workbench-agent")
 
-ANNOTATORS: List[Type[Annotator]] = [GitHubAnnotator, GitLabAnnotator]
+ANNOTATORS: List[Type[Annotator]] = [
+    GitHubAnnotator,
+    GitLabAnnotator,
+    JsonAnnotator,
+    SarifAnnotator,
+]
 
 
 def annotator_names() -> List[str]:
@@ -101,6 +108,8 @@ __all__ = [
     "Annotator",
     "GitHubAnnotator",
     "GitLabAnnotator",
+    "JsonAnnotator",
+    "SarifAnnotator",
     "annotator_names",
     "detect_annotator",
     "get_annotator",

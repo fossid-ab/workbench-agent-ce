@@ -6,6 +6,7 @@ from argparse import RawTextHelpFormatter
 from workbench_agent import __version__
 from workbench_agent.services.annotators import MODES as ANNOTATION_MODES
 from workbench_agent.services.annotators import annotator_names
+from workbench_agent.services.gate_results.rules import VULN_SEVERITIES
 
 #: Statuses ``--fail-on-approval-status`` accepts. ``approved`` is not one.
 GATEABLE_APPROVAL_STATUSES = ("pending", "rejected", "not_requested")
@@ -519,7 +520,7 @@ Examples:
 
   # Also save what the gates found as JSON
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
-      --fail-on-pending --gate-result-save-path fossid-gate-results.json
+      --fail-on-pending --annotate json --annotation-mode detailed
 
   # Annotate the pull or merge request with what the gates found (CI
   # detected automatically: GitHub Actions or GitLab CI)
@@ -530,7 +531,7 @@ Examples:
     evaluate_gates_parser.add_argument(
         "--fail-on-vuln-severity",
         help="Fail if vulnerabilities of this severity OR HIGHER are found.",
-        choices=["critical", "high", "medium", "low"],
+        choices=list(VULN_SEVERITIES),
         default=None,
         metavar="SEVERITY",
     )
@@ -576,20 +577,12 @@ Examples:
     )
 
     evaluate_gates_parser.add_argument(
-        "--gate-result-save-path",
-        help=(
-            "Write what the gates found (pending files, policy warnings, vulnerabilities, "
-            "component approvals) as JSON to PATH, whether the gates pass or fail."
-        ),
-        metavar="PATH",
-    )
-    evaluate_gates_parser.add_argument(
         "--annotate",
         help=(
-            "Show what the gates found in the CI's review UI. Bare or 'auto': detect the "
-            f"CI from its environment. Or name one: {', '.join(annotator_names())}. "
-            "Also writes the gate results JSON (to --gate-result-save-path, or "
-            "fossid-gate-results.json). Never changes the gate result."
+            "Show what the gates found in the CI's review UI, or write it to a file. Bare or "
+            "'auto': detect the CI from its environment. Or name a target: "
+            f"{', '.join(annotator_names())}. 'json' and 'sarif' write a file for other "
+            "tools. Never changes the gate result."
         ),
         nargs="?",
         const="auto",
@@ -598,8 +591,11 @@ Examples:
         metavar="TARGET",
     )
     evaluate_gates_parser.add_argument(
-        "--annotate-path",
-        help="Output file of an annotator that writes one. Needs --annotate.",
+        "--annotation-file-path",
+        help=(
+            "Where the target writes its file, if it writes one: the JSON, the SARIF or the "
+            "GitLab Code Quality report. Needs --annotate."
+        ),
         metavar="PATH",
     )
     evaluate_gates_parser.add_argument(
@@ -608,7 +604,8 @@ Examples:
             "What the annotations show. 'summary' (default): one per gate, and policy "
             "warnings per source, with no Workbench calls beyond the gates' own. "
             "'detailed': every finding with its file and lines (on GitHub, a SARIF file "
-            "for code scanning; on GitLab, a Code Quality entry each). Needs --annotate."
+            "for code scanning; on GitLab, a Code Quality entry each; with 'json', each "
+            "pending file's top match). 'sarif' is always detailed. Needs --annotate."
         ),
         choices=list(ANNOTATION_MODES),
         default=None,

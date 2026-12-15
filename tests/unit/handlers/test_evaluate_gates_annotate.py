@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 from test_evaluate_gates_results import GLOBAL, TARGETS, _client, _params  # noqa: F401
 
+from workbench_agent.api.exceptions import ApiError
 from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.cli.validators import validate_parsed_args
 from workbench_agent.exceptions import ValidationError
@@ -33,7 +34,7 @@ def no_ci(monkeypatch):
 
 def _annotate_params(target, **overrides):
     overrides.setdefault("annotation_mode", None)
-    return _params(annotate=target, annotate_path=None, **overrides)
+    return _params(annotate=target, annotation_file_path=None, **overrides)
 
 
 def test_bare_flag_in_github_actions_annotates(tmp_path, monkeypatch, capsys):
@@ -52,21 +53,7 @@ def test_bare_flag_in_github_actions_annotates(tmp_path, monkeypatch, capsys):
     )
     assert "Annotations (github): 1 annotation, written to " in out
     assert "## FossID gate results" in summary.read_text()
-    data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
-    assert data["findings"][0]["location"]["path"] == "src/a.c"
-
-
-def test_results_written_before_the_annotator_runs(tmp_path, monkeypatch, no_ci):
-    monkeypatch.chdir(tmp_path)
-    seen = []
-
-    def write(self, results, path, env, mode):
-        seen.append((tmp_path / "fossid-gate-results.json").exists())
-        return _outcome()
-
-    with patch.object(GitHubAnnotator, "write", write):
-        handle_evaluate_gates(_client(), _annotate_params("github"))
-    assert seen == [True]
+    assert "src/a.c" in summary.read_text()
 
 
 def _outcome():
@@ -92,7 +79,7 @@ def test_no_ci_detected_warns_and_keeps_the_result(tmp_path, monkeypatch, no_ci,
     assert passed is True
     assert "No annotations: no supported CI detected" in out
     assert "::" not in out
-    assert (tmp_path / "fossid-gate-results.json").exists()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_annotator_error_warns_and_keeps_the_result(tmp_path, monkeypatch, no_ci, capsys):
@@ -101,19 +88,6 @@ def test_annotator_error_warns_and_keeps_the_result(tmp_path, monkeypatch, no_ci
         passed = handle_evaluate_gates(_client(), _annotate_params("github"))
     assert passed is False
     assert "Warning: github annotations failed: boom" in capsys.readouterr().out
-
-
-def test_unwritable_results_path_still_annotates(tmp_path, monkeypatch, no_ci, capsys):
-    blocker = tmp_path / "file"
-    blocker.write_text("")
-    params = _annotate_params("github", gate_result_save_path=str(blocker / "r.json"))
-
-    passed = handle_evaluate_gates(_client(), params)
-
-    out = capsys.readouterr().out
-    assert passed is False
-    assert "Warning: Gate results not written to" in out
-    assert "::error title=FossID%3A Pending files gate failed::" in out
 
 
 def test_annotate_does_not_change_the_gate_output(tmp_path, monkeypatch, no_ci, capsys):
@@ -131,7 +105,7 @@ def _parse(*extra):
 def test_bare_annotate_means_auto():
     args = _parse("--annotate")
     assert args.annotate == "auto"
-    assert args.annotate_path is None
+    assert args.annotation_file_path is None
 
 
 def test_named_annotate_target():
@@ -148,9 +122,9 @@ def test_unknown_annotate_target_is_a_usage_error():
     assert exit_info.value.code == 2
 
 
-def test_annotate_path_needs_annotate():
-    with pytest.raises(ValidationError, match="--annotate-path needs --annotate"):
-        validate_parsed_args(_parse("--annotate-path", "out.json"))
+def test_annotation_file_path_needs_annotate():
+    with pytest.raises(ValidationError, match="--annotation-file-path needs --annotate"):
+        validate_parsed_args(_parse("--annotation-file-path", "out.json"))
 
 
 def test_annotation_mode_needs_annotate():
@@ -173,9 +147,6 @@ def test_summary_mode_makes_no_extra_workbench_calls(tmp_path, monkeypatch, no_c
     client = _client()
     handle_evaluate_gates(client, _annotate_params("github"))
     client.identification.get_matches.assert_not_called()
-    data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
-    assert data["gates"]["pending_files"]["top_matches_looked_up"] == 0
-    assert data["gates"]["pending_files"]["summary"] == "1 file is pending identification."
 
 
 def test_detailed_mode_looks_up_matches_and_writes_sarif(tmp_path, monkeypatch, no_ci, capsys):
@@ -193,11 +164,21 @@ def test_detailed_mode_looks_up_matches_and_writes_sarif(tmp_path, monkeypatch, 
     assert "written to fossid-gate-results.sarif" in capsys.readouterr().out
 
 
-def test_gate_results_alone_still_look_up_matches(tmp_path, monkeypatch):
+def test_failed_lookups_warn_and_keep_the_finding(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     client = _client()
-    handle_evaluate_gates(client, _params(gate_result_save_path="r.json"))
-    client.identification.get_matches.assert_called()
+    client.identification.get_matches.side_effect = ApiError("boom")
+    handle_evaluate_gates(client, _annotate_params("json", annotation_mode="detailed"))
+    assert "could not be fetched for 1 pending file" in capsys.readouterr().out
+    assert len(json.loads((tmp_path / "fossid-gate-results.json").read_text())["findings"]) == 1
+
+
+def test_unreadable_pending_files_are_not_looked_up(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.identification.get_pending_files.side_effect = ApiError("boom")
+    handle_evaluate_gates(client, _annotate_params("json", annotation_mode="detailed"))
+    client.identification.get_matches.assert_not_called()
 
 
 def test_unsupported_mode_falls_back_with_a_warning(tmp_path, monkeypatch, no_ci, capsys):
@@ -225,7 +206,7 @@ def test_policy_counter_split_reaches_the_gate_results(tmp_path, monkeypatch, no
         "identified_files_with_warnings": 51,
         "dependencies_with_warnings": 522,
     }
-    handle_evaluate_gates(client, _annotate_params("github"))
+    handle_evaluate_gates(client, _annotate_params("json"))
     gate = json.loads((tmp_path / "fossid-gate-results.json").read_text())["gates"]
     assert gate["policy_warnings"]["summary"] == (
         "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
@@ -241,7 +222,7 @@ def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_c
         passed = handle_evaluate_gates(_client(), _annotate_params("github"))
     out = capsys.readouterr().out
     assert passed is False
-    assert "Gate results not written, and no annotations (fossid-gate-results.json): boom" in out
+    assert "No annotations: gate results not built: boom" in out
     assert "::" not in out
 
 
@@ -283,18 +264,18 @@ def test_bare_flag_in_gitlab_ci_writes_code_quality(tmp_path, monkeypatch, no_ci
     assert entry["severity"] == "blocker"
     assert entry["location"] == {"path": ".", "lines": {"begin": 1}}
     assert entry["description"].startswith("1 file is pending identification.")
-    assert (tmp_path / "fossid-gate-results.json").exists()
+    assert not (tmp_path / "fossid-gate-results.json").exists()
     client.identification.get_matches.assert_not_called()
     assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (
         capsys.readouterr().out
     )
 
 
-def test_gitlab_target_with_annotate_path(tmp_path, monkeypatch, no_ci):
+def test_gitlab_target_with_annotation_file_path(tmp_path, monkeypatch, no_ci):
     monkeypatch.chdir(tmp_path)
 
     handle_evaluate_gates(
-        _client(), _params(annotate="gitlab", annotate_path="cq.json", annotation_mode=None)
+        _client(), _params(annotate="gitlab", annotation_file_path="cq.json", annotation_mode=None)
     )
 
     assert len(json.loads((tmp_path / "cq.json").read_text())) == 1
@@ -307,14 +288,15 @@ def test_gitlab_detailed_mode_looks_up_matches_and_writes_findings(
     monkeypatch.chdir(tmp_path)
     client = _client()
 
-    handle_evaluate_gates(client, _annotate_params("gitlab", annotation_mode="detailed"))
+    handle_evaluate_gates(
+        client,
+        _annotate_params("gitlab", annotation_mode="detailed"),
+    )
 
     client.identification.get_matches.assert_called()
     (entry,) = json.loads((tmp_path / "fossid-code-quality.json").read_text())
-    results = json.loads((tmp_path / "fossid-gate-results.json").read_text())
     assert entry["check_name"] == "fossid-pending_identification"
     assert entry["location"]["path"] == "src/a.c"
-    assert entry["fingerprint"] == results["findings"][0]["id"]
     assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (
         capsys.readouterr().out
     )
@@ -326,3 +308,47 @@ def test_gitlab_annotator_error_keeps_the_result(tmp_path, monkeypatch, no_ci, c
         passed = handle_evaluate_gates(_client(), _annotate_params("gitlab"))
     assert passed is False
     assert "Warning: gitlab annotations failed: read-only" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------ file targets
+
+MATCH = {"7": {"artifact": "zlib", "version": "1.3", "match_type": "file"}}
+
+
+@pytest.mark.parametrize("mode, looked_up", [(None, 0), ("summary", 0), ("detailed", 1)])
+def test_json_target_writes_the_gate_results_in_the_mode(
+    tmp_path, monkeypatch, no_ci, mode, looked_up
+):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.identification.get_matches.return_value = MATCH
+
+    passed = handle_evaluate_gates(client, _annotate_params("json", annotation_mode=mode))
+
+    assert passed is False
+    assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.json"]
+    data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
+    assert data["gates"]["pending_files"]["top_matches_looked_up"] == looked_up
+    assert ("top_match" in data["findings"][0]["details"]) is bool(looked_up)
+
+
+def test_sarif_target_is_detailed_and_writes_only_sarif(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.policy.get_policy_warnings.return_value = {"policy_warnings_total": 2}
+
+    handle_evaluate_gates(client, _annotate_params("sarif"))
+
+    client.identification.get_matches.assert_called()
+    assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.sarif"]
+    sarif = json.loads((tmp_path / "fossid-gate-results.sarif").read_text())
+    assert len(sarif["runs"][0]["results"]) == 1
+    out = capsys.readouterr().out
+    assert "1 without a file left out" in out
+    assert "annotation mode" not in out
+
+
+def test_annotating_writes_no_json_next_to_it(tmp_path, monkeypatch, no_ci):
+    monkeypatch.chdir(tmp_path)
+    handle_evaluate_gates(_client(), _annotate_params("github", annotation_mode="detailed"))
+    assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.sarif"]

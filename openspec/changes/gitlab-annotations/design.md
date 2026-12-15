@@ -2,13 +2,13 @@
 
 ## Context
 
-See proposal.md, `gate-results` (the model and the risk and blocking rules) and `github-annotations` (`--annotate`, `--annotate-path`, `--annotation-mode`, the annotator interface with `modes` and `default_paths`, gate notes, the default JSON path and failure handling).
+See proposal.md, `gate-results` (the model and the risk and blocking rules) and `github-annotations` (`--annotate`, `--annotation-file-path`, `--annotation-mode`, the annotator interface with `modes` and `default_paths`, gate notes, the default JSON path and failure handling).
 
 ## Decisions
 
 ### 1. GitLab annotator
 
-Detects `GITLAB_CI == "true"`, registered after GitHub. Writes a CodeClimate JSON array to `--annotate-path` (default `fossid-code-quality.json`). Per finding: `type` `issue`, `check_name` `fossid-<kind>`, `fingerprint` = finding `id`, `description` = the finding's plain-text `summary` plus the Workbench link (the merge request widget shows it as plain text), `content.body` = message, `categories` `["Security"]` for vulnerabilities and `["Compatibility"]` otherwise, `location.path`, `location.lines.begin` and, when the finding has an end line (a snippet), `location.lines.end` (a `null` location uses `.` line 1, which GitLab links to the repository's file list).
+Detects `GITLAB_CI == "true"`, registered after GitHub. Writes a CodeClimate JSON array to `--annotation-file-path` (default `fossid-code-quality.json`). Per finding: `type` `issue`, `check_name` `fossid-<kind>`, `fingerprint` = finding `id`, `description` = the finding's plain-text `summary` plus the Workbench link (the merge request widget shows it as plain text), `content.body` = message, `categories` `["Security"]` for vulnerabilities and `["Compatibility"]` otherwise, `location.path`, `location.lines.begin` and, when the finding has an end line (a snippet), `location.lines.end` (a `null` location uses `.` line 1, which GitLab links to the repository's file list).
 
 | Finding | GitLab severity |
 |---|---|

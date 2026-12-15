@@ -8,8 +8,8 @@ GitHub Actions turns workflow commands printed to the job log (`::error title=â€
 
 - New opt-in `--annotate [auto|github]`. A bare `--annotate` means `auto`, which runs the first registered annotator whose CI is detected; `auto` selects GitHub when `GITHUB_ACTIONS` is `true`. Without `--annotate`, nothing is annotated.
 - New `--annotation-mode {summary,detailed}`, default `summary`: one annotation per gate, from the gates' own reads with no extra Workbench calls; or every finding with its file and lines, with top-match lookups. `annotation-diff-mode` adds `diff` as a third mode.
-- With `--annotate` and no `--gate-result-save-path`, the gate results JSON is still written, to `fossid-gate-results.json`.
-- New `--annotate-path PATH` sets the output file of annotators that write one.
+- `--annotate json` and `--annotate sarif` write the results to a file for other tools. A target writes only its own output. `--annotate json` replaces `--gate-result-save-path`.
+- New `--annotation-file-path PATH` sets the output file of annotators that write one.
 - The gate results gain a `gate` per finding and a `summary` and `links` per gate, so every annotator can show one annotation per gate the same way.
 - The GitHub annotator prints one workflow command per gate with findings (an `error` when the gate fails the job, else a `warning`) and appends the gate results and every finding to the step summary. In `detailed` mode it also writes SARIF of every finding with a file, for code scanning.
 - Annotation never changes the gate result or exit code: no CI detected or an annotator error prints a warning.
@@ -22,7 +22,7 @@ GitHub Actions turns workflow commands printed to the job log (`::error title=â€
 
 ### Modified Capabilities
 
-- `evaluate-gates-command`: the `--annotate`, `--annotate-path` and `--annotation-mode` options.
+- `evaluate-gates-command`: the `--annotate`, `--annotation-file-path` and `--annotation-mode` options.
 - `gate-results`: the finding's `gate`, and the gate's `summary` and `links`.
 
 ## Non-goals

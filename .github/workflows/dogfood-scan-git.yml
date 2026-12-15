@@ -4,8 +4,7 @@
 # The second uses evaluate-gates to fail on Pending IDs, Policy Warnings or
 # high vulnerabilities, in detailed annotation mode: one annotation per gate,
 # a job summary of every finding, and a SARIF file of every finding with a
-# file, uploaded to code scanning (category fossid-workbench). The gate
-# results JSON is kept as an artifact.
+# file, uploaded to code scanning (category fossid-workbench).
 #
 # Pull request workflows use summary mode until diff mode lands.
 #
@@ -93,11 +92,3 @@ jobs:
       with:
         sarif_file: fossid-gate-results.sarif
         category: fossid-workbench
-
-    - name: Upload Gate Results
-      if: always()
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      with:
-        name: fossid-gate-results
-        path: fossid-gate-results.json
-        if-no-files-found: ignore
