@@ -9,8 +9,15 @@
 - **WHEN** `--annotate github` is given and `GITHUB_ACTIONS` is unset
 - **THEN** the workflow commands are printed
 
+### Requirement: Gate notes
+`summary` mode SHALL show the same gate notes in every SCM: one per gate with findings, in gate order, except policy warnings, one per source finding (identified files first). A gate that could not be read SHALL be one note with the check error's title. A note SHALL carry its gate's summary and links, whether any of its findings is blocking, their highest risk, and an id stable across runs: the gate's fingerprint, or the policy finding's `id`.
+
+#### Scenario: Pending files and two policy sources
+- **WHEN** 300 files are pending and both identified files and dependencies have policy warnings
+- **THEN** there are three notes: pending files, identified files with policy warnings, dependencies with policy warnings
+
 ### Requirement: GitHub annotator
-In every mode, the GitHub annotator SHALL print one workflow command per gate with findings, in gate order and without `file` or `line`: `error` when any of the gate's findings is blocking, `warning` otherwise. The title SHALL name the gate, adding `gate failed` for an `error`, or be the check error's title. The message SHALL be the gate's `summary` followed by each of its links with its label. GitHub's escaping MUST apply to properties and message.
+In every mode, the GitHub annotator SHALL print one workflow command per gate note, in order and without `file` or `line`: `error` when the note is blocking, `warning` otherwise. The title SHALL be `FossID: ` and the note's title, which names the gate and adds `gate failed` when blocking. The message SHALL be the note's summary followed by each of its links with its label. GitHub's escaping MUST apply to properties and message.
 
 #### Scenario: Failed pending files gate
 - **WHEN** 300 files are pending and `--fail-on-pending` is set

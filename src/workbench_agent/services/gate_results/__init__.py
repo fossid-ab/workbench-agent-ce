@@ -6,6 +6,7 @@ Gate results: an SCM-neutral model of what ``evaluate-gates`` found.
   field by field in ``schema.md``.
 - ``rules``: risk, blocking, fingerprints and order.
 - ``builder``: builds ``GateResults`` from the gates' reads and writes the JSON.
+- ``lookups``: the top KB match lookups, the only extra Workbench calls.
 
 Annotators (``workbench_agent.services.annotators``) render ``GateResults``
 for an SCM's review UI.

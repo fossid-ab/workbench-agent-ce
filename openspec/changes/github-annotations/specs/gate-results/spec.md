@@ -24,9 +24,8 @@ Every gate entry SHALL have a plain-text `summary` of what it found and `links` 
 - **WHEN** a gate has no findings
 - **THEN** its summary is empty
 
-## MODIFIED Requirements
 
-### Requirement: Policy warning findings
+### Requirement: Policy findings per source
 The builder SHALL produce one `policy_warning` finding per source with warnings, from the policy gate's own counts and with a null location: identified files (`policy-warning/files`, linking to the Identified tab) and dependencies (`policy-warning/dependencies`, linking to the Dependencies tab), each with its count. It MUST NOT look up policy rules; Workbench shows which rule each file or dependency triggers. Without a split, it SHALL produce one finding for the total (`policy-warning`).
 
 #### Scenario: Warnings in files and dependencies
@@ -36,3 +35,9 @@ The builder SHALL produce one `policy_warning` finding per source with warnings,
 #### Scenario: No split
 - **WHEN** the policy gate counts 3 warnings without saying where
 - **THEN** the results hold one `policy-warning` finding for 3 warnings
+
+## REMOVED Requirements
+
+### Requirement: Policy warning findings
+**Reason**: Findings per policy rule needed an extra Workbench call and repeated what Workbench shows; replaced by one finding per source from the gate's own counter.
+**Migration**: Read `policy-warning/files` and `policy-warning/dependencies` findings (`details.source`, `details.count`) instead of per-rule findings; see "Policy findings per source".

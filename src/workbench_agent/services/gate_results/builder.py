@@ -3,23 +3,26 @@
 """
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
 
-The gates' own reads come in as ``GateRead`` values. The builder makes one
-kind of extra Workbench call, optional and degrading quietly: the top KB match
-of up to ``TOP_MATCH_LIMIT`` pending files.
+The gates' own reads come in as ``GateRead`` values. The only extra Workbench
+calls, optional and degrading quietly, are the top KB match lookups in
+``lookups``.
 """
 
 import json
 import logging
 import os
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from workbench_agent import __version__
-from workbench_agent.api.exceptions import ApiError, NetworkError
 from workbench_agent.api.services.component_approval_service import approval_status
-from workbench_agent.services.gate_results import rules, snippets
+from workbench_agent.services.gate_results import rules
+from workbench_agent.services.gate_results.lookups import (
+    MatchLookup,
+    look_up_top_matches,
+)
+from workbench_agent.services.gate_results.lookups import row_text as _text
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -50,10 +53,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("workbench-agent")
 
-#: Pending files whose top KB match is looked up; the rest are reported without one.
-TOP_MATCH_LIMIT = 100
-#: Lookups in flight at once. Below the requests session's pool of 10 per host.
-TOP_MATCH_WORKERS = 8
 #: Components written into a grouped finding's message; all are in its details.
 COMPONENT_MESSAGE_LIMIT = 20
 
@@ -96,14 +95,6 @@ class GateOptions:
 
 
 # ---------------------------------------------------------------- helpers
-
-
-def _text(row: Dict[str, Any], *keys: str) -> str:
-    for key in keys:
-        value = row.get(key)
-        if value not in (None, ""):
-            return str(value).strip()
-    return ""
 
 
 def _link(value: Any) -> Optional[Link]:
@@ -155,114 +146,6 @@ def _names(components: List[Dict[str, Any]]) -> str:
     shown = labels[:SUMMARY_NAME_LIMIT]
     rest = len(labels) - len(shown)
     return ", ".join(shown) + (f" and {rest} more" if rest else "")
-
-
-# ---------------------------------------------------------- top matches
-
-
-def parse_top_match(match: Dict[str, Any]) -> TopMatch:
-    """A ``TopMatch`` from one ``identification.get_matches`` row."""
-    return TopMatch(
-        component=_text(match, "artifact"),
-        version=_text(match, "version"),
-        author=_text(match, "author"),
-        match_type=_text(match, "match_type"),
-        hits=_text(match, "hits"),
-        matched_file=_text(match, "file"),
-        source_url=_text(match, "url"),
-        file_license=_text(match, "file_license"),
-        file_license_category=_text(match, "file_license_category").upper(),
-        component_license=_text(match, "artifact_license"),
-        component_license_category=_text(match, "artifact_license_category").upper(),
-    )
-
-
-@dataclass
-class MatchLookup:
-    """A pending file's top match and, for a snippet, where it lies in the file."""
-
-    top_match: TopMatch
-    #: Inclusive line ranges of a partial match, merged and sorted; empty otherwise.
-    ranges: List[snippets.LineRange] = field(default_factory=list)
-    #: Partial matches only: ``highlighting``, ``matched_lines`` or ``unavailable``.
-    line_source: str = ""
-
-
-def _first_match(results: Any) -> Tuple[str, Optional[Dict[str, Any]]]:
-    """The first (best) match row and its id, which is its ``client_result_id``."""
-    items = results.items() if isinstance(results, dict) else enumerate(results or [])
-    for key, row in items:
-        if isinstance(row, dict):
-            return str(row.get("id") or key), row
-    return "", None
-
-
-def _snippet_ranges(
-    client: "WorkbenchClient",
-    scan_code: str,
-    path: str,
-    match_id: str,
-    row: Dict[str, Any],
-    source_root: str,
-) -> Tuple[List[snippets.LineRange], str]:
-    local_path = repository_path(path, source_root)
-    ranges = snippets.ranges_from_highlighting(row, source_root, local_path)
-    if ranges:
-        return ranges, snippets.SOURCE_HIGHLIGHTING
-    if match_id:
-        try:
-            matched = client.identification.get_matched_content(scan_code, path, match_id)
-            ranges = snippets.ranges_from_matched_lines(matched)
-        except (ApiError, NetworkError) as e:
-            logger.debug("Error fetching matched lines for '%s' in '%s': %s", path, scan_code, e)
-        if ranges:
-            return ranges, snippets.SOURCE_MATCHED_LINES
-    return [], snippets.SOURCE_UNAVAILABLE
-
-
-def look_up_top_matches(
-    client: "WorkbenchClient",
-    scan_code: str,
-    paths: Iterable[str],
-    source_root: Optional[str] = None,
-) -> Tuple[Dict[str, MatchLookup], int, int]:
-    """
-    Each file's best KB match, which Workbench lists first, and for a partial
-    match the lines it covers in the file (see ``snippets``).
-
-    Workbench has no call that returns these for a whole scan, so each file is
-    looked up on its own, ``TOP_MATCH_WORKERS`` at a time, for the first
-    ``TOP_MATCH_LIMIT`` paths. Returns ``(lookups, looked_up, failed)``.
-    """
-    root = source_root or os.getcwd()
-
-    def lookup(path: str) -> Optional[MatchLookup]:
-        match_id, row = _first_match(client.identification.get_matches(scan_code, path))
-        if row is None:
-            return None
-        top = parse_top_match(row)
-        if top.match_type != "partial":
-            return MatchLookup(top)
-        ranges, source = _snippet_ranges(client, scan_code, path, match_id, row, root)
-        return MatchLookup(top, ranges, source)
-
-    selected = sorted({p for p in paths if p})[:TOP_MATCH_LIMIT]
-    lookups: Dict[str, MatchLookup] = {}
-    failed = 0
-    if not selected:
-        return lookups, 0, 0
-    with ThreadPoolExecutor(max_workers=TOP_MATCH_WORKERS) as pool:
-        futures = {path: pool.submit(lookup, path) for path in selected}
-        for path, future in futures.items():
-            try:
-                found = future.result()
-            except (ApiError, NetworkError) as e:
-                failed += 1
-                logger.debug("Error fetching KB matches for '%s' in '%s': %s", path, scan_code, e)
-                continue
-            if found:
-                lookups[path] = found
-    return lookups, len(selected), failed
 
 
 def _license_pairs(match: TopMatch) -> List[Tuple[str, str]]:

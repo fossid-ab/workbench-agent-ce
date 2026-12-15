@@ -2,7 +2,7 @@
 
 ## Why
 
-GitHub Actions turns workflow commands printed to the job log (`::error title=…::`) into annotations on the run, its commit and the pull request, with no token and on any workflow trigger. `gate-results-output` gives `evaluate-gates` an SCM-neutral model of what its gates found; this change renders it for GitHub. GitHub is the first annotator to land, so this change also adds the `--annotate` and `--annotation-mode` options every annotator uses (planned in `gitlab-annotations` until now).
+GitHub Actions turns workflow commands printed to the job log (`::error title=…::`) into annotations on the run, its commit and the pull request, with no token and on any workflow trigger. The `gate-results` spec gives `evaluate-gates` an SCM-neutral model of what its gates found; this change renders it for GitHub. GitHub is the first annotator to land, so this change also adds the `--annotate` and `--annotation-mode` options every annotator uses (planned in `gitlab-annotations` until now).
 
 ## What Changes
 

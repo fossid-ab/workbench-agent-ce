@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md, `gate-results-output` (the model, the risk and blocking rules and the annotator interface: `detect`, `write`) and `github-annotations` (`--annotate`, `--annotate-path`, the default JSON path and failure handling).
+See proposal.md, `gate-results` (the model and the risk and blocking rules) and `github-annotations` (`--annotate`, `--annotate-path`, `--annotation-mode`, the annotator interface with `modes` and `default_paths`, gate notes, the default JSON path and failure handling).
 
 ## Decisions
 
@@ -18,14 +18,22 @@ Detects `GITLAB_CI == "true"`, registered after GitHub. Writes a CodeClimate JSO
 | Risk `medium` | `minor` |
 | Risk `low`, `info` | `info` |
 
-### 2. Failure handling
+### 2. Modes
+
+`modes = ("summary", "detailed")`, both written to `fossid-code-quality.json` (`default_paths`). `summary` is PR #53's fast report: no lookups beyond the gates' own reads.
+
+- `detailed`: one entry per finding, as in decision 1.
+- `summary`: one entry per gate note (`services/annotators/notes.py`, shared with GitHub): at most five, at `.` line 1. `check_name` `fossid-<gate>`, `fingerprint` = the note's `id`, `description` = the note's summary plus its first link, `content.body` = the summary and every link, severity from the note's blocking flag and highest risk, as in the table above.
+
+### 3. Failure handling
 
 `auto` finding no CI, a write error, or an annotator exception prints a warning naming what was skipped; the return value is unchanged.
 
 ## Risks / Trade-offs
 
 - [Whole-scan findings at `.`] → GitLab needs a path per finding; `.` shows as `.:1`.
+- [Summary fingerprints are per gate] → The merge request widget lists entries new or resolved against the target branch's report, so a gate that already fails there shows as unchanged even when its count moves. The fingerprint stays per gate so entries don't churn on every count change; the full report keeps the current summary.
 
 ## Open Questions
 
-1. **Annotation modes.** `github-annotations` adds `--annotation-mode {summary,detailed}` (default `summary`), `Annotator.modes` (the first is the fallback) and `Annotator.default_paths`. `detailed` is one entry per finding, as above, after top-match lookups. `summary` would mirror GitHub: one entry per gate with findings, and one per policy source, from `gates.*.summary` and the policy findings, all at `.` line 1 like any whole-scan finding, with no lookups. Either list both, or only `("detailed",)`: then a default run uses `detailed` with its lookups and no warning, and `--annotation-mode summary` warns and falls back.
+1. **check_name.** `fossid-<kind>` or the finding's `rule_id` (`vulnerability/critical`)?

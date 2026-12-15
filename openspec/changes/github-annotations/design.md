@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md and `gate-results-output`, which defines the model, the risk and blocking rules and the annotator interface (`detect`, `write`).
+See proposal.md and the `gate-results` spec (archived change `gate-results-output`), which defines the model, the risk and blocking rules and the annotator interface (`detect`, `write`).
 
 ## Decisions
 
@@ -70,6 +70,10 @@ Code scanning needs GitHub Advanced Security on private repositories and `securi
 ### 8. Policy warnings
 
 Policy findings come from the policy gate's own counter, which splits warnings into identified files and dependencies: one finding per source (`policy-warning/files`, `policy-warning/dependencies`), with its count and a link to the Identified or Dependencies tab. Rules are not looked up: the call to action is enough, and Workbench shows which rule each file or dependency triggers. Per-file findings for `detailed` (`scans.get_files_under_policy_rule`, one call per rule, which lists exactly the files each rule counts) are left for later. Without a split, one `policy-warning` finding carries the total.
+
+### 9. Gate notes and layout
+
+What `summary` mode shows is SCM-neutral, so it lives in `services/annotators/notes.py`: `gate_notes(results)` gives one `Note` per gate with findings (per source for policy, the check error's title for an unread gate), with its summary, links, blocking flag, highest risk and a stable `id`. GitHub renders each as a workflow command; GitLab's `summary` mode renders each as a Code Quality entry. `resolve_annotator` (picked before the build, since the mode decides the lookups) and `run_annotator` live in `services/annotators`, keeping the handler to the gates. The top-match lookups, `detailed` mode's only extra calls, live in `gate_results/lookups.py`.
 
 ## Risks / Trade-offs
 

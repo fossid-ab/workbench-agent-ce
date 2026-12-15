@@ -17,7 +17,7 @@ from workbench_agent.api.services.component_approval_service import (
     MIN_APPROVALS_VERSION,
     approval_status,
 )
-from workbench_agent.services.annotators import MODE_SUMMARY, detect_annotator, get_annotator
+from workbench_agent.services.annotators import MODE_SUMMARY, resolve_annotator, run_annotator
 from workbench_agent.services.gate_results import (
     GateOptions,
     GateRead,
@@ -723,48 +723,6 @@ def _save_gate_results(gate_results: ResultsModel, path: str) -> None:
     print(f"\nGate results: {len(gate_results.findings)} finding(s) written to {path}")
 
 
-def _resolve_annotator(target: str, requested: Optional[str]) -> Tuple[Any, str]:
-    """
-    The ``--annotate`` target's annotator (``auto`` detects the CI; ``None``,
-    with a warning, when none is) and the mode it runs in: the one asked for,
-    else ``summary``. An annotator without that mode uses its first, with a
-    warning only when the mode was asked for.
-    """
-    mode = requested or MODE_SUMMARY
-    annotator = detect_annotator(os.environ) if target == "auto" else get_annotator(target)
-    if annotator is None:
-        print(
-            "\n⚠️ Warning: No annotations: no supported CI detected. "
-            "Name one with --annotate <target>."
-        )
-    elif mode not in annotator.modes:
-        if requested:
-            print(
-                f"\n⚠️ Warning: {annotator.name} has no {mode} annotation mode; "
-                f"using {annotator.modes[0]}."
-            )
-        mode = annotator.modes[0]
-    return annotator, mode
-
-
-def _annotate(gate_results: ResultsModel, annotator: Any, mode: str, path: Optional[str]) -> None:
-    """Run ``annotator`` in ``mode``; an annotator error only warns."""
-    env = os.environ
-    try:
-        outcome = annotator().write(
-            gate_results, path or annotator.default_paths.get(mode), env, mode
-        )
-    except Exception as e:  # annotation must never change the gate result
-        print(f"\n⚠️ Warning: {annotator.name} annotations failed: {e}")
-        logger.debug("Annotator '%s' failed", annotator.name, exc_info=True)
-        return
-    count = outcome.annotated
-    line = f"\nAnnotations ({annotator.name}): {count} annotation{'' if count == 1 else 's'}"
-    if outcome.path:
-        line += f", written to {outcome.path}"
-    print(line + (f"; {outcome.note}" if outcome.note else ""))
-
-
 def _print_gate_summary(params: "argparse.Namespace", results: GateResults) -> None:
     """
     Print the final gate evaluation summary.
@@ -912,7 +870,9 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     annotator, mode = None, MODE_SUMMARY
     if annotate:
         # Before building: the mode the annotator runs in decides the lookups.
-        annotator, mode = _resolve_annotator(annotate, getattr(params, "annotation_mode", None))
+        annotator, mode = resolve_annotator(
+            annotate, getattr(params, "annotation_mode", None), os.environ
+        )
     if save_path:
         # Summaries need only the gates' own reads; skip the extra lookups for them.
         look_up = not (annotate and mode == MODE_SUMMARY)
@@ -930,6 +890,12 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
         if gate_results is not None:
             _save_gate_results(gate_results, save_path)
             if annotator is not None:
-                _annotate(gate_results, annotator, mode, getattr(params, "annotate_path", None))
+                run_annotator(
+                    gate_results,
+                    annotator,
+                    mode,
+                    getattr(params, "annotate_path", None),
+                    os.environ,
+                )
 
     return results.all_passed

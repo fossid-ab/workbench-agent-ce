@@ -6,10 +6,9 @@ GitHub Actions annotations of gate results.
 GitHub turns workflow commands printed to the job log, such as
 ``::error title=...::message``, into annotations on the run, its commit and the
 pull request, with no token, on any workflow trigger. One annotation is printed
-per gate with findings, and policy warnings get one per source (identified files,
-dependencies), so at most five: GitHub's limit of 10 errors and 10 warnings per
-step is never reached. Each is an ``error`` when it fails the job, else a
-``warning``.
+per gate note (see ``notes``: one per gate, policy warnings per source), so at
+most five: GitHub's limit of 10 errors and 10 warnings per step is never reached.
+Each is an ``error`` when it fails the job, else a ``warning``.
 Every finding goes into the step summary (``GITHUB_STEP_SUMMARY``) as a table.
 
 In ``detailed`` mode it also writes a SARIF file of every finding with a file,
@@ -21,7 +20,7 @@ markdown ``message`` ones.
 
 import json
 import os
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import List, Mapping, Optional
 
 from workbench_agent.services.annotators import sarif
 from workbench_agent.services.annotators.base import (
@@ -30,38 +29,11 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.gate_results.model import (
-    GATE_POLICY,
-    GATES,
-    KIND_CHECK_ERROR,
-    Finding,
-    GateResults,
-    Link,
-)
+from workbench_agent.services.annotators.notes import GATE_LABELS, Note, gate_notes, link_lines
+from workbench_agent.services.gate_results.model import Finding, GateResults
 
 #: GitHub refuses a step summary over 1 MiB; stay below it.
 SUMMARY_MAX_BYTES = 1_000_000
-
-_GATE_LABELS = {
-    "pending_files": "Pending files",
-    "policy_warnings": "Policy warnings",
-    "vulnerabilities": "Vulnerabilities",
-    "component_approvals": "Component approvals",
-}
-
-
-def by_gate(findings: List[Finding]) -> List[Tuple[str, List[Finding]]]:
-    """Findings grouped by gate, in gate order, leaving out gates with none."""
-    groups: Dict[str, List[Finding]] = {}
-    for finding in findings:
-        groups.setdefault(finding.gate, []).append(finding)
-    order = list(GATES) + sorted(g for g in groups if g not in GATES)
-    return [(gate, groups[gate]) for gate in order if gate in groups]
-
-
-def level(findings: List[Finding]) -> str:
-    """``error`` when any of a gate's findings fail the job, else ``warning``."""
-    return "error" if any(f.blocking for f in findings) else "warning"
 
 
 def escape_data(value: str) -> str:
@@ -74,64 +46,25 @@ def escape_property(value: str) -> str:
     return escape_data(value).replace(":", "%3A").replace(",", "%2C")
 
 
-def gate_message(results: GateResults, gate: str, findings: List[Finding]) -> str:
-    """A gate's annotation text: what it found, then each Workbench page to act on it."""
-    entry = results.gates.get(gate)
-    lines = [(entry.summary if entry else "") or findings[0].summary]
-    links = entry.links if entry and entry.links else findings[0].links[:1]
-    if links:
-        lines += _links_text(links)
-    elif results.scan.url:
-        lines.append(f"View this Scan in Workbench: {results.scan.url}")
-    return "\n".join(lines)
+def level(note: Note) -> str:
+    """``error`` when the note's findings fail the job, else ``warning``."""
+    return "error" if note.blocking else "warning"
 
 
-def gate_title(gate: str, findings: List[Finding]) -> str:
-    """A gate's annotation title."""
-    if len(findings) == 1 and findings[0].kind == KIND_CHECK_ERROR:
-        return f"FossID: {findings[0].title}"
-    label = _GATE_LABELS.get(gate, gate)
-    return f"FossID: {label} gate failed" if level(findings) == "error" else f"FossID: {label}"
+def message(note: Note) -> str:
+    """A note's annotation text: what was found, then each Workbench page to act on it."""
+    return "\n".join([note.summary, *link_lines(note.links)])
 
 
-def command(results: GateResults, gate: str, findings: List[Finding]) -> str:
-    """The workflow command that annotates one gate's ``findings``."""
-    title = escape_property(gate_title(gate, findings))
-    message = escape_data(gate_message(results, gate, findings))
-    return f"::{level(findings)} title={title}::{message}"
-
-
-#: Gates annotated once per finding instead of once per gate: policy warnings,
-#: whose findings are its sources (identified files, dependencies), each with its tab.
-PER_FINDING_GATES = (GATE_POLICY,)
-#: Shown first among a gate's per-finding annotations: FossID's own finding.
-FIRST_RULE = "policy-warning/files"
-
-
-def _links_text(links: List[Link]) -> List[str]:
-    return [f"{link.label or 'Review in Workbench'}: {link.url}" for link in links]
-
-
-def finding_command(finding: Finding) -> str:
-    """The workflow command that annotates one finding on the run."""
-    title = escape_property(f"FossID: {finding.title}")
-    message = escape_data("\n".join([finding.summary, *_links_text(finding.links)]))
-    return f"::{level([finding])} title={title}::{message}"
+def command(note: Note) -> str:
+    """The workflow command for one note."""
+    title = escape_property(f"FossID: {note.title}")
+    return f"::{level(note)} title={title}::{escape_data(message(note))}"
 
 
 def commands(results: GateResults) -> List[str]:
-    """
-    The workflow commands, in gate order: one per gate with findings, except
-    ``PER_FINDING_GATES``, which get one per finding.
-    """
-    lines = []
-    for gate, findings in by_gate(results.findings):
-        if gate in PER_FINDING_GATES and all(f.kind != KIND_CHECK_ERROR for f in findings):
-            ordered = sorted(findings, key=lambda f: f.rule_id != FIRST_RULE)
-            lines += [finding_command(f) for f in ordered]
-        else:
-            lines.append(command(results, gate, findings))
-    return lines
+    """The workflow commands: one per gate note, in gate order."""
+    return [command(note) for note in gate_notes(results)]
 
 
 def _cell(value: str) -> str:
@@ -182,7 +115,7 @@ def step_summary(results: GateResults) -> str:
         found = _cell(entry.summary) if entry.summary else str(entry.count)
         review = "<br>".join(f"[{_cell(link.label or 'Open')}]({link.url})" for link in entry.links)
         lines.append(
-            f"| {_GATE_LABELS.get(gate, gate)} | {outcome} | {found} | {enabled} | {review} |"
+            f"| {GATE_LABELS.get(gate, gate)} | {outcome} | {found} | {enabled} | {review} |"
         )
     findings = results.findings
     lines += ["", f"### Findings ({len(findings)})", ""]
@@ -243,14 +176,11 @@ class GitHubAnnotator(Annotator):
 
 __all__ = [
     "GitHubAnnotator",
-    "by_gate",
     "command",
     "commands",
     "escape_data",
     "escape_property",
-    "finding_command",
-    "gate_message",
-    "gate_title",
     "level",
+    "message",
     "step_summary",
 ]

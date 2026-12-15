@@ -12,6 +12,7 @@ from workbench_agent.services.annotators import (
     get_annotator,
     github,
 )
+from workbench_agent.services.annotators.notes import gate_notes
 from workbench_agent.services.gate_results.model import (
     Finding,
     GateEntry,
@@ -125,29 +126,14 @@ def _vulns(severity, blocking):
     )
 
 
-def test_findings_grouped_by_gate_in_gate_order():
-    error = _finding(
-        title="Could not read policy warnings", kind="check_error", gate="policy_warnings"
-    )
-    findings = [_vulns("High", True), _pending("a.c"), error, _vulns("Low", False)]
-    groups = github.by_gate(findings)
-    assert [(gate, len(group)) for gate, group in groups] == [
-        ("pending_files", 1),
-        ("policy_warnings", 1),
-        ("vulnerabilities", 2),
-    ]
-
-
-@pytest.mark.parametrize("blockings, level", [([True, False], "error"), ([False], "warning")])
-def test_level_is_error_only_when_the_gate_fails(blockings, level):
-    findings = [_finding(blocking=b, risk="critical") for b in blockings]
-    assert github.level(findings) == level
+def _note(results, gate):
+    return next(note for note in gate_notes(results) if note.gate == gate)
 
 
 def test_gate_annotation_uses_the_gate_summary_and_link():
     findings = [_pending(f"src/{n}.c", blocking=True) for n in "abcde"]
     results = _results(findings, summaries={"pending_files": "5 files are pending identification."})
-    assert github.command(results, "pending_files", findings) == (
+    assert github.command(_note(results, "pending_files")) == (
         "::error title=FossID%3A Pending files gate failed"
         "::5 files are pending identification.%0AReview Pending IDs: https://wb/pending"
     )
@@ -158,7 +144,7 @@ def test_advisory_gate_is_a_warning_without_failed_in_its_title():
     results = _results(
         findings, summaries={"vulnerabilities": "2 counted vulnerabilities: 2 high."}
     )
-    assert github.command(results, "vulnerabilities", findings) == (
+    assert github.command(_note(results, "vulnerabilities")) == (
         "::warning title=FossID%3A Vulnerabilities"
         "::2 counted vulnerabilities: 2 high.%0AReview: https://wb/security"
     )
@@ -166,7 +152,7 @@ def test_advisory_gate_is_a_warning_without_failed_in_its_title():
 
 def test_without_a_gate_summary_the_first_finding_speaks():
     findings = [_pending("src/a.c")]
-    message = github.gate_message(_results(findings), "pending_files", findings)
+    message = github.message(_note(_results(findings), "pending_files"))
     assert message == "src/a.c needs identification.\nReview Pending IDs: https://wb/pending"
 
 
@@ -180,7 +166,7 @@ def test_check_error_uses_its_title():
             blocking=True,
         )
     ]
-    command = github.command(_results(findings), "vulnerabilities", findings)
+    command = github.command(_note(_results(findings), "vulnerabilities"))
     assert command.startswith("::error title=FossID%3A Could not read vulnerabilities::")
 
 
@@ -192,7 +178,7 @@ def test_escaping():
 def test_text_cannot_start_a_new_command():
     findings = [_finding()]
     results = _results(findings, summaries={"pending_files": "evil\n::error::injected"})
-    assert "\n" not in github.command(results, "pending_files", findings)
+    assert "\n" not in github.command(_note(results, "pending_files"))
 
 
 # ------------------------------------------------------------------ write
@@ -298,19 +284,13 @@ def test_step_summary_stays_under_githubs_limit(monkeypatch):
 
 
 def test_every_gate_link_is_listed():
-    findings = [_finding(kind="policy_warning", gate="policy_warnings")]
-    results = _results(findings)
-    results.gates["policy_warnings"].summary = (
-        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
-    )
-    results.gates["policy_warnings"].links = [
-        Link("https://wb/identified", "Review policy warnings in identified files"),
-        Link("https://wb/dependencies", "Review policy warnings in dependencies"),
-    ]
-    assert github.gate_message(results, "policy_warnings", findings).splitlines() == [
-        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies.",
-        "Review policy warnings in identified files: https://wb/identified",
-        "Review policy warnings in dependencies: https://wb/dependencies",
+    findings = [_pending("a.c")]
+    results = _results(findings, summaries={"pending_files": "1 file is pending identification."})
+    results.gates["pending_files"].links.append(Link("https://wb/scan", "Open the scan"))
+    assert github.message(_note(results, "pending_files")).splitlines() == [
+        "1 file is pending identification.",
+        "Review Pending IDs: https://wb/pending",
+        "Open the scan: https://wb/scan",
     ]
 
 

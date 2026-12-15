@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from workbench_agent.api.exceptions import ApiError
-from workbench_agent.services.gate_results import builder
+from workbench_agent.services.gate_results import builder, lookups
 from workbench_agent.services.gate_results.builder import (
     GateOptions,
     GateRead,
@@ -264,7 +264,7 @@ def test_copyleft_top_match_is_high_risk_and_named():
 
 
 def test_lookups_capped_and_failures_reported_without_match(monkeypatch, capsys):
-    monkeypatch.setattr(builder, "TOP_MATCH_LIMIT", 3)
+    monkeypatch.setattr(lookups, "TOP_MATCH_LIMIT", 3)
     client = MagicMock()
 
     def get_matches(scan_code, path):

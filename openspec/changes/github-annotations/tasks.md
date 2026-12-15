@@ -12,4 +12,4 @@
 - [x] 1.10 Run against a live Workbench with GitHub Actions' environment in both modes and check the commands, step summary and SARIF
 - [x] 1.11 Policy warnings: one finding and annotation per source (identified files, dependencies) from the gate's counter, linking to the Identified and Dependencies tabs; no rule lookups
 - [ ] 1.12 Run in a GitHub workflow (pull request and `workflow_dispatch`) and check the annotations, step summary and code scanning upload
-- [ ] 1.13 Archive after `gate-results-output` (this change modifies its policy findings requirement)
+- [x] 1.13 Gate notes shared by every annotator in `summary` mode (`services/annotators/notes.py`); `run_annotator` and `resolve_annotator` in `services/annotators`; top-match lookups in `gate_results/lookups.py`

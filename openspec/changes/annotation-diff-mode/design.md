@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md, `gate-results-output` (model, annotator interface), `gitlab-annotations` and `github-annotations` (the annotators whose CI base detection this change adds).
+See proposal.md, the `gate-results` spec (model; archived change `gate-results-output`), `gitlab-annotations` and `github-annotations` (the annotators whose CI base detection this change adds).
 
 ## Decisions
 
