@@ -2,8 +2,8 @@
 
 ## ADDED Requirements
 
-### Requirement: CI detection
-`auto` SHALL run the first registered annotator whose CI is detected; the GitLab annotator detects `GITLAB_CI` equal to `true`. A named target MUST run whether or not its CI is detected.
+### Requirement: GitLab CI detection
+The GitLab annotator SHALL detect its CI when `GITLAB_CI` is `true`. As a named target it MUST run whether or not GitLab CI is detected.
 
 #### Scenario: Named target outside CI
 - **WHEN** `--annotate gitlab` is given and `GITLAB_CI` is unset

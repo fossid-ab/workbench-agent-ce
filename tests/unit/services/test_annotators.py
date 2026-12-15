@@ -23,8 +23,8 @@ def _annotator(name, variable):
     return Fake
 
 
-def test_nothing_registered_yet():
-    assert annotators.ANNOTATORS == []
+def test_registered_annotators():
+    assert annotator_names() == ["github"]
     assert detect_annotator({"GITLAB_CI": "true"}) is None
 
 

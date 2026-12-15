@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -16,6 +17,7 @@ from workbench_agent.api.services.component_approval_service import (
     MIN_APPROVALS_VERSION,
     approval_status,
 )
+from workbench_agent.services.annotators import MODE_SUMMARY, detect_annotator, get_annotator
 from workbench_agent.services.gate_results import (
     GateOptions,
     GateRead,
@@ -30,8 +32,9 @@ from workbench_agent.services.gate_results.model import (
     STATUS_FAILED,
     STATUS_NOT_SUPPORTED,
     STATUS_OK,
-    Target,
 )
+from workbench_agent.services.gate_results.model import GateResults as ResultsModel
+from workbench_agent.services.gate_results.model import Target
 from workbench_agent.utilities.error_handling import handler_error_wrapper
 from workbench_agent.utilities.pre_flight_checks import (
     evaluate_gates_pre_flight_check,
@@ -624,7 +627,11 @@ def _gate_read(result: GateResult, enabled: bool) -> GateRead:
     )
 
 
-def _write_gate_results(
+#: Where ``--annotate`` writes the gate results JSON without ``--gate-result-save-path``.
+DEFAULT_GATE_RESULTS_PATH = "fossid-gate-results.json"
+
+
+def _build_gate_results(
     client: "WorkbenchClient",
     params: "argparse.Namespace",
     targets: Any,
@@ -632,16 +639,16 @@ def _write_gate_results(
     results: GateResults,
     workbench_links: Any,
     path: str,
-) -> None:
+    lookups: bool = True,
+) -> Optional[ResultsModel]:
     """
-    Build the gate results from what the gates read and write them to ``path``.
-
-    This is extra output: any failure prints a warning and leaves the command's
-    result as the gates decided it.
+    The gate results model of what the gates read; ``None``, with a warning, on
+    any error. Extra output never changes the command's result. Without
+    ``lookups``, no Workbench calls are made beyond the gates' own.
     """
     approval_fail_on = list(getattr(params, "fail_on_approval_status", None) or [])
     try:
-        gate_results = build_gate_results(
+        return build_gate_results(
             reads={
                 GATE_PENDING: _gate_read(results.pending_files, bool(params.fail_on_pending)),
                 GATE_POLICY: _gate_read(results.policy_warnings, bool(params.fail_on_policy)),
@@ -667,16 +674,59 @@ def _write_gate_results(
             ),
             overall_passed=results.all_passed,
             client=client,
+            look_up=lookups,
             workbench_links=workbench_links,
             workbench_url=client.api_url.replace("/api.php", "").rstrip("/"),
             workbench_version=client.get_workbench_version(),
         )
+    except Exception as e:  # extra output must never change the gate result
+        print(f"\n⚠️ Warning: Gate results not written to {path}: {e}")
+        logger.debug("Failed to build gate results", exc_info=True)
+        return None
+
+
+def _save_gate_results(gate_results: ResultsModel, path: str) -> None:
+    """Write the gate results JSON to ``path``; a failure only warns."""
+    try:
         write_gate_results(gate_results, path)
     except Exception as e:  # extra output must never change the gate result
         print(f"\n⚠️ Warning: Gate results not written to {path}: {e}")
         logger.debug("Failed to write gate results to '%s'", path, exc_info=True)
         return
     print(f"\nGate results: {len(gate_results.findings)} finding(s) written to {path}")
+
+
+def _annotate(gate_results: ResultsModel, target: str, mode: str, path: Optional[str]) -> None:
+    """
+    Run the ``--annotate`` target's annotator in ``mode``: ``auto`` detects the
+    CI. No CI detected, or an annotator error, only warns.
+    """
+    env = os.environ
+    annotator = detect_annotator(env) if target == "auto" else get_annotator(target)
+    if annotator is None:
+        print(
+            "\n⚠️ Warning: No annotations: no supported CI detected. "
+            "Name one with --annotate <target>."
+        )
+        return
+    if mode not in annotator.modes:
+        print(
+            f"\n⚠️ Warning: {annotator.name} has no {mode} annotation mode; "
+            f"using {annotator.modes[0]}."
+        )
+        mode = annotator.modes[0]
+    try:
+        outcome = annotator().write(
+            gate_results, path or annotator.default_paths.get(mode), env, mode
+        )
+    except Exception as e:  # annotation must never change the gate result
+        print(f"\n⚠️ Warning: {annotator.name} annotations failed: {e}")
+        logger.debug("Annotator '%s' failed", annotator.name, exc_info=True)
+        return
+    line = f"\nAnnotations ({annotator.name}): {outcome.annotated} finding(s) annotated"
+    if outcome.path:
+        line += f", written to {outcome.path}"
+    print(line + (f"; {outcome.note}" if outcome.note else ""))
 
 
 def _print_gate_summary(params: "argparse.Namespace", results: GateResults) -> None:
@@ -818,9 +868,21 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     # Show Next Steps section with relevant Workbench links
     _print_next_steps(workbench_links, params, results)
 
-    # Write what the gates found, for debugging and for annotators
+    # Write what the gates found, and annotate the merge or pull request with it
+    annotate = getattr(params, "annotate", None)
     save_path = getattr(params, "gate_result_save_path", None)
+    if annotate and not save_path:
+        save_path = DEFAULT_GATE_RESULTS_PATH
+    mode = getattr(params, "annotation_mode", None) or MODE_SUMMARY
     if save_path:
-        _write_gate_results(client, params, targets, scan_id, results, workbench_links, save_path)
+        # Summaries need only the gates' own reads; skip the extra lookups for them.
+        lookups = not (annotate and mode == MODE_SUMMARY)
+        gate_results = _build_gate_results(
+            client, params, targets, scan_id, results, workbench_links, save_path, lookups
+        )
+        if gate_results is not None:
+            _save_gate_results(gate_results, save_path)
+            if annotate:
+                _annotate(gate_results, annotate, mode, getattr(params, "annotate_path", None))
 
     return results.all_passed

@@ -376,6 +376,7 @@ def _pending_findings(
             Finding(
                 id=rules.fingerprint(KIND_PENDING, path),
                 kind=KIND_PENDING,
+                gate=GATE_PENDING,
                 rule_id=(
                     "pending-identification/snippet"
                     if match and match.match_type == "partial"
@@ -452,6 +453,7 @@ def _policy_findings(
                 Finding(
                     id=rules.fingerprint(KIND_POLICY, "rule", rule.get("id")),
                     kind=KIND_POLICY,
+                    gate=GATE_POLICY,
                     rule_id="policy-warning",
                     risk=rules.POLICY_RISK,
                     blocking=options.fail_on_policy,
@@ -481,6 +483,7 @@ def _policy_findings(
         Finding(
             id=rules.fingerprint(KIND_POLICY, "total"),
             kind=KIND_POLICY,
+            gate=GATE_POLICY,
             rule_id="policy-warning",
             risk=rules.POLICY_RISK,
             blocking=options.fail_on_policy,
@@ -623,6 +626,7 @@ def _vulnerability_findings(
                     *sorted(f"{c['name']}@{c['version']}" for c in group_rows),
                 ),
                 kind=KIND_VULNERABILITY,
+                gate=GATE_VULNERABILITIES,
                 rule_id=rule_id,
                 risk=rules.vulnerability_risk(severity),
                 blocking=rules.vulnerability_blocking(severity, options.vuln_threshold),
@@ -647,6 +651,7 @@ def _vulnerability_findings(
             Finding(
                 id=rules.fingerprint(KIND_VULNERABILITY, "vex", *sorted(leftover_vex)),
                 kind=KIND_VULNERABILITY,
+                gate=GATE_VULNERABILITIES,
                 rule_id="vulnerability/vex-suppressed",
                 risk="info",
                 blocking=False,
@@ -724,6 +729,7 @@ def _approval_findings(
                     *(f"{c['name']}@{c['version']}" for c in components),
                 ),
                 kind=KIND_APPROVAL,
+                gate=GATE_APPROVALS,
                 rule_id=rule_id,
                 risk=rules.approval_risk(status),
                 blocking=status in options.approval_fail_on,
@@ -747,6 +753,7 @@ def _check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Fin
     return Finding(
         id=rules.fingerprint(KIND_CHECK_ERROR, gate),
         kind=KIND_CHECK_ERROR,
+        gate=gate,
         rule_id="check-error",
         risk=rules.CHECK_ERROR_RISK,
         blocking=read.enabled,
@@ -757,6 +764,55 @@ def _check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Fin
         links=links,
         details={"gate": gate, "error": read.error},
     )
+
+
+# ---------------------------------------------------------- gate entries
+
+#: The Workbench page where each gate's findings are handled.
+GATE_LINKS = {
+    GATE_PENDING: "pending",
+    GATE_POLICY: "policy",
+    GATE_VULNERABILITIES: "vulnerabilities",
+    GATE_APPROVALS: "project_components",
+}
+
+
+def _gate_links(gate: str, read: GateRead, workbench_links: Any) -> List[Link]:
+    name = "scan" if read.status == STATUS_FAILED else GATE_LINKS[gate]
+    return [link for link in (_links_attr(workbench_links, name),) if link]
+
+
+def _counts(counts: Dict[str, int]) -> str:
+    """``12 critical, 31 high`` for the non-zero counts, in order."""
+    return ", ".join(f"{n} {label}" for label, n in counts.items() if n)
+
+
+def _gate_summary(gate: str, read: GateRead, findings: List[Finding]) -> str:
+    """One plain sentence on what the gate found, from its own reads; empty for nothing."""
+    gate_findings = [f for f in findings if f.gate == gate]
+    if not gate_findings:
+        return ""
+    if read.status == STATUS_FAILED:
+        return gate_findings[0].summary
+    if gate == GATE_PENDING:
+        return f"{_plural(len(gate_findings), 'file is', 'files are')} pending identification."
+    if gate == GATE_POLICY:
+        return f"This scan has {_plural(read.count, 'policy warning', 'policy warnings')}."
+    if gate == GATE_VULNERABILITIES:
+        severities = [rules.vuln_severity(r) for r in read.items if isinstance(r, dict)]
+        vex = len(read.suppressed)
+        text = f"{_plural(len(severities), 'counted vulnerability', 'counted vulnerabilities')}"
+        if severities:
+            text += f": {_counts({s: severities.count(s) for s in rules.SEVERITIES})}"
+        if vex:
+            text += f"; {vex} suppressed by VEX"
+        return text + "."
+    statuses = {
+        f.details.get("status", ""): len(f.details.get("components", [])) for f in gate_findings
+    }
+    total = sum(statuses.values())
+    labels = {status.replace("_", " "): n for status, n in statuses.items()}
+    return f"{_plural(total, 'component is', 'components are')} not approved: {_counts(labels)}."
 
 
 # ---------------------------------------------------------- entry points
@@ -774,16 +830,20 @@ def build_gate_results(
     workbench_url: str = "",
     workbench_version: str = "",
     source_root: Optional[str] = None,
+    look_up: bool = True,
     now: Optional[datetime] = None,
 ) -> GateResults:
     """
     ``GateResults`` for one run. ``reads`` holds a ``GateRead`` per gate name.
 
-    With ``client``, pending files get their top KB match looked up and policy
-    warnings are reported per rule; without it, neither extra call is made.
+    With ``client`` and ``look_up``, pending files get their top KB match looked
+    up and policy warnings are reported per rule; otherwise neither extra call is
+    made, and the gates' own reads are all that is used.
     ``source_root`` (default: the working directory) is where the scanned files
     are read to place snippet matches on their lines.
     """
+    if not look_up:
+        client = None
     findings: List[Finding] = []
     entries: Dict[str, GateEntry] = {}
     for gate in GATES:
@@ -822,6 +882,10 @@ def build_gate_results(
     approvals = reads[GATE_APPROVALS]
     if approvals.status == STATUS_OK:
         findings += _approval_findings(approvals.items, options, workbench_links)
+
+    for gate, entry in entries.items():
+        entry.summary = _gate_summary(gate, reads[gate], findings)
+        entry.links = _gate_links(gate, reads[gate], workbench_links)
 
     generated = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     return GateResults(

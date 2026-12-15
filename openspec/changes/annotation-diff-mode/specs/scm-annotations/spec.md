@@ -31,7 +31,7 @@ In `diff` mode with a determined change, annotators MUST annotate only findings 
 - **THEN** the GitLab report holds one `blocker` entry at `.` saying 1 finding outside this change is blocking
 
 ### Requirement: Diff mode fallback
-When the run is not a change request, git is unavailable, or the base is not in the clone, the change MUST be recorded with that status, a warning MUST be printed, and annotation MUST run as in `all` mode.
+When the run is not a change request, git is unavailable, or the base is not in the clone, the change MUST be recorded with that status, a warning MUST be printed, and annotation MUST run as in `summary` mode.
 
 #### Scenario: Shallow clone
 - **WHEN** `--annotation-mode diff` is given and the base commit is not in the clone

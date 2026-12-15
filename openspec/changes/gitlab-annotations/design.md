@@ -2,22 +2,13 @@
 
 ## Context
 
-See proposal.md and `gate-results-output`, which defines the model, the risk and blocking rules and the annotator interface (`detect`, `write`).
+See proposal.md, `gate-results-output` (the model, the risk and blocking rules and the annotator interface: `detect`, `write`) and `github-annotations` (`--annotate`, `--annotate-path`, the default JSON path and failure handling).
 
 ## Decisions
 
-### 1. CLI
+### 1. GitLab annotator
 
-| Option | Behavior |
-|---|---|
-| `--annotate [TARGET]` | `auto` (the default when bare) or a registered annotator name. Choices come from the registry. Opt-in |
-| `--annotate-path PATH` | Output file for annotators that write one; requires `--annotate` |
-
-With `--annotate` and no save path, the JSON goes to `fossid-gate-results.json` in the working directory, written before the annotator runs so it exists for debugging when the annotator fails. A named target runs outside its CI too (`--annotate gitlab` writes the file locally), which keeps annotators testable.
-
-### 2. GitLab annotator
-
-Detects `GITLAB_CI == "true"`. Writes a CodeClimate JSON array to `--annotate-path` (default `fossid-code-quality.json`). Per finding: `type` `issue`, `check_name` `fossid-<kind>`, `fingerprint` = finding `id`, `description` = the finding's plain-text `summary` plus the Workbench link (the merge request widget shows it as plain text), `content.body` = message, `categories` `["Security"]` for vulnerabilities and `["Compatibility"]` otherwise, `location.path`, `location.lines.begin` and, when the finding has an end line (a snippet), `location.lines.end` (a `null` location uses `.` line 1, which GitLab links to the repository's file list).
+Detects `GITLAB_CI == "true"`, registered after GitHub. Writes a CodeClimate JSON array to `--annotate-path` (default `fossid-code-quality.json`). Per finding: `type` `issue`, `check_name` `fossid-<kind>`, `fingerprint` = finding `id`, `description` = the finding's plain-text `summary` plus the Workbench link (the merge request widget shows it as plain text), `content.body` = message, `categories` `["Security"]` for vulnerabilities and `["Compatibility"]` otherwise, `location.path`, `location.lines.begin` and, when the finding has an end line (a snippet), `location.lines.end` (a `null` location uses `.` line 1, which GitLab links to the repository's file list).
 
 | Finding | GitLab severity |
 |---|---|
@@ -27,10 +18,14 @@ Detects `GITLAB_CI == "true"`. Writes a CodeClimate JSON array to `--annotate-pa
 | Risk `medium` | `minor` |
 | Risk `low`, `info` | `info` |
 
-### 3. Failure handling
+### 2. Failure handling
 
 `auto` finding no CI, a write error, or an annotator exception prints a warning naming what was skipped; the return value is unchanged.
 
 ## Risks / Trade-offs
 
 - [Whole-scan findings at `.`] → GitLab needs a path per finding; `.` shows as `.:1`.
+
+## Open Questions
+
+1. **Annotation modes.** `github-annotations` adds `--annotation-mode {summary,detailed}` (default `summary`) and `Annotator.modes`. Code Quality fits `detailed`: one entry per finding with a file. `summary` would be one entry per gate from `gates.*.summary`, but every Code Quality entry needs `location.path`, so it needs a fallback file (for example `.gitlab-ci.yml`). Decide whether GitLab supports `summary`, or lists only `detailed` and falls back to it.

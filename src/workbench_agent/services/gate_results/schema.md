@@ -45,7 +45,9 @@ Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approval
 | `enabled` | boolean | Whether the gate's `--fail-on-*` option was given |
 | `passed` | boolean | |
 | `count` | integer | Pending files, policy warnings, counted vulnerabilities (after VEX), or scan components |
-| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100). Files past that have no `top_match` and are rated `low` |
+| `summary` | string | One sentence, plain text, on what the gate found, from its own reads, such as `5 files are pending identification.` Names no files or components. Empty when the gate has no findings; a failed read's is the check error's summary. For one annotation per gate (`--annotation-mode summary`) |
+| `links` | array | `{url, label}`: where the gate's findings are handled in Workbench (the pending list, license review, security review or project components; the scan for a failed read) |
+| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 with `--annotate` in `summary` mode, which skips lookups). Files without one have no `top_match` and are rated `low` |
 
 An empty `findings` list with every gate `ok` is a clean scan. Check `status` before you show "no
 findings": a gate that could not be read is not a clean one.
@@ -56,6 +58,7 @@ findings": a gate that could not be read is not a clean one.
 |---|---|---|
 | `id` | 64 hex characters | Stable fingerprint: SHA-256 of the kind and subject only, never of risk, blocking or message. Use it as the SCM's fingerprint, so a finding is tracked across runs and an option change never makes it look new |
 | `kind` | enum | `pending_identification`, `policy_warning`, `vulnerability`, `component_approval`, `check_error` |
+| `gate` | enum | The key in `gates` it belongs to; a `check_error`'s is the gate that could not be read. Group by it for one annotation per gate |
 | `rule_id` | string | The kind, refined: a key of the top-level `rules` (see below) |
 | `risk` | enum | `critical`, `high`, `medium`, `low`, `info`. From the finding's content, never from options |
 | `blocking` | boolean | Whether it fails its gate under the `--fail-on-*` options given |
@@ -76,16 +79,19 @@ is known. For blind scans the path is made repository-relative, and Workbench's 
 ### Rendering risk and blocking
 
 Show `blocking` findings at the platform's top level, then map `risk` below it. The agent's own
-annotators will use this mapping (specified in the `gitlab-annotations` and `github-annotations`
-OpenSpec changes):
+annotators use this mapping for per-finding output (specified in the `gitlab-annotations` and
+`github-annotations` OpenSpec changes):
 
-| | GitLab Code Quality `severity` | GitHub annotation level |
+| | GitLab Code Quality `severity` | SARIF `level` |
 |---|---|---|
 | `blocking: true` | `blocker` | `error` |
 | `critical` | `critical` | `warning` |
 | `high` | `major` | `warning` |
-| `medium` | `minor` | `notice` |
-| `low`, `info` | `info` | `notice` |
+| `medium` | `minor` | `note` |
+| `low`, `info` | `info` | `note` |
+
+For one annotation per gate, the level comes from the gate: the platform's error level when any of
+its findings is `blocking`, else its warning level (GitHub workflow commands: `error`, `warning`).
 
 Findings with a `null` location belong at the platform's whole-report place, for example GitLab's
 repository root or a GitHub job summary.

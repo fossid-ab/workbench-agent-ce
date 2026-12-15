@@ -10,7 +10,7 @@ See proposal.md, `gate-results-output` (model, annotator interface), `gitlab-ann
 
 | Option | Behavior |
 |---|---|
-| `--annotation-mode {all,diff}` | Default `all`; `diff` scopes annotations to the change; requires `--annotate` |
+| `--annotation-mode diff` | Gate summaries plus inline annotations for the change; `summary` stays the default (`github-annotations`) |
 | `--diff-base REF` | Base commit or ref for `diff`, overriding detection; requires `--annotation-mode diff` |
 
 The model gains `change` (`{status, base, head, changed_files}`; `status` is `ok`, `not_a_change_request` or `unavailable` with `reason`) and per-finding `in_change` (`true`, `false`, or `null` when no change was determined). Annotators gain `change_base(env)`.
@@ -33,15 +33,15 @@ Later annotators add their own rows (Bitbucket `BITBUCKET_PR_DESTINATION_COMMIT`
 
 **Findings outside the change.** They collapse into one summary annotation at the whole-scan location: "N findings outside this change (B blocking)", with the scan's Workbench link. It is blocking when any of them is, and otherwise takes their highest risk, so a job failing on an untouched file still shows why. Its fingerprint is the constant `outside-change`, so GitLab tracks it as one finding across runs. A component finding is in the change only when its manifest is a changed file; one with a null location is always outside, so the same rejected component is not re-annotated on every MR. The GitHub step summary still lists every finding, with the outside ones in their own section.
 
-**Fallback.** Not a change request, no git, or a base missing from the clone: `change.status` records why, a warning is printed, and annotation runs as `all`.
+**Fallback.** Not a change request, no git, or a base missing from the clone: `change.status` records why, a warning is printed, and annotation runs as `summary`.
 
 **Path alignment.** Workbench paths are relative to the scanned root. When findings have locations and none of their paths exists in the working directory, the command warns that paths may not match the repository (for example, a scan of a subdirectory), since diff mode would then put every finding in the summary.
 
 ## Open Questions
 
 1. Confirm `HEAD^1` behavior in GitLab merged results pipelines and GitHub `pull_request` / `pull_request_target` checkouts.
-2. Default mode: `all` until diff mode is proven in real pipelines; then consider `diff` on change-request events.
+2. Default mode: `summary` until diff mode is proven in real pipelines; then consider `diff` on change-request events.
 
 ## Risks / Trade-offs
 
-- [Shallow clones or misaligned paths] → fallback to `all` with a warning; path-alignment warning; documented clone depth.
+- [Shallow clones or misaligned paths] → fallback to `summary` with a warning; path-alignment warning; documented clone depth.

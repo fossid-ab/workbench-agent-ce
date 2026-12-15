@@ -149,6 +149,8 @@
         "enabled",
         "passed",
         "count",
+        "summary",
+        "links",
         "top_matches_looked_up"
       ],
       "additionalProperties": false,
@@ -173,8 +175,19 @@
           "type": "integer",
           "minimum": 0
         },
+        "summary": {
+          "description": "One sentence, plain text, on what the gate found, from its own reads; empty when it has no findings. For one annotation per gate (--annotation-mode summary).",
+          "type": "string"
+        },
+        "links": {
+          "description": "Where the gate's findings are handled in Workbench (for a failed read: the scan).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
         "top_matches_looked_up": {
-          "description": "pending_files only: how many files had their top KB match looked up (at most 100). Null for the other gates.",
+          "description": "pending_files only: how many files had their top KB match looked up (at most 100; 0 with --annotation-mode summary). Null for the other gates.",
           "type": [
             "integer",
             "null"
@@ -660,6 +673,7 @@
       "required": [
         "id",
         "kind",
+        "gate",
         "rule_id",
         "risk",
         "blocking",
@@ -686,6 +700,15 @@
             "vulnerability",
             "component_approval",
             "check_error"
+          ]
+        },
+        "gate": {
+          "description": "The key of the gate it belongs to in gates; a check_error's is the gate that could not be read.",
+          "enum": [
+            "pending_files",
+            "policy_warnings",
+            "vulnerabilities",
+            "component_approvals"
           ]
         },
         "rule_id": {

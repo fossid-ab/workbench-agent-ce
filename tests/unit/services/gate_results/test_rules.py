@@ -76,6 +76,7 @@ def _finding(kind="pending_identification", risk="low", blocking=False, path=Non
     return Finding(
         id=title,
         kind=kind,
+        gate="pending_files",
         rule_id=kind,
         risk=risk,
         blocking=blocking,

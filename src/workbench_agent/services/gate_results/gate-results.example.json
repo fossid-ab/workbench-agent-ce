@@ -27,6 +27,13 @@
       "enabled": true,
       "passed": false,
       "count": 3,
+      "summary": "3 files are pending identification.",
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/audit/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
       "top_matches_looked_up": 3
     },
     "policy_warnings": {
@@ -34,6 +41,13 @@
       "enabled": true,
       "passed": false,
       "count": 2,
+      "summary": "This scan has 2 policy warnings.",
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/risk-review/license-review",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
       "top_matches_looked_up": null
     },
     "vulnerabilities": {
@@ -41,6 +55,13 @@
       "enabled": true,
       "passed": false,
       "count": 3,
+      "summary": "3 counted vulnerabilities: 1 critical, 1 medium, 1 unscored; 2 suppressed by VEX.",
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
       "top_matches_looked_up": null
     },
     "component_approvals": {
@@ -48,6 +69,13 @@
       "enabled": true,
       "passed": false,
       "count": 3,
+      "summary": "3 components are not approved: 1 rejected, 1 pending, 1 not requested.",
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/project/7/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
       "top_matches_looked_up": null
     }
   },
@@ -56,6 +84,7 @@
     {
       "id": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
       "kind": "vulnerability",
+      "gate": "vulnerabilities",
       "rule_id": "vulnerability/critical",
       "risk": "critical",
       "blocking": true,
@@ -114,6 +143,7 @@
     {
       "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
       "kind": "pending_identification",
+      "gate": "pending_files",
       "rule_id": "pending-identification/file",
       "risk": "high",
       "blocking": true,
@@ -159,6 +189,7 @@
     {
       "id": "ba4891e045392e8768f97376419f5f58f717d3d5b209b81920ffbeb721fd2632",
       "kind": "component_approval",
+      "gate": "component_approvals",
       "rule_id": "component-approval/rejected",
       "risk": "high",
       "blocking": true,
@@ -189,6 +220,7 @@
     {
       "id": "abef404449b396305c8b9cca7340aefb66bc80a1a628b1d1a449045b653d5bfa",
       "kind": "policy_warning",
+      "gate": "policy_warnings",
       "rule_id": "policy-warning",
       "risk": "medium",
       "blocking": true,
@@ -219,6 +251,7 @@
     {
       "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
       "kind": "pending_identification",
+      "gate": "pending_files",
       "rule_id": "pending-identification/snippet",
       "risk": "low",
       "blocking": true,
@@ -270,6 +303,7 @@
     {
       "id": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
       "kind": "vulnerability",
+      "gate": "vulnerabilities",
       "rule_id": "vulnerability/vex-suppressed",
       "risk": "info",
       "blocking": false,

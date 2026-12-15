@@ -3,14 +3,21 @@ SCM annotators for gate results.
 
 ``ANNOTATORS`` lists the annotator classes in detection order: ``auto`` picks
 the first whose ``detect`` is true. Adding an SCM is a new module here and an
-entry in that list. None are registered yet.
+entry in that list.
 """
 
 from typing import List, Mapping, Optional, Type
 
-from workbench_agent.services.annotators.base import AnnotationOutcome, Annotator
+from workbench_agent.services.annotators.base import (
+    MODE_DETAILED,
+    MODE_SUMMARY,
+    MODES,
+    AnnotationOutcome,
+    Annotator,
+)
+from workbench_agent.services.annotators.github import GitHubAnnotator
 
-ANNOTATORS: List[Type[Annotator]] = []
+ANNOTATORS: List[Type[Annotator]] = [GitHubAnnotator]
 
 
 def annotator_names() -> List[str]:
@@ -30,8 +37,12 @@ def detect_annotator(env: Mapping[str, str]) -> Optional[Type[Annotator]]:
 
 __all__ = [
     "ANNOTATORS",
+    "MODES",
+    "MODE_DETAILED",
+    "MODE_SUMMARY",
     "AnnotationOutcome",
     "Annotator",
+    "GitHubAnnotator",
     "annotator_names",
     "detect_annotator",
     "get_annotator",

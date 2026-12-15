@@ -13,9 +13,16 @@ What each field means, and how risk and blocking map to an SCM's levels, is in
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Mapping, Optional
+from typing import Dict, Mapping, Optional, Tuple
 
 from workbench_agent.services.gate_results.model import GateResults
+
+#: One annotation per gate with findings, from the gates' own reads.
+MODE_SUMMARY = "summary"
+#: Every finding, with its file, lines and top match, for SCMs that can show them.
+MODE_DETAILED = "detailed"
+#: The ``--annotation-mode`` values; the first is the default.
+MODES = (MODE_SUMMARY, MODE_DETAILED)
 
 
 @dataclass
@@ -35,8 +42,10 @@ class Annotator(ABC):
 
     #: The ``--annotate`` value that selects this annotator.
     name: str = ""
-    #: The file it writes when ``--annotate-path`` is not given; ``None`` if it writes none.
-    default_path: Optional[str] = None
+    #: The ``MODES`` it supports; the first is used for any other.
+    modes: Tuple[str, ...] = (MODE_SUMMARY,)
+    #: The file it writes in a mode when ``--annotate-path`` is not given.
+    default_paths: Dict[str, str] = {}
 
     @classmethod
     @abstractmethod
@@ -45,6 +54,13 @@ class Annotator(ABC):
 
     @abstractmethod
     def write(
-        self, results: GateResults, path: Optional[str], env: Mapping[str, str]
+        self,
+        results: GateResults,
+        path: Optional[str],
+        env: Mapping[str, str],
+        mode: str = MODE_SUMMARY,
     ) -> AnnotationOutcome:
-        """Render ``results``. ``path`` is the output file, for annotators that write one."""
+        """
+        Render ``results`` in ``mode``, one of ``modes``. ``path`` is the output
+        file, for annotators that write one in that mode.
+        """

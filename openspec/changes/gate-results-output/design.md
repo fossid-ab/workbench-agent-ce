@@ -130,7 +130,7 @@ Ranges are merged into contiguous blocks. `location` is the first block (GitLab 
 
 ### 8. Annotator interface
 
-`services/annotators/base.py` defines `Annotator` (`name`, `detect(env) -> bool`, `write(results, path, env) -> AnnotationOutcome`) and `services/annotators/__init__.py` a registry in detection order. `auto` will run the first annotator whose `detect` is true. This change registers none; `gitlab-annotations` adds the first one with `--annotate`.
+`services/annotators/base.py` defines `Annotator` (`name`, `detect(env) -> bool`, `write(results, path, env) -> AnnotationOutcome`) and `services/annotators/__init__.py` a registry in detection order. `auto` will run the first annotator whose `detect` is true. This change registers none; `github-annotations` adds the first one with `--annotate`.
 
 ### 9. Failure handling
 

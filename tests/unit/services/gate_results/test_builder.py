@@ -74,7 +74,7 @@ def _links():
     return links
 
 
-def _build(reads=None, options=None, client=None, links=None, overall_passed=True):
+def _build(reads=None, options=None, client=None, links=None, overall_passed=True, look_up=True):
     return build_gate_results(
         reads=reads or _reads(),
         options=options or GateOptions(),
@@ -85,6 +85,7 @@ def _build(reads=None, options=None, client=None, links=None, overall_passed=Tru
         workbench_links=links,
         workbench_url="https://wb",
         workbench_version="2026.3.0",
+        look_up=look_up,
         now=datetime(2026, 12, 14, 10, 0, tzinfo=timezone.utc),
     )
 
@@ -124,6 +125,7 @@ def test_finding_fields_in_json():
     assert set(finding) == {
         "id",
         "kind",
+        "gate",
         "rule_id",
         "risk",
         "blocking",
@@ -674,3 +676,74 @@ def test_blind_scan_paths_are_made_repository_relative(tmp_path):
     assert finding.title == "Pending identification: src/a.c"
     assert finding.details["workbench_path"] == stored
     assert finding.links[0].url == f"https://wb/file/{stored}"  # Workbench keeps its own path
+
+
+# ---------------------------------------------------------- gate entries
+
+
+def test_every_finding_names_its_gate():
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=1, items=["a.c"]),
+            GATE_POLICY: _read(status="failed", error="timeout"),
+            GATE_VULNERABILITIES: _read(count=1, items=[_vuln("CVE-1", "HIGH")]),
+            GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS),
+        }
+    )
+    gates = {(f.kind, f.gate) for f in _build(reads).findings}
+    assert gates == {
+        ("pending_identification", GATE_PENDING),
+        ("check_error", GATE_POLICY),
+        ("vulnerability", GATE_VULNERABILITIES),
+        ("component_approval", GATE_APPROVALS),
+    }
+
+
+def test_gate_summaries_and_links():
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=2, items=["a.c", "b.c"]),
+            GATE_POLICY: _read(count=3),
+            GATE_VULNERABILITIES: _read(
+                count=3,
+                items=[_vuln("CVE-1", "CRITICAL"), _vuln("CVE-2", "HIGH"), _vuln("CVE-3", "HIGH")],
+                suppressed=[_vuln("CVE-4", "LOW", vex="not_affected")],
+            ),
+            GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS),
+        }
+    )
+    gates = _build(reads, links=_links()).gates
+
+    assert gates[GATE_PENDING].summary == "2 files are pending identification."
+    assert gates[GATE_POLICY].summary == "This scan has 3 policy warnings."
+    assert gates[GATE_VULNERABILITIES].summary == (
+        "3 counted vulnerabilities: 1 critical, 2 high; 1 suppressed by VEX."
+    )
+    assert gates[GATE_APPROVALS].summary.startswith("2 components are not approved: ")
+    assert [link.url for link in gates[GATE_PENDING].links] == ["https://wb/pending"]
+    assert [link.url for link in gates[GATE_APPROVALS].links] == ["https://wb/components"]
+
+
+def test_gate_without_findings_has_no_summary():
+    gates = _build(links=_links()).gates
+    assert all(entry.summary == "" for entry in gates.values())
+
+
+def test_failed_gate_summary_says_why_and_links_the_scan():
+    reads = _reads(**{GATE_VULNERABILITIES: _read(status="failed", error="timeout")})
+    entry = _build(reads, links=_links()).gates[GATE_VULNERABILITIES]
+    assert entry.summary == "FossID could not read the scan's vulnerabilities: timeout."
+    assert [link.url for link in entry.links] == ["https://wb/scan"]
+
+
+def test_without_look_up_no_extra_workbench_calls():
+    client = MagicMock()
+    client.identification.get_matches.return_value = GPL_MATCH
+    reads = _reads(**{GATE_PENDING: _read(count=1, items=["a.c"]), GATE_POLICY: _read(count=2)})
+    results = _build(reads, client=client, look_up=False)
+
+    client.identification.get_matches.assert_not_called()
+    client.policy.get_scan_policy_warnings_info_all.assert_not_called()
+    assert results.gates[GATE_PENDING].top_matches_looked_up == 0
+    assert {f.risk for f in results.findings if f.gate == GATE_PENDING} == {"low"}
+    assert [f.details for f in results.findings if f.gate == GATE_POLICY] == [{"total": 2}]
