@@ -227,7 +227,6 @@ def handle_import_sbom(client: "WorkbenchClient", params: argparse.Namespace) ->
             ) from e
 
         # Wait for SBOM import to complete
-        sbom_completed = False
         try:
             print("\nWaiting for SBOM import to complete...")
             # Use optimized 3-second wait interval for import mode
@@ -237,8 +236,6 @@ def handle_import_sbom(client: "WorkbenchClient", params: argparse.Namespace) ->
                 wait_retry_count=params.scan_number_of_tries,
                 wait_retry_interval=3,  # Faster for import mode
             )
-
-            sbom_completed = True
 
             print("SBOM import completed successfully.")
 
@@ -265,25 +262,15 @@ def handle_import_sbom(client: "WorkbenchClient", params: argparse.Namespace) ->
             ) from e
 
         # Show import summary (includes Workbench link)
-        if sbom_completed:
-            print_import_summary(
-                client,
-                params,
-                scan_code,
-                sbom_completed,
-                show_summary=getattr(params, "show_summary", False),
-            )
-        else:
-            # Import didn't complete, just show link
-            print_import_summary(
-                client,
-                params,
-                scan_code,
-                False,
-                show_summary=False,
-            )
+        print_import_summary(
+            client,
+            params,
+            scan_code,
+            True,
+            show_summary=getattr(params, "show_summary", False),
+        )
 
-        return sbom_completed
+        return True
 
     finally:
         # Clean up temporary file if one was created

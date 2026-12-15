@@ -400,7 +400,7 @@ def test_print_connection_info_success(mock_print, mock_params, mock_workbench_c
 
     assert any("🔗 Workbench Connection Info:" in line for line in printed_lines)
     # API URL is intentionally not displayed (security)
-    assert not any("https://api.example.com" in line for line in printed_lines)
+    assert not any(mock_params.api_url in line for line in printed_lines)
     assert not any("API URL" in line for line in printed_lines)
 
     assert any("API User" in line for line in printed_lines)

@@ -50,6 +50,7 @@ class TestScansLiveRawProbes:
                 wait_retry_interval=2,
             )
         except ApiError:
+            # Best-effort cleanup of the scan created here.
             pass
 
     def test_list_scans_id_field_types(self, workbench_client, test_scan_code):
@@ -89,6 +90,7 @@ def ephemeral_scan(
             wait_retry_interval=2,
         )
     except ApiError:
+        # Best-effort cleanup of the scan created here.
         pass
 
 

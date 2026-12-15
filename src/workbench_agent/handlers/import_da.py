@@ -110,7 +110,6 @@ def handle_import_da(client: "WorkbenchClient", params: argparse.Namespace) -> b
         ) from e
 
     # Wait for dependency analysis to complete
-    da_completed = False
     try:
         print("\nWaiting for Dependency Analysis import to complete...")
         # Use optimized 3-second wait interval for import-only mode
@@ -120,8 +119,6 @@ def handle_import_da(client: "WorkbenchClient", params: argparse.Namespace) -> b
             wait_retry_count=params.scan_number_of_tries,
             wait_retry_interval=3,  # Faster for import-only mode
         )
-
-        da_completed = True
 
         print("Dependency Analysis import completed successfully.")
 
@@ -148,22 +145,12 @@ def handle_import_da(client: "WorkbenchClient", params: argparse.Namespace) -> b
         ) from e
 
     # Show import summary (includes Workbench link)
-    if da_completed:
-        print_import_summary(
-            client,
-            params,
-            scan_code,
-            da_completed,
-            show_summary=getattr(params, "show_summary", False),
-        )
-    else:
-        # Import didn't complete, just show link
-        print_import_summary(
-            client,
-            params,
-            scan_code,
-            False,
-            show_summary=False,
-        )
+    print_import_summary(
+        client,
+        params,
+        scan_code,
+        True,
+        show_summary=getattr(params, "show_summary", False),
+    )
 
-    return da_completed
+    return True

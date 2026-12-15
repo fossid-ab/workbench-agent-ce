@@ -422,6 +422,7 @@ class SBOMValidator:
                 try:
                     os.unlink(temp_path)
                 except Exception:
+                    # Best effort: report the conversion error, not the cleanup one.
                     pass
                 raise ValidationError(f"Failed to convert SPDX JSON to RDF format: {e}") from e
         else:

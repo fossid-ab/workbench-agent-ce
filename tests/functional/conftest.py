@@ -85,9 +85,11 @@ def project_code(workbench_config, project_name):
     try:
         return resolver.find_project(name=project_name)
     except ProjectNotFoundError as exc:
-        pytest.skip(f"Functional test project {project_name!r} not found on Workbench: {exc}")
+        raise pytest.skip.Exception(
+            f"Functional test project {project_name!r} not found on Workbench: {exc}"
+        ) from exc
     except NetworkError as exc:
-        pytest.skip(f"Workbench unavailable for functional tests: {exc}")
+        raise pytest.skip.Exception(f"Workbench unavailable for functional tests: {exc}") from exc
 
 
 @pytest.fixture

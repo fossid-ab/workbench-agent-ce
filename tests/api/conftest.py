@@ -52,10 +52,10 @@ def _scan_code_fixture(
     try:
         return _resolve_scan_code(workbench_client, test_project_name, scan_name)
     except (ProjectNotFoundError, ScanNotFoundError) as exc:
-        pytest.skip(
+        raise pytest.skip.Exception(
             f"{label} not found ({test_project_name!r} / {scan_name!r}): {exc}. "
             f"Create the scan or set {env_override_key}."
-        )
+        ) from exc
 
 
 @pytest.fixture(scope="session")
@@ -183,10 +183,10 @@ def test_project_code(workbench_client, test_project_name):
         resolver = ResolverService(workbench_client.projects, workbench_client.scans)
         return resolver.find_project(test_project_name)
     except ProjectNotFoundError as exc:
-        pytest.skip(
+        raise pytest.skip.Exception(
             f"Test project not found ({test_project_name!r}): {exc}. "
             f"Create {DEFAULT_TEST_PROJECT_NAME!r} or set WORKBENCH_TEST_PROJECT_CODE."
-        )
+        ) from exc
 
 
 @pytest.fixture(scope="session")
@@ -348,7 +348,7 @@ def openfastpath_dir(pending_paths):
         return override
     if _find_path(pending_paths, OPENFASTPATH_MARKER):
         return OPENFASTPATH_MARKER
-    pytest.skip(
+    raise pytest.skip.Exception(
         f"No pending paths under {OPENFASTPATH_MARKER!r}. "
         "Ensure UNIDENTIFIED scan includes OpenFastPath test data."
     )
@@ -429,7 +429,7 @@ def scan_has_vulnerabilities(
                 "scan_code": scan_code,
                 "vulnerabilities": vulnerabilities,
             }
-    pytest.skip(
+    raise pytest.skip.Exception(
         "None of IDENTIFIED, IDENTIFIED-WITH-DA, or UNIDENTIFIED-WITH-DA "
         "returned vulnerabilities. Ensure KB CVE data is available for "
         "sample components."

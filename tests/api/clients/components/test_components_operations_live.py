@@ -168,4 +168,5 @@ class TestComponentsLiveMutationsViaClient:
                 workbench_version=workbench_version,
             )
 
-        assert workbench_client.components.delete(unique_component_name, version) is True
+        deleted = workbench_client.components.delete(unique_component_name, version)
+        assert deleted is True

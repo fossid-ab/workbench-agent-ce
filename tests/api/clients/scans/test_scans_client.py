@@ -135,7 +135,8 @@ def test_delete_scan_success(mock_send, scans_client):
         "operation": "scans_delete",
     }
     mock_send.return_value = body
-    assert scans_client.delete("my_scan") == body
+    result = scans_client.delete("my_scan")
+    assert result == body
     payload = mock_send.call_args[0][0]
     assert payload["action"] == "delete"
     assert payload["data"]["scan_code"] == "my_scan"
