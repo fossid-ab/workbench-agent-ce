@@ -89,9 +89,20 @@ RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
         "Part of a file matches code in the FossID knowledge base and needs identification. "
         + _PENDING_TODO,
     ),
+    "policy-warning/files": (
+        "Identified files with policy warnings",
+        "Files identified in Workbench trigger a license policy rule. Review them in Workbench's "
+        "Identified tab, which shows the rule each one triggers.",
+    ),
+    "policy-warning/dependencies": (
+        "Dependencies with policy warnings",
+        "Dependencies found by dependency analysis trigger a license policy rule. Review them in "
+        "Workbench's Dependencies tab, which shows the rule each one triggers.",
+    ),
     "policy-warning": (
-        "License policy warning",
-        "A license policy rule in Workbench has findings in this scan. Review them in Workbench.",
+        "License policy warnings",
+        "Components in this scan trigger license policy rules in Workbench. Review them in "
+        "Workbench.",
     ),
     **{
         f"vulnerability/{label.lower()}": (

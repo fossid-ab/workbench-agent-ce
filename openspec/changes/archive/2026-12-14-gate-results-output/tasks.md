@@ -2,7 +2,7 @@
 
 ## 1. Open questions (against a live Workbench; not blocking v1)
 
-- [ ] 1.1 Find a call that lists the files behind scan policy warnings; until then policy findings are per rule
+- [x] 1.1 Find a call that lists the files behind scan policy warnings: `scans.get_files_under_policy_rule`, one call per rule; `github-annotations` chose one finding per source (identified files, dependencies) from the policy counter instead
 - [x] 1.2 Check whether `scans.get_dependency_analysis_results` rows give the manifest path: rarely (1 of 538 on 2026.3.1); component findings keep no location
 - [x] 1.3 Check whether `scans.get_results` rows carry file and component license categories: no (10 rows, no categories); per-file lookups stay
 - [x] 1.4 Confirm snippet highlight ranges line up with the checked-out file, and how often `local_file` is filled: they agree in regular scans; blind scans have neither

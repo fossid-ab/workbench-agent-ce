@@ -1,0 +1,267 @@
+"""evaluate-gates --annotate: annotators run on the gate results and never change the result."""
+
+import json
+from unittest.mock import patch
+
+import pytest
+from test_evaluate_gates_results import GLOBAL, TARGETS, _client, _params  # noqa: F401
+
+from workbench_agent.cli import parse_cmdline_args
+from workbench_agent.cli.validators import validate_parsed_args
+from workbench_agent.exceptions import ValidationError
+from workbench_agent.handlers.evaluate_gates import handle_evaluate_gates
+from workbench_agent.services.annotators import GitHubAnnotator
+
+
+@pytest.fixture(autouse=True)
+def _resolved():
+    with (
+        patch(
+            "workbench_agent.handlers.evaluate_gates.resolve_project_and_scan",
+            return_value=TARGETS,
+        ),
+        patch("workbench_agent.handlers.evaluate_gates.evaluate_gates_pre_flight_check"),
+    ):
+        yield
+
+
+@pytest.fixture
+def no_ci(monkeypatch):
+    for name in ("GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY", "GITLAB_CI"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _annotate_params(target, **overrides):
+    overrides.setdefault("annotation_mode", None)
+    return _params(annotate=target, annotate_path=None, **overrides)
+
+
+def test_bare_flag_in_github_actions_annotates(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+
+    passed = handle_evaluate_gates(_client(), _annotate_params("auto"))
+
+    out = capsys.readouterr().out
+    assert passed is False
+    assert (
+        "::error title=FossID%3A Pending files gate failed::1 file is pending identification."
+        in out
+    )
+    assert "Annotations (github): 1 annotation, written to " in out
+    assert "## FossID gate results" in summary.read_text()
+    data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
+    assert data["findings"][0]["location"]["path"] == "src/a.c"
+
+
+def test_results_written_before_the_annotator_runs(tmp_path, monkeypatch, no_ci):
+    monkeypatch.chdir(tmp_path)
+    seen = []
+
+    def write(self, results, path, env, mode):
+        seen.append((tmp_path / "fossid-gate-results.json").exists())
+        return _outcome()
+
+    with patch.object(GitHubAnnotator, "write", write):
+        handle_evaluate_gates(_client(), _annotate_params("github"))
+    assert seen == [True]
+
+
+def _outcome():
+    from workbench_agent.services.annotators import AnnotationOutcome
+
+    return AnnotationOutcome(annotated=0)
+
+
+def test_named_target_runs_outside_its_ci(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    handle_evaluate_gates(_client(), _annotate_params("github"))
+    assert "::error title=FossID%3A Pending files gate failed::" in capsys.readouterr().out
+
+
+def test_no_ci_detected_warns_and_keeps_the_result(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.identification.get_pending_files.return_value = {}
+
+    passed = handle_evaluate_gates(client, _annotate_params("auto"))
+
+    out = capsys.readouterr().out
+    assert passed is True
+    assert "No annotations: no supported CI detected" in out
+    assert "::" not in out
+    assert (tmp_path / "fossid-gate-results.json").exists()
+
+
+def test_annotator_error_warns_and_keeps_the_result(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    with patch.object(GitHubAnnotator, "write", side_effect=RuntimeError("boom")):
+        passed = handle_evaluate_gates(_client(), _annotate_params("github"))
+    assert passed is False
+    assert "Warning: github annotations failed: boom" in capsys.readouterr().out
+
+
+def test_unwritable_results_path_still_annotates(tmp_path, monkeypatch, no_ci, capsys):
+    blocker = tmp_path / "file"
+    blocker.write_text("")
+    params = _annotate_params("github", gate_result_save_path=str(blocker / "r.json"))
+
+    passed = handle_evaluate_gates(_client(), params)
+
+    out = capsys.readouterr().out
+    assert passed is False
+    assert "Warning: Gate results not written to" in out
+    assert "::error title=FossID%3A Pending files gate failed::" in out
+
+
+def test_annotate_does_not_change_the_gate_output(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    handle_evaluate_gates(_client(), _params())
+    without = capsys.readouterr().out
+    handle_evaluate_gates(_client(), _annotate_params("github"))
+    assert capsys.readouterr().out.startswith(without.rstrip("\n"))
+
+
+def _parse(*extra):
+    return parse_cmdline_args(["evaluate-gates", *GLOBAL, "--project", "P", "--scan", "S", *extra])
+
+
+def test_bare_annotate_means_auto():
+    args = _parse("--annotate")
+    assert args.annotate == "auto"
+    assert args.annotate_path is None
+
+
+def test_named_annotate_target():
+    assert _parse("--annotate", "github").annotate == "github"
+
+
+def test_no_annotate_by_default():
+    assert _parse().annotate is None
+
+
+def test_unknown_annotate_target_is_a_usage_error():
+    with pytest.raises(SystemExit) as exit_info:
+        _parse("--annotate", "jira")
+    assert exit_info.value.code == 2
+
+
+def test_annotate_path_needs_annotate():
+    with pytest.raises(ValidationError, match="--annotate-path needs --annotate"):
+        validate_parsed_args(_parse("--annotate-path", "out.json"))
+
+
+def test_annotation_mode_needs_annotate():
+    with pytest.raises(ValidationError, match="--annotation-mode needs --annotate"):
+        validate_parsed_args(_parse("--annotation-mode", "detailed"))
+
+
+def test_annotation_mode_choices():
+    assert _parse("--annotate").annotation_mode is None
+    assert _parse("--annotate", "--annotation-mode", "detailed").annotation_mode == "detailed"
+    with pytest.raises(SystemExit):
+        _parse("--annotate", "--annotation-mode", "everything")
+
+
+# ------------------------------------------------------------------ modes
+
+
+def test_summary_mode_makes_no_extra_workbench_calls(tmp_path, monkeypatch, no_ci):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    handle_evaluate_gates(client, _annotate_params("github"))
+    client.identification.get_matches.assert_not_called()
+    data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
+    assert data["gates"]["pending_files"]["top_matches_looked_up"] == 0
+    assert data["gates"]["pending_files"]["summary"] == "1 file is pending identification."
+
+
+def test_detailed_mode_looks_up_matches_and_writes_sarif(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+
+    handle_evaluate_gates(client, _annotate_params("github", annotation_mode="detailed"))
+
+    client.identification.get_matches.assert_called()
+    sarif = json.loads((tmp_path / "fossid-gate-results.sarif").read_text())
+    results = sarif["runs"][0]["results"]
+    assert [r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] for r in results] == [
+        "src/a.c"
+    ]
+    assert "written to fossid-gate-results.sarif" in capsys.readouterr().out
+
+
+def test_gate_results_alone_still_look_up_matches(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    handle_evaluate_gates(client, _params(gate_result_save_path="r.json"))
+    client.identification.get_matches.assert_called()
+
+
+def test_unsupported_mode_falls_back_with_a_warning(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    seen = []
+
+    def write(self, results, path, env, mode):
+        seen.append((mode, path))
+        return _outcome()
+
+    with (
+        patch.object(GitHubAnnotator, "modes", ("summary",)),
+        patch.object(GitHubAnnotator, "write", write),
+    ):
+        handle_evaluate_gates(_client(), _annotate_params("github", annotation_mode="detailed"))
+    assert seen == [("summary", None)]
+    assert "github has no detailed annotation mode; using summary." in capsys.readouterr().out
+
+
+def test_policy_counter_split_reaches_the_gate_results(tmp_path, monkeypatch, no_ci):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.policy.get_policy_warnings.return_value = {
+        "policy_warnings_total": 573,
+        "identified_files_with_warnings": 51,
+        "dependencies_with_warnings": 522,
+    }
+    handle_evaluate_gates(client, _annotate_params("github"))
+    gate = json.loads((tmp_path / "fossid-gate-results.json").read_text())["gates"]
+    assert gate["policy_warnings"]["summary"] == (
+        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
+    )
+
+
+def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    with patch(
+        "workbench_agent.handlers.evaluate_gates.build_gate_results",
+        side_effect=RuntimeError("boom"),
+    ):
+        passed = handle_evaluate_gates(_client(), _annotate_params("github"))
+    out = capsys.readouterr().out
+    assert passed is False
+    assert "Gate results not written, and no annotations (fossid-gate-results.json): boom" in out
+    assert "::" not in out
+
+
+def test_annotator_without_summary_gets_its_lookups_and_no_warning(
+    tmp_path, monkeypatch, no_ci, capsys
+):
+    """An annotator with only ``detailed`` runs in it by default, with its lookups, silently."""
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    seen = []
+
+    def write(self, results, path, env, mode):
+        seen.append(mode)
+        return _outcome()
+
+    with (
+        patch.object(GitHubAnnotator, "modes", ("detailed",)),
+        patch.object(GitHubAnnotator, "write", write),
+    ):
+        handle_evaluate_gates(client, _annotate_params("github"))
+    assert seen == ["detailed"]
+    client.identification.get_matches.assert_called()
+    assert "annotation mode" not in capsys.readouterr().out

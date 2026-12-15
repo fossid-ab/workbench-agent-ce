@@ -129,6 +129,8 @@ class Finding:
     #: Stable fingerprint from kind and subject only.
     id: str
     kind: str
+    #: The gate it belongs to: one of ``GATES``.
+    gate: str
     #: Key of ``GateResults.rules``: the kind, refined, e.g. ``vulnerability/critical``.
     rule_id: str
     #: From content: one of ``RISKS``.
@@ -159,6 +161,10 @@ class GateEntry:
     enabled: bool
     passed: bool
     count: int
+    #: One plain-text sentence on what the gate found; empty when it found nothing.
+    summary: str = ""
+    #: Where the gate's findings are handled in Workbench.
+    links: List[Link] = field(default_factory=list)
     #: Pending files gate only: how many files had their top match looked up.
     top_matches_looked_up: Optional[int] = None
 

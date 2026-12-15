@@ -2,30 +2,36 @@
 
 ## Why
 
-GitHub Actions turns workflow commands printed to the job log (`::error file=…,line=…::`) into annotations on the run and on the pull request's changed files, with no token. This change adds a GitHub annotator for the gate results model.
+GitHub Actions turns workflow commands printed to the job log (`::error title=…::`) into annotations on the run, its commit and the pull request, with no token and on any workflow trigger. The `gate-results` spec gives `evaluate-gates` an SCM-neutral model of what its gates found; this change renders it for GitHub. GitHub is the first annotator to land, so this change also adds the `--annotate` and `--annotation-mode` options every annotator uses (planned in `gitlab-annotations` until now).
 
 ## What Changes
 
-- `--annotate` accepts `github`; `auto` selects it when `GITHUB_ACTIONS` is `true`.
-- The GitHub annotator prints one workflow command per finding, at most 10 per level, and appends a findings table to the step summary.
+- New opt-in `--annotate [auto|github]`. A bare `--annotate` means `auto`, which runs the first registered annotator whose CI is detected; `auto` selects GitHub when `GITHUB_ACTIONS` is `true`. Without `--annotate`, nothing is annotated.
+- New `--annotation-mode {summary,detailed}`, default `summary`: one annotation per gate, from the gates' own reads with no extra Workbench calls; or every finding with its file and lines, with top-match lookups. `annotation-diff-mode` adds `diff` as a third mode.
+- With `--annotate` and no `--gate-result-save-path`, the gate results JSON is still written, to `fossid-gate-results.json`.
+- New `--annotate-path PATH` sets the output file of annotators that write one.
+- The gate results gain a `gate` per finding and a `summary` and `links` per gate, so every annotator can show one annotation per gate the same way.
+- The GitHub annotator prints one workflow command per gate with findings (an `error` when the gate fails the job, else a `warning`) and appends the gate results and every finding to the step summary. In `detailed` mode it also writes SARIF of every finding with a file, for code scanning.
+- Annotation never changes the gate result or exit code: no CI detected or an annotator error prints a warning.
 
 ## Capabilities
 
 ### New Capabilities
 
-- (none)
+- `scm-annotations`: annotation modes, CI detection and the GitHub annotator.
 
 ### Modified Capabilities
 
-- `scm-annotations`: the GitHub annotator and its detection.
-- `evaluate-gates-command`: the `github` annotate target.
+- `evaluate-gates-command`: the `--annotate`, `--annotate-path` and `--annotation-mode` options.
+- `gate-results`: the finding's `gate`, and the gate's `summary` and `links`.
 
 ## Non-goals
 
-- SARIF output and check-run API calls.
+- Other annotators (`gitlab-annotations` and later changes) and the `diff` mode (`annotation-diff-mode`).
+- Uploading the SARIF (the workflow's `upload-sarif` step does) and check-run API calls.
 
 ## Impact
 
-- New: `services/annotators/github.py`
-- Changed: `services/annotators/__init__.py` (registry entry)
-- Docs: a GitHub Actions workflow example
+- New: `services/annotators/github.py`, `services/annotators/sarif.py`
+- Changed: `services/annotators/base.py` (modes), `services/annotators/__init__.py` (registry entry), `services/gate_results/` (model, builder, schema, example), `cli/parser.py`, `cli/validators.py`, `handlers/evaluate_gates.py`
+- Docs: GitHub Actions workflow examples for both modes

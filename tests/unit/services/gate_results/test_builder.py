@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from workbench_agent.api.exceptions import ApiError
-from workbench_agent.services.gate_results import builder
+from workbench_agent.services.gate_results import builder, lookups
 from workbench_agent.services.gate_results.builder import (
     GateOptions,
     GateRead,
@@ -43,7 +43,16 @@ GPL_MATCH = {
 }
 
 
-def _read(status="ok", enabled=False, passed=True, count=0, items=(), suppressed=(), error=""):
+def _read(
+    status="ok",
+    enabled=False,
+    passed=True,
+    count=0,
+    items=(),
+    suppressed=(),
+    error="",
+    by_source=None,
+):
     return GateRead(
         status=status,
         enabled=enabled,
@@ -52,6 +61,7 @@ def _read(status="ok", enabled=False, passed=True, count=0, items=(), suppressed
         items=list(items),
         suppressed=list(suppressed),
         error=error,
+        by_source=by_source or {},
     )
 
 
@@ -66,6 +76,8 @@ def _links():
     links = MagicMock()
     links.pending = {"url": "https://wb/pending", "message": "Review Pending IDs in Workbench"}
     links.policy = {"url": "https://wb/policy", "message": "Review policy warnings in Workbench"}
+    links.identified = {"url": "https://wb/identified", "message": "View Identified Components"}
+    links.dependencies = {"url": "https://wb/dependencies", "message": "View Dependencies"}
     links.vulnerabilities = {"url": "https://wb/vulns", "message": "Review Vulnerable Components"}
     links.project_components = {"url": "https://wb/components", "message": "Review approvals"}
     links.scan = {"url": "https://wb/scan", "message": "View this Scan in Workbench"}
@@ -74,7 +86,7 @@ def _links():
     return links
 
 
-def _build(reads=None, options=None, client=None, links=None, overall_passed=True):
+def _build(reads=None, options=None, client=None, links=None, overall_passed=True, look_up=True):
     return build_gate_results(
         reads=reads or _reads(),
         options=options or GateOptions(),
@@ -85,6 +97,7 @@ def _build(reads=None, options=None, client=None, links=None, overall_passed=Tru
         workbench_links=links,
         workbench_url="https://wb",
         workbench_version="2026.3.0",
+        look_up=look_up,
         now=datetime(2026, 12, 14, 10, 0, tzinfo=timezone.utc),
     )
 
@@ -124,6 +137,7 @@ def test_finding_fields_in_json():
     assert set(finding) == {
         "id",
         "kind",
+        "gate",
         "rule_id",
         "risk",
         "blocking",
@@ -250,7 +264,7 @@ def test_copyleft_top_match_is_high_risk_and_named():
 
 
 def test_lookups_capped_and_failures_reported_without_match(monkeypatch, capsys):
-    monkeypatch.setattr(builder, "TOP_MATCH_LIMIT", 3)
+    monkeypatch.setattr(lookups, "TOP_MATCH_LIMIT", 3)
     client = MagicMock()
 
     def get_matches(scan_code, path):
@@ -292,57 +306,48 @@ def test_legacy_workbench_links_pending_list():
 # ------------------------------------------------------------ policy
 
 
-POLICY_RULES = {
-    "policy_warnings_list": [
-        {
-            "id": 12,
-            "type": "license_category",
-            "license_category": "WEAK_COPYLEFT",
-            "license_info": None,
-            "action": "generate_warning",
-            "findings": 2,
-        },
-        {
-            "id": 13,
-            "type": "license",
-            "license_category": None,
-            "license_info": {"rule_lic_identifier": "GPL-3.0-only"},
-            "findings": 1,
-        },
-        {"id": 14, "type": "license", "findings": 0},
-    ]
-}
+def test_policy_findings_one_per_source():
+    split = {"files": 51, "dependencies": 522}
+    reads = _reads(**{GATE_POLICY: _read(enabled=True, passed=False, count=573, by_source=split)})
+    findings = _build(reads, GateOptions(fail_on_policy=True), links=_links()).findings
+    by_rule = {f.rule_id: f for f in findings}
+
+    assert set(by_rule) == {"policy-warning/files", "policy-warning/dependencies"}
+    files = by_rule["policy-warning/files"]
+    assert files.title == "Identified files with policy warnings"
+    assert files.summary == "51 identified files have policy warnings."
+    assert files.details == {"source": "files", "count": 51}
+    assert [link.url for link in files.links] == ["https://wb/identified"]
+    assert "shows the policy rule each one triggers" in files.message
+    dependencies = by_rule["policy-warning/dependencies"]
+    assert dependencies.title == "Dependencies with policy warnings"
+    assert dependencies.summary == "522 dependencies have policy warnings."
+    assert [link.url for link in dependencies.links] == ["https://wb/dependencies"]
+    assert all(f.location is None and f.blocking and f.risk == "medium" for f in findings)
 
 
-def test_policy_findings_per_rule_with_findings():
-    client = MagicMock()
-    client.policy.get_scan_policy_warnings_info_all.return_value = POLICY_RULES
-    reads = _reads(**{GATE_POLICY: _read(enabled=True, passed=False, count=3)})
-    findings = _build(reads, GateOptions(fail_on_policy=True), client=client, links=_links())
-
-    titles = sorted(f.title for f in findings.findings)
-    assert titles == [
-        "License policy warning: GPL-3.0-only (1 finding)",
-        "License policy warning: WEAK_COPYLEFT (2 findings)",
-    ]
-    assert all(f.location is None and f.blocking and f.risk == "medium" for f in findings.findings)
-    assert all(f.links[0].url == "https://wb/policy" for f in findings.findings)
-
-
-def test_policy_total_when_rules_cannot_be_read():
-    client = MagicMock()
-    client.policy.get_scan_policy_warnings_info_all.side_effect = ApiError("no")
-    (finding,) = _build(_reads(**{GATE_POLICY: _read(count=3)}), client=client).findings
-
-    assert finding.title == "License policy warnings: 3"
-    assert finding.location is None
+def test_one_source_one_finding():
+    reads = _reads(**{GATE_POLICY: _read(count=1, by_source={"files": 1, "dependencies": 0})})
+    (finding,) = _build(reads, links=_links()).findings
+    assert finding.summary == "1 identified file has policy warnings."
     assert finding.blocking is False
 
 
-def test_no_policy_call_without_warnings():
+def test_policy_total_without_a_split():
+    (finding,) = _build(_reads(**{GATE_POLICY: _read(count=3)}), links=_links()).findings
+    assert finding.rule_id == "policy-warning"
+    assert finding.title == "License policy warnings"
+    assert finding.summary == "This scan has 3 policy warnings."
+    assert finding.details == {"source": "all", "count": 3}
+    assert [link.url for link in finding.links] == ["https://wb/policy"]
+
+
+def test_policy_findings_make_no_workbench_calls():
     client = MagicMock()
-    _build(client=client)
-    client.policy.get_scan_policy_warnings_info_all.assert_not_called()
+    reads = _reads(**{GATE_POLICY: _read(count=3, by_source={"files": 3, "dependencies": 0})})
+    _build(reads, client=client)
+    client.policy.assert_not_called()
+    assert client.policy.mock_calls == []
 
 
 # ------------------------------------------------------------ vulnerabilities
@@ -549,15 +554,6 @@ def test_failed_read_makes_no_other_calls():
     reads = _reads(**{GATE_PENDING: _read(status="failed"), GATE_POLICY: _read(status="failed")})
     _build(reads, client=client)
     client.identification.get_matches.assert_not_called()
-    client.policy.get_scan_policy_warnings_info_all.assert_not_called()
-
-
-@pytest.mark.parametrize("bad", [None, [], {"data": "x"}, {"policy_warnings_list": "x"}])
-def test_unexpected_policy_rules_payload_falls_back_to_total(bad):
-    client = MagicMock()
-    client.policy.get_scan_policy_warnings_info_all.return_value = bad
-    (finding,) = _build(_reads(**{GATE_POLICY: _read(count=2)}), client=client).findings
-    assert finding.title == "License policy warnings: 2"
 
 
 # ------------------------------------------------------------ snippet lines
@@ -674,3 +670,114 @@ def test_blind_scan_paths_are_made_repository_relative(tmp_path):
     assert finding.title == "Pending identification: src/a.c"
     assert finding.details["workbench_path"] == stored
     assert finding.links[0].url == f"https://wb/file/{stored}"  # Workbench keeps its own path
+
+
+# ---------------------------------------------------------- gate entries
+
+
+def test_every_finding_names_its_gate():
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=1, items=["a.c"]),
+            GATE_POLICY: _read(status="failed", error="timeout"),
+            GATE_VULNERABILITIES: _read(count=1, items=[_vuln("CVE-1", "HIGH")]),
+            GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS),
+        }
+    )
+    gates = {(f.kind, f.gate) for f in _build(reads).findings}
+    assert gates == {
+        ("pending_identification", GATE_PENDING),
+        ("check_error", GATE_POLICY),
+        ("vulnerability", GATE_VULNERABILITIES),
+        ("component_approval", GATE_APPROVALS),
+    }
+
+
+def test_gate_summaries_and_links():
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=2, items=["a.c", "b.c"]),
+            GATE_POLICY: _read(count=3),
+            GATE_VULNERABILITIES: _read(
+                count=3,
+                items=[_vuln("CVE-1", "CRITICAL"), _vuln("CVE-2", "HIGH"), _vuln("CVE-3", "HIGH")],
+                suppressed=[_vuln("CVE-4", "LOW", vex="not_affected")],
+            ),
+            GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS),
+        }
+    )
+    gates = _build(reads, links=_links()).gates
+
+    assert gates[GATE_PENDING].summary == "2 files are pending identification."
+    assert gates[GATE_POLICY].summary == "This scan has 3 policy warnings."
+    assert gates[GATE_VULNERABILITIES].summary == (
+        "3 counted vulnerabilities: 1 critical, 2 high; 1 suppressed by VEX."
+    )
+    assert gates[GATE_APPROVALS].summary.startswith("2 components are not approved: ")
+    assert [link.url for link in gates[GATE_PENDING].links] == ["https://wb/pending"]
+    assert [link.url for link in gates[GATE_APPROVALS].links] == ["https://wb/components"]
+
+
+def test_gate_without_findings_has_no_summary():
+    gates = _build(links=_links()).gates
+    assert all(entry.summary == "" for entry in gates.values())
+
+
+def test_failed_gate_summary_says_why_and_links_the_scan():
+    reads = _reads(**{GATE_VULNERABILITIES: _read(status="failed", error="timeout")})
+    entry = _build(reads, links=_links()).gates[GATE_VULNERABILITIES]
+    assert entry.summary == "FossID could not read the scan's vulnerabilities: timeout."
+    assert [link.url for link in entry.links] == ["https://wb/scan"]
+
+
+def test_without_look_up_no_extra_workbench_calls():
+    client = MagicMock()
+    client.identification.get_matches.return_value = GPL_MATCH
+    reads = _reads(**{GATE_PENDING: _read(count=1, items=["a.c"]), GATE_POLICY: _read(count=2)})
+    results = _build(reads, client=client, look_up=False)
+
+    client.identification.get_matches.assert_not_called()
+    assert results.gates[GATE_PENDING].top_matches_looked_up == 0
+    assert {f.risk for f in results.findings if f.gate == GATE_PENDING} == {"low"}
+
+
+@pytest.mark.parametrize(
+    "by_source, summary, urls",
+    [
+        (
+            {"files": 51, "dependencies": 522},
+            "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies.",
+            ["https://wb/identified", "https://wb/dependencies"],
+        ),
+        (
+            {"files": 81, "dependencies": 0},
+            "This scan has 81 policy warnings, all in identified files.",
+            ["https://wb/identified"],
+        ),
+        (
+            {"files": 0, "dependencies": 522},
+            "This scan has 522 policy warnings, all in dependencies.",
+            ["https://wb/dependencies"],
+        ),
+        ({}, "This scan has 573 policy warnings.", ["https://wb/policy"]),
+    ],
+)
+def test_policy_gate_split_by_source(by_source, summary, urls):
+    count = sum(by_source.values()) or 573
+    reads = _reads(**{GATE_POLICY: _read(count=count, by_source=by_source)})
+    results = _build(reads, links=_links(), look_up=False)
+    entry = results.gates[GATE_POLICY]
+    findings = [f for f in results.findings if f.gate == GATE_POLICY]
+
+    assert entry.summary == summary
+    assert [link.url for link in entry.links] == urls
+    assert sorted(link.url for f in findings for link in f.links) == sorted(urls)
+
+
+def test_policy_links_are_labelled_by_source():
+    reads = _reads(**{GATE_POLICY: _read(count=3, by_source={"files": 1, "dependencies": 2})})
+    links = _build(reads, links=_links(), look_up=False).gates[GATE_POLICY].links
+    assert [link.label for link in links] == [
+        "Review policy warnings in identified files",
+        "Review policy warnings in dependencies",
+    ]

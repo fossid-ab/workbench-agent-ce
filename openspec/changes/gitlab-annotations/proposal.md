@@ -2,25 +2,23 @@
 
 ## Why
 
-GitLab merge requests show findings from any tool that writes a Code Quality (CodeClimate) report to `artifacts:reports:codequality`. `gate-results-output` gives `evaluate-gates` an SCM-neutral model of what its gates found; this change renders it for GitLab and adds the `--annotate` option every later annotator uses. It reworks PR #53's GitLab component on top of that model.
+GitLab merge requests show findings from any tool that writes a Code Quality (CodeClimate) report to `artifacts:reports:codequality`. The `gate-results` spec gives `evaluate-gates` an SCM-neutral model of what its gates found; this change renders it for GitLab, on the `--annotate` and `--annotation-mode` options and gate notes that `github-annotations` added. It reworks PR #53's GitLab component on top of that model.
 
 ## What Changes
 
-- New opt-in `--annotate [auto|gitlab]`. A bare `--annotate` means `auto`, which runs the first registered annotator whose CI is detected. Without `--annotate`, nothing is annotated.
-- With `--annotate` and no `--gate-result-save-path`, the gate results JSON is still written, to `fossid-gate-results.json`.
-- New `--annotate-path PATH` sets the annotator's output file (GitLab default `fossid-code-quality.json`).
-- The GitLab annotator writes one Code Quality entry per finding, with severity from the finding's blocking flag and risk.
-- Annotation never changes the gate result or exit code: an undetected CI or an annotator error prints a warning and skips the annotator.
+- `--annotate` accepts `gitlab`; `auto` selects it when `GITLAB_CI` is `true`.
+- The GitLab annotator writes a Code Quality report to `--annotate-path` (default `fossid-code-quality.json`) in both `--annotation-mode`s: `summary` (default, PR #53's fast report) has one entry per gate note, `detailed` one per finding. Severity comes from the blocking flag and risk.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `scm-annotations`: CI detection and the GitLab annotator.
+- (none)
 
 ### Modified Capabilities
 
-- `evaluate-gates-command`: the `--annotate` and `--annotate-path` options.
+- `scm-annotations`: the GitLab annotator and its detection.
+- `evaluate-gates-command`: the `gitlab` annotate target.
 
 ## Non-goals
 
@@ -30,6 +28,6 @@ GitLab merge requests show findings from any tool that writes a Code Quality (Co
 ## Impact
 
 - New: `services/annotators/gitlab.py` (from PR #53's `gitlab/code_quality.py`)
-- Changed: `services/annotators/__init__.py` (registry entry), `cli/parser.py`, `cli/validators.py`, `handlers/evaluate_gates.py`
+- Changed: `services/annotators/__init__.py` (registry entry)
 - Docs: a GitLab pipeline example
 - Supersedes PR #53's `gitlab-code-quality` change

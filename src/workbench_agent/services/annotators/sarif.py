@@ -1,0 +1,109 @@
+# workbench_agent/services/annotators/sarif.py
+
+"""
+SARIF 2.1.0 from gate results, for code scanning tools that read it (GitHub
+code scanning, Azure DevOps, Jenkins Warnings NG).
+
+SARIF results need a file, so only findings with a location are written;
+whole-scan findings stay in the gate annotations and summaries. Each result
+carries the finding's ``id`` as a partial fingerprint, so tools can track it
+across runs.
+"""
+
+from typing import Any, Dict, List
+from urllib.parse import quote
+
+from workbench_agent.services.gate_results.model import Finding, GateResults
+
+SARIF_VERSION = "2.1.0"
+SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+TOOL_NAME = "FossID Workbench Agent"
+TOOL_URI = "https://github.com/fossid-ab/workbench-agent-ce"
+#: The partial fingerprint key that carries ``Finding.id``.
+FINGERPRINT_KEY = "fossidFindingId/v1"
+
+
+def level(finding: Finding) -> str:
+    """``error`` when blocking, ``warning`` for critical or high risk, else ``note``."""
+    if finding.blocking:
+        return "error"
+    return "warning" if finding.risk in ("critical", "high") else "note"
+
+
+def located(results: GateResults) -> List[Finding]:
+    """The findings SARIF can hold: those with a file."""
+    return [f for f in results.findings if f.location]
+
+
+def _result(finding: Finding, rule_index: int) -> Dict[str, Any]:
+    location = finding.location
+    assert location is not None
+    region: Dict[str, int] = {"startLine": location.begin_line}
+    if location.end_line:
+        region["endLine"] = location.end_line
+    text = finding.summary
+    if finding.links:
+        text += f" Workbench: {finding.links[0].url}"
+    return {
+        "ruleId": finding.rule_id,
+        "ruleIndex": rule_index,
+        "level": level(finding),
+        "message": {"text": text, "markdown": finding.message},
+        "locations": [
+            {
+                "physicalLocation": {
+                    "artifactLocation": {"uri": quote(location.path), "uriBaseId": "%SRCROOT%"},
+                    "region": region,
+                }
+            }
+        ],
+        "partialFingerprints": {FINGERPRINT_KEY: finding.id},
+        "properties": {
+            "gate": finding.gate,
+            "kind": finding.kind,
+            "risk": finding.risk,
+            "blocking": finding.blocking,
+        },
+    }
+
+
+def to_sarif(results: GateResults) -> Dict[str, Any]:
+    """A SARIF log with one run: the rules used and a result per located finding."""
+    findings = located(results)
+    rule_ids = sorted({f.rule_id for f in findings})
+    rules = []
+    for rule_id in rule_ids:
+        rule = results.rules.get(rule_id)
+        entry: Dict[str, Any] = {"id": rule_id}
+        if rule:
+            entry.update(
+                name=rule.name,
+                shortDescription={"text": rule.name},
+                fullDescription={"text": rule.description},
+                help={"text": rule.description},
+            )
+            if rule.help_url:
+                entry["helpUri"] = rule.help_url
+        entry["properties"] = {"tags": ["fossid", rule_id.split("/")[0]]}
+        rules.append(entry)
+    index = {rule_id: i for i, rule_id in enumerate(rule_ids)}
+    return {
+        "$schema": SARIF_SCHEMA,
+        "version": SARIF_VERSION,
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": TOOL_NAME,
+                        "version": results.generator.get("version", ""),
+                        "informationUri": TOOL_URI,
+                        "rules": rules,
+                    }
+                },
+                "results": [_result(f, index[f.rule_id]) for f in findings],
+            }
+        ],
+    }
+
+
+__all__ = ["FINGERPRINT_KEY", "level", "located", "to_sarif"]

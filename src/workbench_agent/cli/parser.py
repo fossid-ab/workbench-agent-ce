@@ -4,6 +4,8 @@ import argparse
 from argparse import RawTextHelpFormatter
 
 from workbench_agent import __version__
+from workbench_agent.services.annotators import MODES as ANNOTATION_MODES
+from workbench_agent.services.annotators import annotator_names
 
 #: Statuses ``--fail-on-approval-status`` accepts. ``approved`` is not one.
 GATEABLE_APPROVAL_STATUSES = ("pending", "rejected", "not_requested")
@@ -518,6 +520,11 @@ Examples:
   # Also save what the gates found as JSON
   workbench-agent evaluate-gates --project "MyProj" --scan "v1.0" \\
       --fail-on-pending --gate-result-save-path fossid-gate-results.json
+
+  # Annotate the pull request with what the gates found (CI detected
+  # automatically: GitHub Actions)
+  workbench-agent evaluate-gates --project "MyProj" --scan "PR-12" \\
+      --fail-on-pending --fail-on-vuln-severity high --annotate
 """,
     )
     evaluate_gates_parser.add_argument(
@@ -575,6 +582,37 @@ Examples:
             "component approvals) as JSON to PATH, whether the gates pass or fail."
         ),
         metavar="PATH",
+    )
+    evaluate_gates_parser.add_argument(
+        "--annotate",
+        help=(
+            "Show what the gates found in the CI's review UI. Bare or 'auto': detect the "
+            f"CI from its environment. Or name one: {', '.join(annotator_names())}. "
+            "Also writes the gate results JSON (to --gate-result-save-path, or "
+            "fossid-gate-results.json). Never changes the gate result."
+        ),
+        nargs="?",
+        const="auto",
+        choices=["auto", *annotator_names()],
+        default=None,
+        metavar="TARGET",
+    )
+    evaluate_gates_parser.add_argument(
+        "--annotate-path",
+        help="Output file of an annotator that writes one. Needs --annotate.",
+        metavar="PATH",
+    )
+    evaluate_gates_parser.add_argument(
+        "--annotation-mode",
+        help=(
+            "What the annotations show. 'summary' (default): one per gate, and policy "
+            "warnings per source, with no Workbench calls beyond the gates' own. "
+            "'detailed': every finding with its file and lines (on GitHub, a SARIF file "
+            "for code scanning). Needs --annotate."
+        ),
+        choices=list(ANNOTATION_MODES),
+        default=None,
+        metavar="MODE",
     )
 
     # --- 'download-reports' Subcommand ---

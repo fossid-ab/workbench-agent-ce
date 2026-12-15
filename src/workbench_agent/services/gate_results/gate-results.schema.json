@@ -149,6 +149,8 @@
         "enabled",
         "passed",
         "count",
+        "summary",
+        "links",
         "top_matches_looked_up"
       ],
       "additionalProperties": false,
@@ -173,8 +175,19 @@
           "type": "integer",
           "minimum": 0
         },
+        "summary": {
+          "description": "One sentence, plain text, on what the gate found, from its own reads; empty when it has no findings. For one annotation per gate (--annotation-mode summary).",
+          "type": "string"
+        },
+        "links": {
+          "description": "Where the gate's findings are handled in Workbench (for a failed read: the scan).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
         "top_matches_looked_up": {
-          "description": "pending_files only: how many files had their top KB match looked up (at most 100). Null for the other gates.",
+          "description": "pending_files only: how many files had their top KB match looked up (at most 100; 0 with --annotation-mode summary). Null for the other gates.",
           "type": [
             "integer",
             "null"
@@ -439,57 +452,28 @@
       }
     },
     "details_policy": {
+      "description": "One finding per source with warnings; which rule each item triggers is shown in Workbench.",
       "type": "object",
+      "required": [
+        "source",
+        "count"
+      ],
       "additionalProperties": false,
       "properties": {
-        "rule": {
-          "description": "The policy rule with findings.",
-          "type": "object",
-          "required": [
-            "id",
-            "type",
-            "action",
-            "findings"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "id": {
-              "type": [
-                "integer",
-                "string",
-                "null"
-              ]
-            },
-            "type": {
-              "type": "string"
-            },
-            "action": {
-              "type": "string"
-            },
-            "findings": {
-              "type": "integer",
-              "minimum": 0
-            }
-          }
+        "source": {
+          "description": "files: identified files (rule policy-warning/files); dependencies: dependencies (policy-warning/dependencies); all: the gate's total, when Workbench does not split it (policy-warning).",
+          "enum": [
+            "files",
+            "dependencies",
+            "all"
+          ]
         },
-        "total": {
-          "description": "Set instead of rule when the rules could not be read: the gate's warning count.",
+        "count": {
+          "description": "Identified files or dependencies with policy warnings, or the total warnings for all.",
           "type": "integer",
           "minimum": 0
         }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "rule"
-          ]
-        },
-        {
-          "required": [
-            "total"
-          ]
-        }
-      ]
+      }
     },
     "details_vulnerability": {
       "oneOf": [
@@ -660,6 +644,7 @@
       "required": [
         "id",
         "kind",
+        "gate",
         "rule_id",
         "risk",
         "blocking",
@@ -688,8 +673,17 @@
             "check_error"
           ]
         },
+        "gate": {
+          "description": "The key of the gate it belongs to in gates; a check_error's is the gate that could not be read.",
+          "enum": [
+            "pending_files",
+            "policy_warnings",
+            "vulnerabilities",
+            "component_approvals"
+          ]
+        },
         "rule_id": {
-          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning, vulnerability/critical|high|medium|low|unscored|vex-suppressed, component-approval/<status with dashes>, check-error.",
+          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning/files or /dependencies (policy-warning without a split), vulnerability/critical|high|medium|low|unscored|vex-suppressed, component-approval/<status with dashes>, check-error.",
           "type": "string",
           "pattern": "^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)?$"
         },

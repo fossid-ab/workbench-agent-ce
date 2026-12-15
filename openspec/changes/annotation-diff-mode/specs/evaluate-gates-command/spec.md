@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Annotation mode option
-`--annotation-mode` SHALL take `all` or `diff` and default to `all`. `--diff-base REF` SHALL set the base for `diff`. `--annotation-mode` without `--annotate`, or `--diff-base` without `--annotation-mode diff`, MUST be a usage error. The annotation mode MUST NOT change gate results, the return value, or which findings the gate results JSON holds.
+`--annotation-mode` SHALL also take `diff`. `--diff-base REF` SHALL set the base for `diff`. `--diff-base` without `--annotation-mode diff` MUST be a usage error. The annotation mode MUST NOT change gate results, the return value, or which findings the gate results JSON holds.
 
 #### Scenario: Diff mode does not change gates
 - **WHEN** a file outside the merge request is pending, `--fail-on-pending` is set, and `--annotate --annotation-mode diff` is given

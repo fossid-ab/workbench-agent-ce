@@ -1,10 +1,25 @@
-# This workflow is triggered when code changes are pushed to main.
-# The first step uses scan-git to clone and delta scan main.
-# The second uses evaluate-gates to fail if Pending IDs or Policy Violations exist.
+# This workflow runs when code changes are pushed to main, or by hand
+# (workflow_dispatch) for the branch picked in "Use workflow from".
+# The first step uses scan-git to clone and delta scan that branch.
+# The second uses evaluate-gates to fail on Pending IDs, Policy Warnings or
+# high vulnerabilities, in detailed annotation mode: one annotation per gate,
+# a job summary of every finding, and a SARIF file of every finding with a
+# file, uploaded to code scanning (category fossid-workbench). The gate
+# results JSON is kept as an artifact.
 #
-# Hardening notes: Workbench clones the repository itself, so the job needs no
-# GitHub token permissions. Credentials go to the container with -e, never as
-# command-line flags.
+# Pull request workflows use summary mode until diff mode lands.
+#
+# The agent is installed from this checkout, so a manual run from a branch
+# tests that branch's agent against a scan of the same branch. The SARIF is
+# uploaded for this checkout's commit, which is why the scanned branch is
+# always the one the workflow runs on.
+#
+# Hardening notes: Workbench clones the repository itself, and the job only
+# reads this checkout to install the agent. Workbench credentials go only to
+# the steps that call Workbench, never to the install step. Annotations need
+# no token: they come from the job log. The token gets security-events: write
+# for the code scanning upload; the job runs only on pushes to main and manual
+# runs, never on pull request code.
 
 name: Test Scan-Git and Evaluate Gates
 on:
@@ -12,28 +27,43 @@ on:
     branches: [ main ]
     paths-ignore:
       - '.github/workflows/**'
+  workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  security-events: write
 
 jobs:
   workbench-scan-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
-      WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
-      WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
+      SCAN_BRANCH: ${{ github.ref_name }}
     steps:
-    - name: Clone Main and Scan
+    - name: Checkout Workbench Agent
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: '3.11'
+
+    - name: Install Workbench Agent
+      run: pip install .
+
+    - name: Clone and Scan the Branch
+      env:
+        WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+        WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+        WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
       run: |
-        docker run --rm \
-        -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
-        ghcr.io/fossid-ab/workbench-agent-ce:edge \
-        scan-git \
+        workbench-agent scan-git \
         --project-name "$GITHUB_REPOSITORY" \
-        --scan-name "BASELINE-$GITHUB_REF_NAME" \
+        --scan-name "BASELINE-$SCAN_BRANCH" \
         --git-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-        --git-branch "$GITHUB_REF_NAME" \
+        --git-branch "$SCAN_BRANCH" \
         --git-depth 1 \
         --reuse-project-ids "$GITHUB_REPOSITORY" \
         --run-dependency-analysis \
@@ -42,14 +72,32 @@ jobs:
         --delta-scan \
         --no-wait
 
-    - name: Evaluate Gates for Main
+    - name: Evaluate Gates and Annotate
+      env:
+        WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+        WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+        WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
       run: |
-        docker run --rm \
-        -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
-        ghcr.io/fossid-ab/workbench-agent-ce:edge \
-        evaluate-gates \
+        workbench-agent evaluate-gates \
         --project-name "$GITHUB_REPOSITORY" \
-        --scan-name "BASELINE-$GITHUB_REF_NAME" \
+        --scan-name "BASELINE-$SCAN_BRANCH" \
         --fail-on-pending \
         --fail-on-policy \
-        --fail-on-vuln-severity high
+        --fail-on-vuln-severity high \
+        --annotate \
+        --annotation-mode detailed
+
+    - name: Upload to Code Scanning
+      if: always() && hashFiles('fossid-gate-results.sarif') != ''
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: fossid-gate-results.sarif
+        category: fossid-workbench
+
+    - name: Upload Gate Results
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: fossid-gate-results
+        path: fossid-gate-results.json
+        if-no-files-found: ignore

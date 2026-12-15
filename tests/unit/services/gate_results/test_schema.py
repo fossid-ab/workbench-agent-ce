@@ -51,12 +51,6 @@ GPL_MATCH = {
         "file_license_category": "STRONG_COPYLEFT",
     }
 }
-POLICY_RULES = {
-    "policy_warnings_list": [
-        {"id": 12, "type": "license_category", "license_category": "WEAK_COPYLEFT",
-         "action": "generate_warning", "findings": 2},
-    ]
-}  # fmt: skip
 
 
 def _vuln(cve, severity, component="lib", version="1.0", vex=None):
@@ -68,7 +62,15 @@ def _vuln(cve, severity, component="lib", version="1.0", vex=None):
 
 def _links():
     links = MagicMock()
-    for name in ("pending", "policy", "vulnerabilities", "project_components", "scan"):
+    for name in (
+        "pending",
+        "policy",
+        "identified",
+        "dependencies",
+        "vulnerabilities",
+        "project_components",
+        "scan",
+    ):
         setattr(links, name, {"url": f"https://wb/{name}", "message": f"Open {name}"})
     links.file.side_effect = lambda path: {"url": f"https://wb/file/{path}", "message": "Identify"}
     return links
@@ -101,13 +103,12 @@ def _every_kind(tmp_path):
     client.identification.get_matches.side_effect = lambda scan, path: (
         SNIPPET_MATCH if path == "src/snippet.c" else GPL_MATCH if path.endswith("gpl.c") else {}
     )
-    client.policy.get_scan_policy_warnings_info_all.return_value = POLICY_RULES
     blind_path = str(root.resolve()).lstrip("/") + "/src/gpl.c"
     reads = {
         GATE_PENDING: GateRead(
             "ok", True, False, 3, items=["src/snippet.c", blind_path, "src/none.c"]
         ),
-        GATE_POLICY: GateRead("ok", True, False, 2),
+        GATE_POLICY: GateRead("ok", True, False, 3, by_source={"files": 1, "dependencies": 2}),
         GATE_VULNERABILITIES: GateRead(
             "ok",
             True,
@@ -186,7 +187,6 @@ def test_every_kind_and_details_variant_matches_the_schema(tmp_path, validator):
 
 def test_read_errors_and_policy_total_match_the_schema(validator):
     client = MagicMock()
-    client.policy.get_scan_policy_warnings_info_all.side_effect = ApiError("down")
     reads = {
         GATE_PENDING: GateRead("failed", True, False, 0, error="Pending files check failed"),
         GATE_POLICY: GateRead("ok", False, True, 3),

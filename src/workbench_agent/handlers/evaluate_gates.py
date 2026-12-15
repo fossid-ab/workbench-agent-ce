@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -16,6 +17,7 @@ from workbench_agent.api.services.component_approval_service import (
     MIN_APPROVALS_VERSION,
     approval_status,
 )
+from workbench_agent.services.annotators import MODE_SUMMARY, resolve_annotator, run_annotator
 from workbench_agent.services.gate_results import (
     GateOptions,
     GateRead,
@@ -30,8 +32,9 @@ from workbench_agent.services.gate_results.model import (
     STATUS_FAILED,
     STATUS_NOT_SUPPORTED,
     STATUS_OK,
-    Target,
 )
+from workbench_agent.services.gate_results.model import GateResults as ResultsModel
+from workbench_agent.services.gate_results.model import Target
 from workbench_agent.utilities.error_handling import handler_error_wrapper
 from workbench_agent.utilities.pre_flight_checks import (
     evaluate_gates_pre_flight_check,
@@ -71,6 +74,8 @@ class GateResult:
     suppressed: int = 0
     #: Components per approval status (approvals gate only).
     by_status: Optional[Dict[str, int]] = None
+    #: Warnings in identified files and in dependencies (policy gate only).
+    by_source: Optional[Dict[str, int]] = None
     #: The gate could not run on this Workbench version.
     unsupported: bool = False
     #: The check failed with an API or network error.
@@ -122,6 +127,21 @@ def _extract_policy_count(policy_data: Any) -> int:
 
     # Handle flat structure with fallback
     return int(policy_data.get("policy_warnings_total", policy_data.get("total")) or 0)
+
+
+def _policy_sources(policy_data: Any) -> Optional[Dict[str, int]]:
+    """Warnings in identified files and in dependencies, when the counter has both."""
+    if isinstance(policy_data, dict) and isinstance(policy_data.get("data"), dict):
+        policy_data = policy_data["data"]
+    if not isinstance(policy_data, dict):
+        return None
+    keys = {"files": "identified_files_with_warnings", "dependencies": "dependencies_with_warnings"}
+    if not all(key in policy_data for key in keys.values()):
+        return None
+    try:
+        return {source: int(policy_data[key] or 0) for source, key in keys.items()}
+    except (TypeError, ValueError):
+        return None
 
 
 def _display_vulnerability_breakdown(vuln_counts: Dict[str, int]) -> None:
@@ -259,6 +279,7 @@ def _check_policy_warnings_gate(
     try:
         policy_data = client.policy.get_policy_warnings(scan_code)
         count = _extract_policy_count(policy_data)
+        by_source = _policy_sources(policy_data)
 
         if count > 0:
             print(f"\n⚠️ Warning: Found {count} license policy warnings.")
@@ -267,6 +288,7 @@ def _check_policy_warnings_gate(
                     passed=False,
                     count=count,
                     message=f"❌ Gate Failed: Found {count} policy warnings.",
+                    by_source=by_source,
                 )
             else:
                 print("Note: Gate is not set to fail " "(--fail-on-policy not specified).")
@@ -274,6 +296,7 @@ def _check_policy_warnings_gate(
                     passed=True,
                     count=count,
                     message=f"Found {count} policy warnings",
+                    by_source=by_source,
                 )
         else:
             print("\n✅ No policy warnings found.")
@@ -620,11 +643,16 @@ def _gate_read(result: GateResult, enabled: bool) -> GateRead:
         count=result.count,
         items=list(result.items),
         suppressed=list(result.suppressed_items),
+        by_source=dict(result.by_source or {}),
         error=result.message if result.errored else "",
     )
 
 
-def _write_gate_results(
+#: Where ``--annotate`` writes the gate results JSON without ``--gate-result-save-path``.
+DEFAULT_GATE_RESULTS_PATH = "fossid-gate-results.json"
+
+
+def _build_gate_results(
     client: "WorkbenchClient",
     params: "argparse.Namespace",
     targets: Any,
@@ -632,16 +660,17 @@ def _write_gate_results(
     results: GateResults,
     workbench_links: Any,
     path: str,
-) -> None:
+    look_up: bool = True,
+    annotating: bool = False,
+) -> Optional[ResultsModel]:
     """
-    Build the gate results from what the gates read and write them to ``path``.
-
-    This is extra output: any failure prints a warning and leaves the command's
-    result as the gates decided it.
+    The gate results model of what the gates read; ``None``, with a warning, on
+    any error. Extra output never changes the command's result. Without
+    ``look_up``, no Workbench calls are made beyond the gates' own.
     """
     approval_fail_on = list(getattr(params, "fail_on_approval_status", None) or [])
     try:
-        gate_results = build_gate_results(
+        return build_gate_results(
             reads={
                 GATE_PENDING: _gate_read(results.pending_files, bool(params.fail_on_pending)),
                 GATE_POLICY: _gate_read(results.policy_warnings, bool(params.fail_on_policy)),
@@ -667,10 +696,25 @@ def _write_gate_results(
             ),
             overall_passed=results.all_passed,
             client=client,
+            look_up=look_up,
             workbench_links=workbench_links,
             workbench_url=client.api_url.replace("/api.php", "").rstrip("/"),
             workbench_version=client.get_workbench_version(),
         )
+    except Exception as e:  # extra output must never change the gate result
+        skipped = (
+            "Gate results not written, and no annotations"
+            if annotating
+            else "Gate results not written"
+        )
+        print(f"\n⚠️ Warning: {skipped} ({path}): {e}")
+        logger.debug("Failed to build gate results", exc_info=True)
+        return None
+
+
+def _save_gate_results(gate_results: ResultsModel, path: str) -> None:
+    """Write the gate results JSON to ``path``; a failure only warns."""
+    try:
         write_gate_results(gate_results, path)
     except Exception as e:  # extra output must never change the gate result
         print(f"\n⚠️ Warning: Gate results not written to {path}: {e}")
@@ -818,9 +862,40 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     # Show Next Steps section with relevant Workbench links
     _print_next_steps(workbench_links, params, results)
 
-    # Write what the gates found, for debugging and for annotators
+    # Write what the gates found, and annotate the merge or pull request with it
+    annotate = getattr(params, "annotate", None)
     save_path = getattr(params, "gate_result_save_path", None)
+    if annotate and not save_path:
+        save_path = DEFAULT_GATE_RESULTS_PATH
+    annotator, mode = None, MODE_SUMMARY
+    if annotate:
+        # Before building: the mode the annotator runs in decides the lookups.
+        annotator, mode = resolve_annotator(
+            annotate, getattr(params, "annotation_mode", None), os.environ
+        )
     if save_path:
-        _write_gate_results(client, params, targets, scan_id, results, workbench_links, save_path)
+        # Summaries need only the gates' own reads; skip the extra lookups for them.
+        look_up = not (annotate and mode == MODE_SUMMARY)
+        gate_results = _build_gate_results(
+            client,
+            params,
+            targets,
+            scan_id,
+            results,
+            workbench_links,
+            save_path,
+            look_up,
+            bool(annotator),
+        )
+        if gate_results is not None:
+            _save_gate_results(gate_results, save_path)
+            if annotator is not None:
+                run_annotator(
+                    gate_results,
+                    annotator,
+                    mode,
+                    getattr(params, "annotate_path", None),
+                    os.environ,
+                )
 
     return results.all_passed
