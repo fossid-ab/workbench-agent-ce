@@ -1,18 +1,25 @@
 # This workflow runs when code changes are pushed to main, or by hand
-# (workflow_dispatch), which can name another branch to scan.
-# The first step uses scan-git to clone and delta scan the branch.
+# (workflow_dispatch) for the branch picked in "Use workflow from".
+# The first step uses scan-git to clone and delta scan that branch.
 # The second uses evaluate-gates to fail on Pending IDs, Policy Warnings or
-# high vulnerabilities, and annotates the run with what it found: one
-# annotation per gate, a job summary of every finding, and the gate results
-# JSON as an artifact.
+# high vulnerabilities, in detailed annotation mode: one annotation per gate,
+# a job summary of every finding, and a SARIF file of every finding with a
+# file, uploaded to code scanning (category fossid-workbench). The gate
+# results JSON is kept as an artifact.
+#
+# Pull request workflows use summary mode until diff mode lands.
 #
 # The agent is installed from this checkout, so a manual run from a branch
-# tests that branch's agent against a scan of the branch it names.
+# tests that branch's agent against a scan of the same branch. The SARIF is
+# uploaded for this checkout's commit, which is why the scanned branch is
+# always the one the workflow runs on.
 #
 # Hardening notes: Workbench clones the repository itself, and the job only
 # reads this checkout to install the agent. Workbench credentials go only to
 # the steps that call Workbench, never to the install step. Annotations need
-# no token: they come from the job log.
+# no token: they come from the job log. The token gets security-events: write
+# for the code scanning upload; the job runs only on pushes to main and manual
+# runs, never on pull request code.
 
 name: Test Scan-Git and Evaluate Gates
 on:
@@ -21,21 +28,17 @@ on:
     paths-ignore:
       - '.github/workflows/**'
   workflow_dispatch:
-    inputs:
-      branch:
-        description: Branch for Workbench to clone and scan
-        default: main
-        required: true
 
 permissions:
   contents: read
+  security-events: write
 
 jobs:
   workbench-scan-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      SCAN_BRANCH: ${{ inputs.branch || github.ref_name }}
+      SCAN_BRANCH: ${{ github.ref_name }}
     steps:
     - name: Checkout Workbench Agent
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -81,7 +84,15 @@ jobs:
         --fail-on-pending \
         --fail-on-policy \
         --fail-on-vuln-severity high \
-        --annotate
+        --annotate \
+        --annotation-mode detailed
+
+    - name: Upload to Code Scanning
+      if: always() && hashFiles('fossid-gate-results.sarif') != ''
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: fossid-gate-results.sarif
+        category: fossid-workbench
 
     - name: Upload Gate Results
       if: always()
