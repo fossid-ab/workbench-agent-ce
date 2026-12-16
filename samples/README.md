@@ -9,3 +9,8 @@ packages so that a FossID scan finds something to review:
 | `oss/context.py` | astroid | LGPL-2.1-or-later |
 | `oss/sortedset.py` | sortedcontainers | Apache-2.0 |
 | `oss/copied_snippet.py` | Own code around functions from PLY's `lex.py` | BSD |
+| `oss/option.js` | commander | MIT |
+| `oss/mccabe.py` | mccabe | MIT |
+
+One existing source file also has a copied snippet, to check that only those
+lines are reported.
