@@ -13,6 +13,8 @@ from workbench_agent.handlers.evaluate_gates import (
     GateCheck,
     GateChecks,
     _check_approvals_gate,
+    _check_pending_files_gate,
+    _check_policy_warnings_gate,
     _check_vulnerabilities_gate,
     _print_gate_summary,
     _print_next_steps,
@@ -430,3 +432,58 @@ class TestApprovalStatusFlag:
     def test_rejects_invalid(self, value):
         with pytest.raises(SystemExit):
             self._parse(value)
+
+
+# --- Gates whose read fails ---
+
+
+def _unread_client():
+    client = MagicMock()
+    client.identification.get_pending_files.side_effect = ApiError("down")
+    client.policy.get_policy_warnings.side_effect = ApiError("down")
+    return client
+
+
+@pytest.mark.unit
+class TestUnreadGates:
+    @pytest.mark.parametrize("fails", [True, False])
+    @pytest.mark.parametrize("check", [_check_pending_files_gate, _check_policy_warnings_gate])
+    def test_fails_only_with_its_option_and_never_claims_success(self, check, fails, capsys):
+        params = argparse.Namespace(fail_on_pending=fails, fail_on_policy=fails)
+        result = check(_unread_client(), "SCAN", params)
+        assert (result.passed, result.errored) == (not fails, True)
+        out = capsys.readouterr().out
+        assert "Failed to check" in out and "✅" not in out
+
+    @pytest.mark.parametrize(
+        "response", [None, [], {}, {"data": {}}, {"policy_warnings_total": "many"}]
+    )
+    def test_a_response_without_a_policy_count_is_an_error(self, response):
+        client = MagicMock()
+        client.policy.get_policy_warnings.return_value = response
+        result = _check_policy_warnings_gate(
+            client, "SCAN", argparse.Namespace(fail_on_policy=True)
+        )
+        assert not result.passed and result.errored
+
+    @pytest.mark.parametrize("total", [0, "0"])
+    def test_no_policy_warnings(self, total):
+        client = MagicMock()
+        client.policy.get_policy_warnings.return_value = {"policy_warnings_total": total}
+        result = _check_policy_warnings_gate(
+            client, "SCAN", argparse.Namespace(fail_on_policy=True)
+        )
+        assert result.passed and not result.errored
+
+    @pytest.mark.parametrize("fails", [True, False])
+    def test_summary_says_the_check_failed(self, fails, capsys):
+        params = argparse.Namespace(
+            fail_on_pending=fails,
+            fail_on_policy=fails,
+            fail_on_vuln_severity="high" if fails else None,
+            fail_on_approval_status=["rejected"] if fails else None,
+        )
+        unread = GateCheck(passed=not fails, count=0, message="", errored=True)
+        _print_gate_summary(params, GateChecks(unread, unread, unread, unread))
+        lines = [line for line in capsys.readouterr().out.splitlines() if "check failed" in line]
+        assert len(lines) == 4 and "✅" not in "".join(lines)

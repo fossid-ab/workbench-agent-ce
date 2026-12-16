@@ -14,10 +14,10 @@ from workbench_agent.services.gate_results.gates.common import (
     component_label,
     file_link,
     message,
-    name_list,
     page_links,
     plural,
     review_action,
+    short_list,
     workbench_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
@@ -37,8 +37,8 @@ from workbench_agent.services.gate_results.model import (
 )
 from workbench_agent.services.gate_results.paths import repository_path
 
-#: Policy findings by source: rule id, and the
-#: Workbench tab where they are reviewed, with its label.
+#: Policy findings by source: rule id, and the Workbench tab where they are
+#: reviewed, with its label.
 POLICY_SOURCES = {
     "files": (
         rules.POLICY_FILES_RULE,
@@ -73,13 +73,35 @@ def _scan_total(read: GateRead) -> str:
     return f"This scan has {plural(read.count, 'policy warning', 'policy warnings')}."
 
 
-def _rule_label(rule: PolicyRule) -> str:
-    """``GPL-2.0-only``, or ``strong copyleft licenses`` for a category."""
-    return rule.license or f"{rule.category.replace('_', ' ').lower()} licenses"
+def _category(rule: PolicyRule) -> str:
+    """``Strong Copyleft``."""
+    return rule.category.replace("_", " ").title()
 
 
 def _rule_labels(policy_rules: List[PolicyRule]) -> str:
-    return and_list([_rule_label(rule) for rule in policy_rules])
+    """``GPL-2.0-only and strong copyleft licenses``: what the rules are about."""
+    return and_list([r.license or f"{_category(r).lower()} licenses" for r in policy_rules])
+
+
+def _rules_triggered(policy_rules: List[PolicyRule]) -> str:
+    """
+    ``the Strong Copyleft policy rule``. A rule about one license is only counted:
+    the text already names that license.
+    """
+    many = len(policy_rules) > 1
+    if all(rule.category for rule in policy_rules):
+        names = and_list([_category(rule) for rule in policy_rules])
+        return f"the {names} policy rule{'s' if many else ''}"
+    return f"{len(policy_rules)} policy rules" if many else "a policy rule"
+
+
+def _carries(subject: str, licenses: List[str], policy_rules: List[PolicyRule]) -> str:
+    """``This file carries the MIT license, which triggers a policy rule.``"""
+    many = len(licenses) > 1
+    return (
+        f"{subject} carries the {and_list(licenses)} license{'s' if many else ''}, "
+        f"which trigger{'' if many else 's'} {_rules_triggered(policy_rules)}."
+    )
 
 
 def _finding(
@@ -127,13 +149,17 @@ def _file_finding(
         link = identified  # no page per file, and this one is not pending
     elif link:
         link = Link(url=link.url, label="Review this file in Workbench")
-    details: Dict[str, Any] = {"source": "files", "rules": file.rules}
+    details: Dict[str, Any] = {"source": "files", "rules": file.rules, "licenses": file.licenses}
     if path != file.path:
         details["workbench_path"] = file.path
-    warnings = "a policy warning" if len(file.rules) == 1 else "policy warnings"
+    if file.licenses:
+        summary = _carries("This file", file.licenses, file.rules)
+    else:
+        warnings = "a policy warning" if len(file.rules) == 1 else "policy warnings"
+        summary = f"This file has {warnings} for {_rule_labels(file.rules)}."
     return _finding(
         "files",
-        f"This file has {warnings} for {_rule_labels(file.rules)}.",
+        summary,
         1,
         [link] if link else [],
         details,
@@ -143,23 +169,31 @@ def _file_finding(
     )
 
 
+def _dependency_label(dependency: PolicyDependency) -> str:
+    """``readline 8.2 (GPL-3.0-only)``."""
+    license_ = f" ({dependency.license})" if dependency.license else ""
+    return component_label(dependency.name, dependency.version) + license_
+
+
 def _dependencies_finding(dependencies: List[PolicyDependency], links: List[Link]) -> Finding:
     """One finding for them all: they have no file to show a finding at."""
     n = len(dependencies)
-    names = name_list([{"name": d.name, "version": d.version} for d in dependencies])
+    labels = [_dependency_label(d) for d in dependencies]
+    first = dependencies[0]
+    if n == 1 and first.license:
+        name = component_label(first.name, first.version)
+        summary = _carries(name, [first.license], first.rules)
+    else:
+        verb = plural(n, "dependency triggers", "dependencies trigger")
+        summary = f"{verb} policy rules: {short_list(labels)}."
     return _finding(
         "dependencies",
-        f"{plural(n, 'dependency has', 'dependencies have')} policy warnings: {names}.",
+        summary,
         n,
         links,
         {"source": "dependencies", "count": n, "dependencies": dependencies},
         bullets(
-            [
-                component_label(d.name, d.version)
-                + (f" ({d.license})" if d.license else "")
-                + f": policy warning for {_rule_labels(d.rules)}"
-                for d in dependencies
-            ]
+            [f"{label}: {_rules_triggered(d.rules)}" for label, d in zip(labels, dependencies)]
         ),
         id=rules.fingerprint(
             KIND_POLICY, "dependencies", *sorted(f"{d.name}@{d.version}" for d in dependencies)
