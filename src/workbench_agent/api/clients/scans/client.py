@@ -852,6 +852,34 @@ class ScansClient:
         }
         return self._api._send_request(payload)
 
+    def cancel_run(
+        self, scan_code: str, process_type: str = "SCAN", *, timeout: int = 1800
+    ) -> Dict[str, Any]:
+        """
+        Ask Workbench to stop an operation of this scan, queued or running.
+
+        Workbench answers at once, also when nothing was running, and stops the
+        operation shortly after. Its status is then ``FAILED``.
+
+        Args:
+            scan_code: Code of the scan
+            process_type: ``SCAN`` (with its dependency analysis),
+                ``DEPENDENCY_ANALYSIS`` or ``REPORT_IMPORT``. Archive extraction,
+                Git clones and scan deletion cannot be cancelled.
+            timeout: Request timeout in seconds
+
+        Raises:
+            ApiError: If the API returns an error response
+            NetworkError: If there are network issues
+        """
+        logger.debug("scans/cancel_run request for '%s' (%s)", scan_code, process_type)
+        payload = {
+            "group": "scans",
+            "action": "cancel_run",
+            "data": {"scan_code": scan_code, "type": process_type},
+        }
+        return self._api._send_request(payload, timeout=timeout)
+
     # ===== GIT OPERATIONS =====
 
     def download_content_from_git(self, scan_code: str) -> bool:

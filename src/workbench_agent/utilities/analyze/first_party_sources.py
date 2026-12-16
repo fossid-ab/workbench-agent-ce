@@ -92,15 +92,19 @@ def stage_sources(
 
     staging_dir = tempfile.mkdtemp(prefix="workbench_agent_src_")
     linked = 0
-    for rel in relative_paths:
-        src = os.path.join(workspace_path, rel)
-        dest = os.path.join(staging_dir, rel)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        try:
-            os.link(src, dest)
-        except OSError:
-            shutil.copy2(src, dest)
-        linked += 1
+    try:
+        for rel in relative_paths:
+            src = os.path.join(workspace_path, rel)
+            dest = os.path.join(staging_dir, rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            try:
+                os.link(src, dest)
+            except OSError:
+                shutil.copy2(src, dest)
+            linked += 1
+    except (Exception, KeyboardInterrupt):
+        shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
 
     logger.info("Staged %d source file(s) under %s", linked, staging_dir)
     return staging_dir

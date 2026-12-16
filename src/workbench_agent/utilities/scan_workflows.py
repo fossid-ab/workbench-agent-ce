@@ -11,6 +11,7 @@ import logging
 from typing import TYPE_CHECKING, Dict, Optional
 
 from workbench_agent.api.utils.process_waiter import StatusResult
+from workbench_agent.utilities.interrupts import cancel_on_interrupt
 from workbench_agent.utilities.post_scan_summary import print_scan_summary
 from workbench_agent.utilities.resolve_id_reuse import resolve_id_reuse
 
@@ -146,6 +147,13 @@ def _is_cancelled_scan_result(scan_result) -> bool:
     return "cancel" in status_message
 
 
+def _how_it_ended(result: StatusResult) -> str:
+    """For example ``failed: out of disk space``, or ``was cancelled``."""
+    if _is_cancelled_scan_result(result):
+        return "was cancelled"
+    return f"failed: {result.error_message}" if result.error_message else "failed"
+
+
 def execute_scan_workflow(
     client: "WorkbenchClient",
     params: argparse.Namespace,
@@ -166,9 +174,14 @@ def execute_scan_workflow(
 
     Set ``emit_summary=False`` when a caller (e.g. ``analyze``) will
     print its own combined summary after later steps.
+
+    Returns False when the KB scan, or a dependency analysis run on its own,
+    did not finish: its results are incomplete.
     """
     scan_operations = _determine_scans_to_run(params)
     da_completed = False
+    succeeded = True
+    wait = not getattr(params, "no_wait", False)
 
     def _emit_summary(**kwargs) -> None:
         if emit_summary:
@@ -176,32 +189,35 @@ def execute_scan_workflow(
 
     if not scan_operations["run_kb_scan"] and scan_operations["run_dependency_analysis"]:
         print("Starting Dependency Analysis only " "(skipping KB scan)...")
-        client.scan_operations.start_da_only(scan_code)
+        with cancel_on_interrupt(client, scan_code, "DEPENDENCY_ANALYSIS", enabled=wait):
+            client.scan_operations.start_da_only(scan_code)
 
-        if getattr(params, "no_wait", False):
-            print("Dependency Analysis has been started.")
-            print("\nExiting without waiting for completion " "(--no-wait mode).")
-            print("You can check the status later using the " "'show-results' command.")
-            scan_operations["da_completed"] = False
-            _emit_summary(
-                workbench=client,
-                params=params,
-                scan_code=scan_code,
-                durations=durations,
-                show_summary=False,
-                scan_operations=scan_operations,
+            if not wait:
+                print("Dependency Analysis has been started.")
+                print("\nExiting without waiting for completion " "(--no-wait mode).")
+                print("You can check the status later using the " "'show-results' command.")
+                scan_operations["da_completed"] = False
+                _emit_summary(
+                    workbench=client,
+                    params=params,
+                    scan_code=scan_code,
+                    durations=durations,
+                    show_summary=False,
+                    scan_operations=scan_operations,
+                )
+                return True
+
+            print("\nWaiting for Dependency Analysis to complete...")
+            da_result = client.status_check.check_dependency_analysis_status(
+                scan_code,
+                wait=True,
+                wait_retry_count=params.scan_number_of_tries,
+                wait_retry_interval=params.scan_wait_time,
             )
-            return True
-
-        print("\nWaiting for Dependency Analysis to complete...")
-        da_result = client.status_check.check_dependency_analysis_status(
-            scan_code,
-            wait=True,
-            wait_retry_count=params.scan_number_of_tries,
-            wait_retry_interval=params.scan_wait_time,
-        )
-        durations["dependency_analysis"] = da_result.duration or 0.0
-        da_completed = True
+            durations["dependency_analysis"] = da_result.duration or 0.0
+            da_completed = succeeded = not da_result.is_failed
+            if da_result.is_failed:
+                print(f"\n❌ Dependency Analysis {_how_it_ended(da_result)}.")
 
     if scan_operations["run_kb_scan"]:
         print("Starting Scan Process...")
@@ -212,121 +228,131 @@ def execute_scan_workflow(
             target_project_code=target_project_code,
         )
 
-        client.scan_operations.start_scan(
-            scan_code=scan_code,
-            limit=params.limit,
-            sensitivity=params.sensitivity,
-            autoid_file_licenses=params.autoid_file_licenses,
-            autoid_file_copyrights=params.autoid_file_copyrights,
-            autoid_pending_ids=params.autoid_pending_ids,
-            delta_scan=params.delta_scan,
-            id_reuse_type=id_reuse_type,
-            id_reuse_specific_code=id_reuse_specific_code,
-            run_dependency_analysis=scan_operations["run_dependency_analysis"],
-            replace_existing_identifications=getattr(
-                params,
-                "replace_existing_identifications",
-                False,
-            ),
-            scan_failed_only=getattr(params, "scan_failed_only", False),
-            full_file_only=getattr(params, "full_file_only", False),
-            advanced_match_scoring=getattr(params, "advanced_match_scoring", True),
-            match_filtering_threshold=getattr(params, "match_filtering_threshold", None),
-            scan_host=getattr(params, "scan_host", None),
-            use_projectscan=getattr(params, "use_projectscan", False),
-        )
-
-        if getattr(params, "no_wait", False):
-            print("\nKB Scan started successfully.")
-            if scan_operations["run_dependency_analysis"]:
-                print("Dependency Analysis will start when " "KB scan completes.")
-            print("\nExiting without waiting for completion " "(--no-wait mode).")
-            scan_operations["da_completed"] = False
-            _emit_summary(
-                workbench=client,
-                params=params,
+        with cancel_on_interrupt(client, scan_code, enabled=wait):
+            client.scan_operations.start_scan(
                 scan_code=scan_code,
-                durations=durations,
-                show_summary=False,
-                scan_operations=scan_operations,
+                limit=params.limit,
+                sensitivity=params.sensitivity,
+                autoid_file_licenses=params.autoid_file_licenses,
+                autoid_file_copyrights=params.autoid_file_copyrights,
+                autoid_pending_ids=params.autoid_pending_ids,
+                delta_scan=params.delta_scan,
+                id_reuse_type=id_reuse_type,
+                id_reuse_specific_code=id_reuse_specific_code,
+                run_dependency_analysis=scan_operations["run_dependency_analysis"],
+                replace_existing_identifications=getattr(
+                    params,
+                    "replace_existing_identifications",
+                    False,
+                ),
+                scan_failed_only=getattr(params, "scan_failed_only", False),
+                full_file_only=getattr(params, "full_file_only", False),
+                advanced_match_scoring=getattr(params, "advanced_match_scoring", True),
+                match_filtering_threshold=getattr(params, "match_filtering_threshold", None),
+                scan_host=getattr(params, "scan_host", None),
+                use_projectscan=getattr(params, "use_projectscan", False),
             )
-            return True
 
-        process_types_to_wait = ["SCAN"]
-        if scan_operations["run_dependency_analysis"]:
-            process_types_to_wait.append("DEPENDENCY_ANALYSIS")
-
-        process_list = ", ".join(process_types_to_wait)
-        print(f"\nWaiting for {process_list} to complete...")
-
-        try:
-            kb_scan_result = _wait_for_kb_scan(client, scan_code, params)
-            durations["kb_scan"] = kb_scan_result.duration or 0.0
-
-            if kb_scan_result.is_failed and not _is_cancelled_scan_result(kb_scan_result):
-                logger.warning(
-                    f"KB Scan '{scan_code}' ended in "
-                    f"{kb_scan_result.status}. Attempting one "
-                    f"automatic retry with scan_failed_only=True."
-                )
-                client.scan_operations.scan_failed_files(
+            if not wait:
+                print("\nKB Scan started successfully.")
+                if scan_operations["run_dependency_analysis"]:
+                    print("Dependency Analysis will start when " "KB scan completes.")
+                print("\nExiting without waiting for completion " "(--no-wait mode).")
+                scan_operations["da_completed"] = False
+                _emit_summary(
+                    workbench=client,
+                    params=params,
                     scan_code=scan_code,
-                    limit=params.limit,
-                    sensitivity=params.sensitivity,
-                    autoid_file_licenses=params.autoid_file_licenses,
-                    autoid_file_copyrights=params.autoid_file_copyrights,
-                    autoid_pending_ids=params.autoid_pending_ids,
-                    delta_scan=params.delta_scan,
-                    id_reuse_type=id_reuse_type,
-                    id_reuse_specific_code=id_reuse_specific_code,
-                    run_dependency_analysis=scan_operations["run_dependency_analysis"],
-                    replace_existing_identifications=getattr(
-                        params,
-                        "replace_existing_identifications",
-                        False,
-                    ),
-                    full_file_only=getattr(params, "full_file_only", False),
-                    advanced_match_scoring=getattr(params, "advanced_match_scoring", True),
-                    match_filtering_threshold=getattr(params, "match_filtering_threshold", None),
-                    scan_host=getattr(params, "scan_host", None),
-                    use_projectscan=getattr(params, "use_projectscan", False),
+                    durations=durations,
+                    show_summary=False,
+                    scan_operations=scan_operations,
                 )
+                return True
+
+            process_types_to_wait = ["SCAN"]
+            if scan_operations["run_dependency_analysis"]:
+                process_types_to_wait.append("DEPENDENCY_ANALYSIS")
+
+            process_list = ", ".join(process_types_to_wait)
+            print(f"\nWaiting for {process_list} to complete...")
+
+            try:
                 kb_scan_result = _wait_for_kb_scan(client, scan_code, params)
-                durations["kb_scan"] += kb_scan_result.duration or 0.0
+                durations["kb_scan"] = kb_scan_result.duration or 0.0
+
+                if kb_scan_result.is_failed and not _is_cancelled_scan_result(kb_scan_result):
+                    logger.warning(
+                        f"KB Scan '{scan_code}' ended in "
+                        f"{kb_scan_result.status}. Attempting one "
+                        f"automatic retry with scan_failed_only=True."
+                    )
+                    client.scan_operations.scan_failed_files(
+                        scan_code=scan_code,
+                        limit=params.limit,
+                        sensitivity=params.sensitivity,
+                        autoid_file_licenses=params.autoid_file_licenses,
+                        autoid_file_copyrights=params.autoid_file_copyrights,
+                        autoid_pending_ids=params.autoid_pending_ids,
+                        delta_scan=params.delta_scan,
+                        id_reuse_type=id_reuse_type,
+                        id_reuse_specific_code=id_reuse_specific_code,
+                        run_dependency_analysis=scan_operations["run_dependency_analysis"],
+                        replace_existing_identifications=getattr(
+                            params,
+                            "replace_existing_identifications",
+                            False,
+                        ),
+                        full_file_only=getattr(params, "full_file_only", False),
+                        advanced_match_scoring=getattr(params, "advanced_match_scoring", True),
+                        match_filtering_threshold=getattr(
+                            params, "match_filtering_threshold", None
+                        ),
+                        scan_host=getattr(params, "scan_host", None),
+                        use_projectscan=getattr(params, "use_projectscan", False),
+                    )
+                    kb_scan_result = _wait_for_kb_scan(client, scan_code, params)
+                    durations["kb_scan"] += kb_scan_result.duration or 0.0
+
+                    if kb_scan_result.is_failed:
+                        logger.error(
+                            f"KB Scan '{scan_code}' failed again "
+                            f"after retry (status="
+                            f"{kb_scan_result.status})."
+                        )
+                        print(f"\nKB Scan still {kb_scan_result.status} " f"after retry.")
 
                 if kb_scan_result.is_failed:
-                    logger.error(
-                        f"KB Scan '{scan_code}' failed again "
-                        f"after retry (status="
-                        f"{kb_scan_result.status})."
-                    )
-                    print(f"\nKB Scan still {kb_scan_result.status} " f"after retry.")
+                    succeeded = False
+                    print(f"\n❌ KB Scan {_how_it_ended(kb_scan_result)}. Results are incomplete.")
 
-            if "DEPENDENCY_ANALYSIS" in process_types_to_wait:
-                print("\nWaiting for Dependency Analysis " "to complete...")
-                try:
-                    da_result = client.status_check.check_dependency_analysis_status(
-                        scan_code,
-                        wait=True,
-                        wait_retry_count=params.scan_number_of_tries,
-                        wait_retry_interval=params.scan_wait_time,
-                    )
-                    durations["dependency_analysis"] = da_result.duration or 0.0
-                    da_completed = True
-                except Exception as e:
-                    logger.warning(f"Error in dependency analysis: {e}")
-                    print(f"\nWarning: Error waiting for " f"dependency analysis: {e}")
+                if "DEPENDENCY_ANALYSIS" in process_types_to_wait:
+                    print("\nWaiting for Dependency Analysis " "to complete...")
+                    try:
+                        da_result = client.status_check.check_dependency_analysis_status(
+                            scan_code,
+                            wait=True,
+                            wait_retry_count=params.scan_number_of_tries,
+                            wait_retry_interval=params.scan_wait_time,
+                        )
+                        durations["dependency_analysis"] = da_result.duration or 0.0
+                        da_completed = not da_result.is_failed
+                        if da_result.is_failed:
+                            print(f"\n⚠️ Warning: Dependency Analysis {_how_it_ended(da_result)}.")
+                    except Exception as e:
+                        logger.warning(f"Error in dependency analysis: {e}")
+                        print(f"\nWarning: Error waiting for " f"dependency analysis: {e}")
+                        da_completed = False
+                else:
                     da_completed = False
-            else:
-                da_completed = False
 
-        except Exception as e:
-            logger.error(
-                f"Error waiting for processes: {e}",
-                exc_info=True,
-            )
-            print(f"\nError: Process failed: {e}")
-            da_completed = False
+            except Exception as e:
+                logger.error(
+                    f"Error waiting for processes: {e}",
+                    exc_info=True,
+                )
+                print(f"\nError: Process failed: {e}")
+                da_completed = False
+                succeeded = False
 
     scan_operations["da_completed"] = da_completed
     _emit_summary(
@@ -338,4 +364,4 @@ def execute_scan_workflow(
         scan_operations=scan_operations,
     )
 
-    return True
+    return succeeded

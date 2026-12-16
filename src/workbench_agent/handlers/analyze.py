@@ -36,6 +36,7 @@ from workbench_agent.utilities.analyze.project_da_settings import (
 )
 from workbench_agent.utilities.analyze.summary import print_analysis_summary
 from workbench_agent.utilities.error_handling import handler_error_wrapper
+from workbench_agent.utilities.interrupts import cancel_on_interrupt
 from workbench_agent.utilities.pre_flight_checks import scan_pre_flight_check
 from workbench_agent.utilities.resolve_project_scan import (
     find_or_create_project_and_scan,
@@ -216,42 +217,44 @@ def _import_da_report(
             details={"error": str(e)},
         ) from e
 
-    try:
-        client.scan_operations.start_da_import(scan_code=scan_code)
-        logger.debug("Dependency analysis import initiated for '%s'", scan_code)
-    except Exception as e:
-        logger.error(
-            "Failed to start dependency analysis import for '%s': %s",
-            scan_code,
-            e,
-            exc_info=True,
-        )
-        raise WorkbenchAgentError(
-            f"Failed to start dependency analysis import: {e}",
-            details={"error": str(e)},
-        ) from e
+    wait = not getattr(params, "no_wait", False)
+    with cancel_on_interrupt(client, scan_code, "DEPENDENCY_ANALYSIS", enabled=wait):
+        try:
+            client.scan_operations.start_da_import(scan_code=scan_code)
+            logger.debug("Dependency analysis import initiated for '%s'", scan_code)
+        except Exception as e:
+            logger.error(
+                "Failed to start dependency analysis import for '%s': %s",
+                scan_code,
+                e,
+                exc_info=True,
+            )
+            raise WorkbenchAgentError(
+                f"Failed to start dependency analysis import: {e}",
+                details={"error": str(e)},
+            ) from e
 
-    if getattr(params, "no_wait", False):
-        print("Exiting without waiting for DA import completion (--no-wait).")
-        return True
+        if not wait:
+            print("Exiting without waiting for DA import completion (--no-wait).")
+            return True
 
-    try:
-        print("Waiting for Dependency Analysis import to complete...")
-        client.status_check.check_dependency_analysis_status(
-            scan_code,
-            wait=True,
-            wait_retry_count=params.scan_number_of_tries,
-            wait_retry_interval=3,
-        )
-        print("✓ Dependency analysis imported")
-        return True
-    except (ProcessTimeoutError, ProcessError):
-        raise
-    except Exception as e:
-        raise WorkbenchAgentError(
-            f"Error during dependency analysis import: {e}",
-            details={"error": str(e)},
-        ) from e
+        try:
+            print("Waiting for Dependency Analysis import to complete...")
+            client.status_check.check_dependency_analysis_status(
+                scan_code,
+                wait=True,
+                wait_retry_count=params.scan_number_of_tries,
+                wait_retry_interval=3,
+            )
+            print("✓ Dependency analysis imported")
+            return True
+        except (ProcessTimeoutError, ProcessError):
+            raise
+        except Exception as e:
+            raise WorkbenchAgentError(
+                f"Error during dependency analysis import: {e}",
+                details={"error": str(e)},
+            ) from e
 
 
 @handler_error_wrapper

@@ -13,7 +13,7 @@ Evaluate pending-file, license-policy, vulnerability, and component-approval gat
 - **THEN** the command evaluates all four gates and does not create a project or scan
 
 #### Scenario: Pre-flight wait fails
-- **WHEN** the shared read pre-flight wait times out or raises an API or network error
+- **WHEN** the shared read pre-flight wait times out, raises an API or network error, or finds that the KB scan or dependency analysis failed or was cancelled
 - **THEN** the command returns false and does not evaluate pending files, policy, vulnerabilities, or component approvals
 
 #### Scenario: No approval requests by default

@@ -275,3 +275,21 @@ class ScanOperationsService:
         """
         logger.info(f"Starting SBOM import for '{scan_code}'...")
         return self._scans.import_report(scan_code)
+
+    # ===== CANCELLATION =====
+
+    def cancel(self, scan_code: str, process_type: str = "SCAN", *, timeout: int = 1800) -> None:
+        """
+        Ask Workbench to stop a running or queued operation of this scan.
+
+        Args:
+            scan_code: The code of the scan
+            process_type: ``SCAN``, ``DEPENDENCY_ANALYSIS`` or ``REPORT_IMPORT``
+            timeout: Request timeout in seconds
+
+        Raises:
+            ApiError: If there are API issues
+            NetworkError: If there are network issues
+        """
+        logger.info("Cancelling %s for scan '%s'...", process_type, scan_code)
+        self._scans.cancel_run(scan_code, process_type, timeout=timeout)

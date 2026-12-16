@@ -11,6 +11,7 @@ from workbench_agent.api.exceptions import (
 )
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
+from workbench_agent.utilities.interrupts import cancel_on_interrupt
 from workbench_agent.utilities.post_import_summary import print_import_summary
 from workbench_agent.utilities.pre_flight_checks import (
     import_sbom_pre_flight_check,
@@ -213,53 +214,54 @@ def handle_import_sbom(client: "WorkbenchClient", params: argparse.Namespace) ->
         # Start SBOM import
         print_section("Starting SBOM Import")
 
-        try:
-            client.scan_operations.start_sbom_import(scan_code=scan_code)
-            print("SBOM import initiated successfully.")
-        except Exception as e:
-            logger.error(
-                f"Failed to start SBOM import for '{scan_code}': {e}",
-                exc_info=True,
-            )
-            raise WorkbenchAgentError(
-                f"Failed to start SBOM import: {e}",
-                details={"error": str(e)},
-            ) from e
+        with cancel_on_interrupt(client, scan_code, "REPORT_IMPORT"):
+            try:
+                client.scan_operations.start_sbom_import(scan_code=scan_code)
+                print("SBOM import initiated successfully.")
+            except Exception as e:
+                logger.error(
+                    f"Failed to start SBOM import for '{scan_code}': {e}",
+                    exc_info=True,
+                )
+                raise WorkbenchAgentError(
+                    f"Failed to start SBOM import: {e}",
+                    details={"error": str(e)},
+                ) from e
 
-        # Wait for SBOM import to complete
-        try:
-            print("\nWaiting for SBOM import to complete...")
-            # Use optimized 3-second wait interval for import mode
-            client.status_check.check_report_import_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=3,  # Faster for import mode
-            )
+            # Wait for SBOM import to complete
+            try:
+                print("\nWaiting for SBOM import to complete...")
+                # Use optimized 3-second wait interval for import mode
+                client.status_check.check_report_import_status(
+                    scan_code,
+                    wait=True,
+                    wait_retry_count=params.scan_number_of_tries,
+                    wait_retry_interval=3,  # Faster for import mode
+                )
 
-            print("SBOM import completed successfully.")
+                print("SBOM import completed successfully.")
 
-        except ProcessTimeoutError:
-            logger.error(
-                f"Error during SBOM import for '{scan_code}': timeout",
-                exc_info=True,
-            )
-            raise
-        except ProcessError:
-            logger.error(
-                f"Error during SBOM import for '{scan_code}': process error",
-                exc_info=True,
-            )
-            raise
-        except Exception as e:
-            logger.error(
-                f"Unexpected error during SBOM import for " f"'{scan_code}': {e}",
-                exc_info=True,
-            )
-            raise WorkbenchAgentError(
-                f"Error during SBOM import: {e}",
-                details={"error": str(e)},
-            ) from e
+            except ProcessTimeoutError:
+                logger.error(
+                    f"Error during SBOM import for '{scan_code}': timeout",
+                    exc_info=True,
+                )
+                raise
+            except ProcessError:
+                logger.error(
+                    f"Error during SBOM import for '{scan_code}': process error",
+                    exc_info=True,
+                )
+                raise
+            except Exception as e:
+                logger.error(
+                    f"Unexpected error during SBOM import for " f"'{scan_code}': {e}",
+                    exc_info=True,
+                )
+                raise WorkbenchAgentError(
+                    f"Error during SBOM import: {e}",
+                    details={"error": str(e)},
+                ) from e
 
         # Show import summary (includes Workbench link)
         print_import_summary(

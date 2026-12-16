@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from workbench_agent.api.exceptions import (
     ApiError,
     NetworkError,
+    ProcessError,
     ProcessTimeoutError,
 )
 from workbench_agent.api.services.component_approval_service import (
@@ -827,7 +828,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     # Ensure scan processes are idle before evaluating gates
     try:
         evaluate_gates_pre_flight_check(client, scan_code, params)
-    except (ProcessTimeoutError, ApiError, NetworkError) as e:
+    except (ProcessError, ProcessTimeoutError, ApiError, NetworkError) as e:
         print(f"\n❌ Gate Evaluation Failed: Could not verify scan " f"completion: {e}")
         return False
 

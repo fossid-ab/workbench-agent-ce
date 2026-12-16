@@ -12,9 +12,10 @@ A failed lookup leaves that file without a match: it is counted, never raised.
 
 import logging
 import os
-from concurrent.futures import ThreadPoolExecutor
+import threading
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
+from queue import Empty, SimpleQueue
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
 from workbench_agent.api.exceptions import ApiError, NetworkError
 from workbench_agent.services.gate_results import snippets
@@ -110,6 +111,42 @@ def _snippet_ranges(
     return [], snippets.SOURCE_UNAVAILABLE
 
 
+def _in_threads(
+    lookup: Callable[[str], Optional[MatchLookup]], paths: List[str]
+) -> Iterator[Tuple[str, Optional[MatchLookup], Optional[Exception]]]:
+    """
+    Run ``lookup`` for each path, ``TOP_MATCH_WORKERS`` at a time, and yield
+    ``(path, result, error)`` as they finish.
+
+    Daemon threads, not ``ThreadPoolExecutor``: the executor waits for requests
+    in flight, so a slow Workbench would keep an interrupted agent running.
+    """
+    todo: "SimpleQueue[str]" = SimpleQueue()
+    done: "SimpleQueue[Tuple[str, Optional[MatchLookup], Optional[Exception]]]" = SimpleQueue()
+    stopped = threading.Event()
+    for path in paths:
+        todo.put(path)
+
+    def work() -> None:
+        while not stopped.is_set():
+            try:
+                path = todo.get_nowait()
+            except Empty:
+                return
+            try:
+                done.put((path, lookup(path), None))
+            except Exception as e:  # handed to the caller, which decides
+                done.put((path, None, e))
+
+    for _ in range(min(TOP_MATCH_WORKERS, len(paths))):
+        threading.Thread(target=work, daemon=True).start()
+    try:
+        for _ in paths:
+            yield done.get()
+    finally:
+        stopped.set()
+
+
 def look_up_top_matches(
     client: "WorkbenchClient",
     scan_code: str,
@@ -140,17 +177,14 @@ def look_up_top_matches(
     matches = TopMatches(looked_up=len(selected))
     if not selected:
         return matches
-    with ThreadPoolExecutor(max_workers=TOP_MATCH_WORKERS) as pool:
-        futures = {path: pool.submit(lookup, path) for path in selected}
-        for path, future in futures.items():
-            try:
-                found = future.result()
-            except (ApiError, NetworkError) as e:
-                matches.failed += 1
-                logger.debug("Error fetching KB matches for '%s' in '%s': %s", path, scan_code, e)
-                continue
-            if found:
-                matches.by_path[path] = found
+    for path, found, error in _in_threads(lookup, selected):
+        if isinstance(error, (ApiError, NetworkError)):
+            matches.failed += 1
+            logger.debug("Error fetching KB matches for '%s' in '%s': %s", path, scan_code, error)
+        elif error is not None:
+            raise error
+        elif found:
+            matches.by_path[path] = found
     return matches
 
 

@@ -69,8 +69,19 @@ Each pre-flight function SHALL wait only for the processes its command can inter
 - **WHEN** `evaluate_gates_pre_flight_check` raises `ProcessTimeoutError`
 - **THEN** `evaluate-gates` returns false and does not query pending files, policy, or vulnerabilities
 
+### Requirement: Failed scans in read-only pre-flight
+The read-only pre-flight SHALL say how the KB scan and dependency analysis ended and MUST NOT call a failed, cancelled or never-run one successful. For `evaluate-gates`, a failed or cancelled one MUST raise `ProcessError`, because gates could pass on files that were never scanned. `show-results` and `download-reports` MUST warn and continue.
+
+#### Scenario: Gates on a cancelled scan
+- **WHEN** the latest KB scan was cancelled and `evaluate-gates` runs
+- **THEN** the command returns false without running gate checks
+
+#### Scenario: No dependency analysis
+- **WHEN** the KB scan finished and dependency analysis has never run
+- **THEN** the gates run and the output says dependency analysis has not been run
+
 ### Requirement: Read-only pre-flight error handling
-`show-results` and scan-scoped `download-reports` MUST propagate pre-flight timeout, API, and network errors to the handler error path. `evaluate-gates` MUST catch those errors, print a gate-evaluation failure, and return false without running gate checks.
+`show-results` and scan-scoped `download-reports` MUST propagate pre-flight timeout, API, and network errors to the handler error path. `evaluate-gates` MUST catch those errors and `ProcessError`, print a gate-evaluation failure, and return false without running gate checks.
 
 #### Scenario: Show-results propagates wait failure
 - **WHEN** the shared read pre-flight raises during `show-results`
