@@ -177,6 +177,26 @@ class TestScansLiveReadOnly:
         # only require that some rule fired (types are checked above).
         assert rules
 
+    def test_get_files_under_policy_rule(
+        self,
+        workbench_client,
+        workbench_version,
+        identified_test_scan_code,
+    ):
+        info = workbench_client.policy.get_scan_identification_policy_warnings_info(
+            identified_test_scan_code
+        )
+        for rule in info["policy_warnings_list"]:
+            files = workbench_client.policy.get_files_under_policy_rule(
+                identified_test_scan_code, rule["id"]
+            )
+            assert_data_contract(
+                "scans.get_files_under_policy_rule",
+                files,
+                workbench_version=workbench_version,
+            )
+            assert len(files) == rule["findings"]
+
     def test_get_policy_warnings_info_via_policy_service(
         self,
         workbench_client,

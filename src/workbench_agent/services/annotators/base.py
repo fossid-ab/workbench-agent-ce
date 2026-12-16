@@ -23,9 +23,9 @@ from typing import Dict, Mapping, Optional, Tuple
 
 from workbench_agent.services.gate_results.model import GateResults
 
-#: One annotation per gate with findings, from the gates' own reads.
+#: One annotation per gate that found something, from the gates' own reads.
 MODE_SUMMARY = "summary"
-#: Every finding, with its file, lines and top match, for SCMs that can show them.
+#: Also what fails the job, one by one, with files, lines and top matches.
 MODE_DETAILED = "detailed"
 #: The ``--annotation-mode`` values; the first is the default.
 MODES = (MODE_SUMMARY, MODE_DETAILED)

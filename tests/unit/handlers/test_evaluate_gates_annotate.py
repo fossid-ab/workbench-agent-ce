@@ -11,7 +11,12 @@ from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.cli.validators import validate_parsed_args
 from workbench_agent.exceptions import ValidationError
 from workbench_agent.handlers.evaluate_gates import handle_evaluate_gates
-from workbench_agent.services.annotators import GitHubAnnotator, GitLabAnnotator
+from workbench_agent.services.annotators import (
+    GitHubAnnotator,
+    GitLabAnnotator,
+    annotator_names,
+    get_annotator,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -48,12 +53,12 @@ def test_bare_flag_in_github_actions_annotates(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert passed is False
     assert (
-        "::error title=FossID%3A Pending files gate failed::1 file is pending identification."
+        "::error title=FossID%3A Pending files gate failed::1 file has matches to review. Review it"
         in out
     )
     assert "Annotations (github): 1 annotation, written to " in out
     assert "## FossID gate results" in summary.read_text()
-    assert "src/a.c" in summary.read_text()
+    assert "src/a.c" not in summary.read_text()  # findings only in detailed mode
 
 
 def _outcome():
@@ -209,14 +214,14 @@ def test_policy_counter_split_reaches_the_gate_results(tmp_path, monkeypatch, no
     handle_evaluate_gates(client, _annotate_params("json"))
     gate = json.loads((tmp_path / "fossid-gate-results.json").read_text())["gates"]
     assert gate["policy_warnings"]["summary"] == (
-        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
+        "51 files and 522 dependencies have policy warnings."
     )
 
 
 def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_ci, capsys):
     monkeypatch.chdir(tmp_path)
     with patch(
-        "workbench_agent.handlers.evaluate_gates.build_gate_results",
+        "workbench_agent.handlers.evaluate_gates.build_summary",
         side_effect=RuntimeError("boom"),
     ):
         passed = handle_evaluate_gates(_client(), _annotate_params("github"))
@@ -224,6 +229,137 @@ def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_c
     assert passed is False
     assert "No annotations: gate results not built: boom" in out
     assert "::" not in out
+
+
+def _findings(tmp_path):
+    return json.loads((tmp_path / "fossid-gate-results.json").read_text())["findings"]
+
+
+def test_details_leave_out_gates_that_only_warn(tmp_path, monkeypatch, no_ci, capsys):
+    """Pending files do not fail the job here, so their matches are not even looked up."""
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.policy.get_policy_warnings.return_value = {"policy_warnings_total": 2}
+
+    params = _annotate_params(
+        "json", annotation_mode="detailed", fail_on_pending=False, fail_on_policy=True
+    )
+    handle_evaluate_gates(client, params)
+
+    client.identification.get_matches.assert_not_called()
+    assert {f["gate"] for f in _findings(tmp_path)} == {"policy_warnings"}
+    assert "no details" not in capsys.readouterr().out
+
+
+def _policy_client(dependencies=1):
+    client = _client()
+    client.identification.get_pending_files.return_value = {}
+    client.policy.get_policy_warnings.return_value = {
+        "policy_warnings_total": 1 + dependencies,
+        "identified_files_with_warnings": 1,
+        "dependencies_with_warnings": dependencies,
+    }
+    rules = {
+        "policy_warnings_list": [
+            {"id": 5, "type": "license_category", "license_category": "WEAK_COPYLEFT"}
+        ]
+    }
+    client.policy.get_scan_identification_policy_warnings_info.return_value = rules
+    client.policy.get_scan_dependency_policy_warnings_info.return_value = rules
+    client.policy.get_files_under_policy_rule.return_value = [
+        {"local_path": "src/a.c", "identification_id": 9}
+    ]
+    client.dependencies.list_dependencies.return_value = [
+        {"component_id": 1, "name": "lib", "version": "1.0", "license_category": "WEAK_COPYLEFT"}
+    ]
+    return client
+
+
+def test_policy_details_name_files_and_dependencies(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    client = _policy_client()
+    handle_evaluate_gates(
+        client, _annotate_params("json", annotation_mode="detailed", fail_on_policy=True)
+    )
+    assert {f["summary"] for f in _findings(tmp_path)} == {
+        "This file has a policy warning for weak copyleft licenses.",
+        "1 dependency has policy warnings: lib 1.0.",
+    }
+    client.policy.get_files_under_policy_rule.assert_called_once_with("SCAN", 5)
+    assert "could not be listed" not in capsys.readouterr().out
+
+
+def test_policy_list_that_does_not_add_up_warns_and_gives_the_count(
+    tmp_path, monkeypatch, no_ci, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    handle_evaluate_gates(
+        _policy_client(dependencies=27),
+        _annotate_params("json", annotation_mode="detailed", fail_on_policy=True),
+    )
+    assert (
+        "Warning: The dependencies with policy warnings could not be listed "
+        "(found 1, but Workbench counts 27); only how many there are is reported."
+    ) in capsys.readouterr().out
+    summaries = {f["summary"] for f in _findings(tmp_path)}
+    assert "27 dependencies have policy warnings." in summaries
+    assert "This file has a policy warning for weak copyleft licenses." in summaries
+
+
+@pytest.mark.parametrize(
+    "mode, fails", [("summary", True), ("detailed", False)], ids=["summary", "only warns"]
+)
+def test_policy_lists_are_read_only_for_details(tmp_path, monkeypatch, no_ci, mode, fails):
+    monkeypatch.chdir(tmp_path)
+    client = _policy_client()
+    params = _annotate_params("json", annotation_mode=mode, fail_on_policy=fails)
+    handle_evaluate_gates(client, params)
+    client.policy.get_scan_identification_policy_warnings_info.assert_not_called()
+    client.dependencies.list_dependencies.assert_not_called()
+
+
+@pytest.mark.parametrize("mode, noted", [("detailed", True), ("summary", False)])
+def test_details_without_fail_on_options_say_so(tmp_path, monkeypatch, no_ci, capsys, mode, noted):
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+
+    handle_evaluate_gates(
+        client, _annotate_params("github", annotation_mode=mode, fail_on_pending=False)
+    )
+
+    out = capsys.readouterr().out
+    assert ("Annotations have no details: they list what fails the job" in out) is noted
+    assert "::warning title=FossID%3A Pending files::1 file has matches" in out
+    client.identification.get_matches.assert_not_called()
+
+
+@pytest.mark.parametrize("target", ["github", "gitlab", "json"])
+def test_an_error_in_the_details_keeps_the_summary(tmp_path, monkeypatch, no_ci, capsys, target):
+    monkeypatch.chdir(tmp_path)
+    with patch(
+        "workbench_agent.services.gate_results.gates.pending.build_findings",
+        side_effect=KeyError("row"),
+    ):
+        passed = handle_evaluate_gates(
+            _client(), _annotate_params(target, annotation_mode="detailed")
+        )
+
+    out = capsys.readouterr().out
+    assert passed is False
+    assert "Warning: Annotations have no details: " in out
+    assert f"Annotations ({target}): 1 annotation" in out
+
+
+@pytest.mark.parametrize("target", ["github", "sarif"])
+def test_an_error_in_the_details_writes_no_sarif(tmp_path, monkeypatch, no_ci, capsys, target):
+    """Code scanning would take a SARIF without results to mean that everything is fixed."""
+    monkeypatch.chdir(tmp_path)
+    with patch(
+        "workbench_agent.handlers.evaluate_gates.look_up_top_matches", side_effect=KeyError("row")
+    ):
+        handle_evaluate_gates(_client(), _annotate_params(target, annotation_mode="detailed"))
+    assert list(tmp_path.iterdir()) == []
+    assert "etails" in capsys.readouterr().out
 
 
 def test_annotator_without_summary_gets_its_lookups_and_no_warning(
@@ -263,7 +399,7 @@ def test_bare_flag_in_gitlab_ci_writes_code_quality(tmp_path, monkeypatch, no_ci
     assert entry["check_name"] == "fossid-pending_files"
     assert entry["severity"] == "blocker"
     assert entry["location"] == {"path": ".", "lines": {"begin": 1}}
-    assert entry["description"].startswith("1 file is pending identification.")
+    assert entry["description"].startswith("1 file has matches to review.")
     assert not (tmp_path / "fossid-gate-results.json").exists()
     client.identification.get_matches.assert_not_called()
     assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (
@@ -294,10 +430,11 @@ def test_gitlab_detailed_mode_looks_up_matches_and_writes_findings(
     )
 
     client.identification.get_matches.assert_called()
-    (entry,) = json.loads((tmp_path / "fossid-code-quality.json").read_text())
+    note, entry = json.loads((tmp_path / "fossid-code-quality.json").read_text())
+    assert note["check_name"] == "fossid-pending_files"
     assert entry["check_name"] == "fossid-pending_identification"
     assert entry["location"]["path"] == "src/a.c"
-    assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (
+    assert "Annotations (gitlab): 2 annotations, written to fossid-code-quality.json" in (
         capsys.readouterr().out
     )
 
@@ -329,7 +466,7 @@ def test_json_target_writes_the_gate_results_in_the_mode(
     assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.json"]
     data = json.loads((tmp_path / "fossid-gate-results.json").read_text())
     assert data["gates"]["pending_files"]["top_matches_looked_up"] == looked_up
-    assert ("top_match" in data["findings"][0]["details"]) is bool(looked_up)
+    assert ["top_match" in f["details"] for f in data["findings"]] == [True] * looked_up
 
 
 def test_sarif_target_is_detailed_and_writes_only_sarif(tmp_path, monkeypatch, no_ci, capsys):
@@ -337,7 +474,7 @@ def test_sarif_target_is_detailed_and_writes_only_sarif(tmp_path, monkeypatch, n
     client = _client()
     client.policy.get_policy_warnings.return_value = {"policy_warnings_total": 2}
 
-    handle_evaluate_gates(client, _annotate_params("sarif"))
+    handle_evaluate_gates(client, _annotate_params("sarif", fail_on_policy=True))
 
     client.identification.get_matches.assert_called()
     assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.sarif"]
@@ -352,3 +489,54 @@ def test_annotating_writes_no_json_next_to_it(tmp_path, monkeypatch, no_ci):
     monkeypatch.chdir(tmp_path)
     handle_evaluate_gates(_client(), _annotate_params("github", annotation_mode="detailed"))
     assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.sarif"]
+
+
+# ------------------------------------------------------ every target and mode
+
+#: What each target writes in each mode: the file, and whether it has the details.
+OUTPUTS = {
+    ("github", "summary"): (None, False),
+    ("github", "detailed"): ("fossid-gate-results.sarif", True),
+    ("gitlab", "summary"): ("fossid-code-quality.json", False),
+    ("gitlab", "detailed"): ("fossid-code-quality.json", True),
+    ("json", "summary"): ("fossid-gate-results.json", False),
+    ("json", "detailed"): ("fossid-gate-results.json", True),
+    ("sarif", "detailed"): ("fossid-gate-results.sarif", True),
+}
+
+
+def test_every_target_and_mode_is_covered():
+    assert set(OUTPUTS) == {(n, m) for n in annotator_names() for m in get_annotator(n).modes}
+
+
+@pytest.mark.parametrize("fails", [True, False], ids=["failing", "only warning"])
+@pytest.mark.parametrize("target, mode", OUTPUTS)
+def test_output_says_what_was_found_and_what_to_do(
+    tmp_path, monkeypatch, no_ci, capsys, target, mode, fails
+):
+    """The summary always tells of the pending file; the details only when it fails the job."""
+    monkeypatch.chdir(tmp_path)
+    summary = tmp_path.parent / f"{tmp_path.name}-summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    client = _client()
+    client.identification.get_matches.return_value = MATCH
+    file_name, detailed = OUTPUTS[(target, mode)]
+
+    passed = handle_evaluate_gates(
+        client, _annotate_params(target, annotation_mode=mode, fail_on_pending=fails)
+    )
+
+    assert passed is not fails
+    assert [p.name for p in tmp_path.iterdir()] == ([file_name] if file_name else [])
+    written = (tmp_path / file_name).read_text() if file_name else ""
+    commands = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::")]
+    shown = written + "\n".join(commands) + (summary.read_text() if summary.exists() else "")
+
+    finding = "This file matches zlib 1.3."
+    assert (finding in shown) is (detailed and fails)
+    assert client.identification.get_matches.called is (detailed and fails)
+    if target != "sarif":  # SARIF holds only what has a file
+        assert "1 file has matches to review." in shown
+    if target != "sarif" or fails:
+        assert "Review it in Workbench" in shown
+    assert bool(commands) is summary.exists() is (target == "github")

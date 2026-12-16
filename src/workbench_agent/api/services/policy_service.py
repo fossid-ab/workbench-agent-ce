@@ -59,6 +59,12 @@ class PolicyService:
         """Policy rules and findings from identifications and dependencies."""
         return self._scans.get_policy_warnings_info(scan_code, warning_type="all")
 
+    def get_files_under_policy_rule(
+        self, scan_code: str, rule_id: Union[int, str]
+    ) -> List[Dict[str, Any]]:
+        """Identified files that trigger one rule of ``policy_warnings_list``, by its ``id``."""
+        return self._scans.get_files_under_policy_rule(scan_code, rule_id)
+
     # ===== PROJECT-LEVEL POLICY OPERATIONS =====
 
     def get_project_identification_policy_warnings(self, project_code: str) -> Dict[str, Any]:

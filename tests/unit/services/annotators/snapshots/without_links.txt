@@ -1,0 +1,1212 @@
+===== github summary: console =====
+::error title=FossID%3A Pending files gate failed::3 files have matches to review. Review them in Workbench.
+::error title=FossID%3A Identified files with policy warnings::1 file has policy warnings. Review it in Workbench.
+::error title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings. Review them in Workbench.
+::error title=FossID%3A Vulnerabilities gate failed::3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.
+::error title=FossID%3A Component approvals gate failed::4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.
+
+Annotations (github): 5 annotations, written to <folder>/github-summary.md
+
+===== github summary: job summary =====
+## FossID gate results
+
+**❌ Failed** · Scan Scan
+
+| Gate | Result | Found | Fails the job | Workbench |
+|---|---|---|---|---|
+| Pending files | ❌ Failed | 3 files have matches to review. | Yes |  |
+| Policy warnings | ❌ Failed | 1 file and 2 dependencies have policy warnings. | Yes |  |
+| Vulnerabilities | ❌ Failed | 3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored.<br>CVEs: 4<br>Suppressed by VEX: 2 | Yes |  |
+| Component approvals | ❌ Failed | 4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. | Yes |  |
+
+===== github detailed: console =====
+::error title=FossID%3A Pending files gate failed::3 files have matches to review. Review them in Workbench.
+::error title=FossID%3A Identified files with policy warnings::1 file has policy warnings. Review it in Workbench.
+::error title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings. Review them in Workbench.
+::error title=FossID%3A Vulnerabilities gate failed::3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.
+::error title=FossID%3A Component approvals gate failed::4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.
+
+Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 findings with a file in the SARIF
+
+===== github detailed: job summary =====
+## FossID gate results
+
+**❌ Failed** · Scan Scan
+
+| Gate | Result | Found | Fails the job | Workbench |
+|---|---|---|---|---|
+| Pending files | ❌ Failed | 3 files have matches to review. | Yes |  |
+| Policy warnings | ❌ Failed | 1 file and 2 dependencies have policy warnings. | Yes |  |
+| Vulnerabilities | ❌ Failed | 3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored.<br>CVEs: 4<br>Suppressed by VEX: 2 | Yes |  |
+| Component approvals | ❌ Failed | 4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. | Yes |  |
+
+### What fails the job (8)
+
+| Risk | Finding | Location |
+|---|---|---|
+| critical | **Components with critical vulnerabilities**<br>1 component has critical vulnerabilities: lib 1.0. Review it in Workbench. | Whole scan |
+| high | **Matches to review: src/gpl.c**<br>This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench. | `src/gpl.c` line 1 |
+| high | **Rejected component: openssl 1.0**<br>openssl 1.0 is rejected for use in this project: "No GPL". Remove or replace it. | Whole scan |
+| medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench. | Whole scan |
+| medium | **Policy warning: src/editor.js**<br>This file has a policy warning for strong copyleft licenses. Review it in Workbench. | `src/editor.js` line 1 |
+| low | **Matches to review: src/none.c**<br>This file has matches. Review it in Workbench. | `src/none.c` line 1 |
+| low | **Matches to review: src/snippet.c**<br>Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench. | `src/snippet.c` line 2–3 |
+| low | **Components without an approval request**<br>1 component has no approval request: curl 1.0. Request approval in Workbench. | Whole scan |
+
+===== github detailed: file =====
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "FossID Workbench Agent",
+          "version": "0.0.0",
+          "informationUri": "https://github.com/fossid-ab/workbench-agent-ce",
+          "rules": [
+            {
+              "id": "pending-identification/file",
+              "name": "File with matches to review",
+              "shortDescription": {
+                "text": "File with matches to review"
+              },
+              "fullDescription": {
+                "text": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
+              },
+              "help": {
+                "text": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
+              },
+              "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
+              "properties": {
+                "tags": [
+                  "fossid",
+                  "pending-identification"
+                ]
+              }
+            },
+            {
+              "id": "pending-identification/snippet",
+              "name": "Part of a file with matches to review",
+              "shortDescription": {
+                "text": "Part of a file with matches to review"
+              },
+              "fullDescription": {
+                "text": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
+              },
+              "help": {
+                "text": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
+              },
+              "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
+              "properties": {
+                "tags": [
+                  "fossid",
+                  "pending-identification"
+                ]
+              }
+            },
+            {
+              "id": "policy-warning/files",
+              "name": "Identified files with policy warnings",
+              "shortDescription": {
+                "text": "Identified files with policy warnings"
+              },
+              "fullDescription": {
+                "text": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench."
+              },
+              "help": {
+                "text": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench."
+              },
+              "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
+              "properties": {
+                "tags": [
+                  "fossid",
+                  "policy-warning"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "pending-identification/file",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.",
+            "markdown": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/gpl.c",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e"
+          },
+          "properties": {
+            "gate": "pending_files",
+            "kind": "pending_identification",
+            "risk": "high",
+            "blocking": true
+          }
+        },
+        {
+          "ruleId": "policy-warning/files",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "This file has a policy warning for strong copyleft licenses. Review it in Workbench.",
+            "markdown": "This file has a policy warning for strong copyleft licenses. Review it in Workbench."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/editor.js",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3"
+          },
+          "properties": {
+            "gate": "policy_warnings",
+            "kind": "policy_warning",
+            "risk": "medium",
+            "blocking": true
+          }
+        },
+        {
+          "ruleId": "pending-identification/file",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "This file has matches. Review it in Workbench.",
+            "markdown": "This file has matches. Review it in Workbench."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/none.c",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e"
+          },
+          "properties": {
+            "gate": "pending_files",
+            "kind": "pending_identification",
+            "risk": "low",
+            "blocking": true
+          }
+        },
+        {
+          "ruleId": "pending-identification/snippet",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.",
+            "markdown": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/snippet.c",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2,
+                  "endLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198"
+          },
+          "properties": {
+            "gate": "pending_files",
+            "kind": "pending_identification",
+            "risk": "low",
+            "blocking": true
+          }
+        }
+      ]
+    }
+  ]
+}
+
+===== gitlab summary: console =====
+Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
+
+===== gitlab summary: file =====
+[
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_files",
+    "description": "3 files have matches to review. Review them in Workbench.",
+    "content": {
+      "body": "3 files have matches to review. Review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9b82f46cd32da7b1099b8d2f5b8e73a1bee3ae413e0f1998cb15bdc9c4b46eee",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "1 file has policy warnings. Review it in Workbench.",
+    "content": {
+      "body": "1 file has policy warnings. Review it in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "2 dependencies have policy warnings. Review them in Workbench.",
+    "content": {
+      "body": "2 dependencies have policy warnings. Review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerabilities",
+    "description": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.",
+    "content": {
+      "body": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench."
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "blocker",
+    "fingerprint": "b6432af6f0c4062de62bacf0bcc682f3c9f1e1b2f0f15767c2860769138368f7",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approvals",
+    "description": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.",
+    "content": {
+      "body": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9d7886166424f09e709b5642027ae6dfd71adb9d33bc9531a5d756931771e461",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]
+
+===== gitlab detailed: console =====
+Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
+
+===== gitlab detailed: file =====
+[
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_files",
+    "description": "3 files have matches to review. Review them in Workbench.",
+    "content": {
+      "body": "3 files have matches to review. Review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9b82f46cd32da7b1099b8d2f5b8e73a1bee3ae413e0f1998cb15bdc9c4b46eee",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "1 file has policy warnings. Review it in Workbench.",
+    "content": {
+      "body": "1 file has policy warnings. Review it in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "2 dependencies have policy warnings. Review them in Workbench.",
+    "content": {
+      "body": "2 dependencies have policy warnings. Review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerabilities",
+    "description": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.",
+    "content": {
+      "body": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench."
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "blocker",
+    "fingerprint": "b6432af6f0c4062de62bacf0bcc682f3c9f1e1b2f0f15767c2860769138368f7",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approvals",
+    "description": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.",
+    "content": {
+      "body": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9d7886166424f09e709b5642027ae6dfd71adb9d33bc9531a5d756931771e461",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerability",
+    "description": "1 component has critical vulnerabilities: lib 1.0. Review it in Workbench.",
+    "content": {
+      "body": "1 component has critical vulnerabilities: lib 1.0. Review it in Workbench.\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX."
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "blocker",
+    "fingerprint": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_identification",
+    "description": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.",
+    "content": {
+      "body": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
+    "location": {
+      "path": "src/gpl.c",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "openssl 1.0 is rejected for use in this project: \"No GPL\". Remove or replace it.",
+    "content": {
+      "body": "openssl 1.0 is rejected for use in this project: \"No GPL\". Remove or replace it."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warning",
+    "description": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench.",
+    "content": {
+      "body": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warning",
+    "description": "This file has a policy warning for strong copyleft licenses. Review it in Workbench.",
+    "content": {
+      "body": "This file has a policy warning for strong copyleft licenses. Review it in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
+    "location": {
+      "path": "src/editor.js",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_identification",
+    "description": "This file has matches. Review it in Workbench.",
+    "content": {
+      "body": "This file has matches. Review it in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e",
+    "location": {
+      "path": "src/none.c",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_identification",
+    "description": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.",
+    "content": {
+      "body": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
+    "location": {
+      "path": "src/snippet.c",
+      "lines": {
+        "begin": 2,
+        "end": 3
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "1 component has no approval request: curl 1.0. Request approval in Workbench.",
+    "content": {
+      "body": "1 component has no approval request: curl 1.0. Request approval in Workbench.\n\n- curl 1.0"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "19a7e18096176275c90518e9e427e58202c5cfe07607b1243b490a1b90b7f20f",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]
+
+===== json summary: console =====
+Annotations (json): 5 annotations, written to <folder>/json-summary
+
+===== json summary: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": ""
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": ""
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "summary": "3 files have matches to review.",
+      "action": "Review them in Workbench.",
+      "risk": "low",
+      "breakdown": {},
+      "parts": [],
+      "links": [],
+      "top_matches_looked_up": 0,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "summary": "1 file and 2 dependencies have policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {
+        "files": 1,
+        "dependencies": 2
+      },
+      "parts": [
+        {
+          "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+          "name": "files",
+          "title": "Identified files with policy warnings",
+          "summary": "1 file has policy warnings.",
+          "action": "Review it in Workbench.",
+          "links": []
+        },
+        {
+          "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+          "name": "dependencies",
+          "title": "Dependencies with policy warnings",
+          "summary": "2 dependencies have policy warnings.",
+          "action": "Review them in Workbench.",
+          "links": []
+        }
+      ],
+      "links": [],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 4,
+      "summary": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored.",
+      "action": "Review them in Workbench.",
+      "risk": "critical",
+      "breakdown": {
+        "critical": 1,
+        "medium": 1,
+        "unscored": 1
+      },
+      "parts": [],
+      "links": [],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 2
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 4,
+      "summary": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 1,
+        "pending": 1,
+        "not_requested": 1,
+        "approved": 1
+      },
+      "parts": [],
+      "links": [],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": false,
+  "findings": [],
+  "rules": {}
+}
+
+===== json detailed: console =====
+Annotations (json): 13 annotations, written to <folder>/json-detailed
+
+===== json detailed: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": ""
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": ""
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "summary": "3 files have matches to review.",
+      "action": "Review them in Workbench.",
+      "risk": "low",
+      "breakdown": {},
+      "parts": [],
+      "links": [],
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 3,
+      "summary": "1 file and 2 dependencies have policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {
+        "files": 1,
+        "dependencies": 2
+      },
+      "parts": [
+        {
+          "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+          "name": "files",
+          "title": "Identified files with policy warnings",
+          "summary": "1 file has policy warnings.",
+          "action": "Review it in Workbench.",
+          "links": []
+        },
+        {
+          "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+          "name": "dependencies",
+          "title": "Dependencies with policy warnings",
+          "summary": "2 dependencies have policy warnings.",
+          "action": "Review them in Workbench.",
+          "links": []
+        }
+      ],
+      "links": [],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 4,
+      "summary": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored.",
+      "action": "Review them in Workbench.",
+      "risk": "critical",
+      "breakdown": {
+        "critical": 1,
+        "medium": 1,
+        "unscored": 1
+      },
+      "parts": [],
+      "links": [],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 2
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 4,
+      "summary": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 1,
+        "pending": 1,
+        "not_requested": 1,
+        "approved": 1
+      },
+      "parts": [],
+      "links": [],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": false,
+  "findings": [
+    {
+      "id": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
+      "kind": "vulnerability",
+      "gate": "vulnerabilities",
+      "rule_id": "vulnerability/critical",
+      "risk": "critical",
+      "blocking": true,
+      "title": "Components with critical vulnerabilities",
+      "summary": "1 component has critical vulnerabilities: lib 1.0.",
+      "action": "Review it in Workbench.",
+      "message": "1 component has critical vulnerabilities: lib 1.0. Review it in Workbench.\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [],
+      "details": {
+        "severity": "critical",
+        "suppressed_by_vex": 1,
+        "max_base_score": 9.8,
+        "components": [
+          {
+            "name": "lib",
+            "version": "1.0",
+            "counted": 2,
+            "breakdown": "1 critical, 1 medium",
+            "max_base_score": 9.8,
+            "kev": true,
+            "cves": [
+              {
+                "cve": "CVE-1",
+                "severity": "critical",
+                "base_score": 9.8,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": 0.9,
+                "kev": true,
+                "vex_state": "",
+                "suppressed": false
+              },
+              {
+                "cve": "CVE-2",
+                "severity": "medium",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              },
+              {
+                "cve": "CVE-5",
+                "severity": "critical",
+                "base_score": 9.8,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "not_affected",
+                "suppressed": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/file",
+      "risk": "high",
+      "blocking": true,
+      "title": "Matches to review: src/gpl.c",
+      "summary": "This file matches op6 1.0, licensed as GPL-2.0-only.",
+      "action": "Review it in Workbench.",
+      "message": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6",
+      "location": {
+        "path": "src/gpl.c",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": {
+        "name": "op6",
+        "version": "1.0"
+      },
+      "license": {
+        "identifier": "GPL-2.0-only",
+        "category": "STRONG_COPYLEFT"
+      },
+      "links": [],
+      "details": {
+        "top_match": {
+          "component": "op6",
+          "version": "1.0",
+          "author": "someone",
+          "match_type": "full",
+          "hits": "all",
+          "matched_file": "drivers/vsf.c",
+          "source_url": "https://github.com/x/op6",
+          "file_license": "GPL-2.0-only",
+          "file_license_category": "STRONG_COPYLEFT",
+          "component_license": "GPL-2.0-or-later",
+          "component_license_category": "STRONG_COPYLEFT"
+        }
+      }
+    },
+    {
+      "id": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: openssl 1.0",
+      "summary": "openssl 1.0 is rejected for use in this project: \"No GPL\".",
+      "action": "Remove or replace it.",
+      "message": "openssl 1.0 is rejected for use in this project: \"No GPL\". Remove or replace it.",
+      "location": null,
+      "component": {
+        "name": "openssl",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "openssl",
+            "version": "1.0",
+            "approver": "jdoe",
+            "comment": "No GPL"
+          }
+        ]
+      }
+    },
+    {
+      "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
+      "kind": "policy_warning",
+      "gate": "policy_warnings",
+      "rule_id": "policy-warning/dependencies",
+      "risk": "medium",
+      "blocking": true,
+      "title": "Dependencies with policy warnings",
+      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2.",
+      "action": "Review them in Workbench.",
+      "message": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [],
+      "details": {
+        "source": "dependencies",
+        "count": 2,
+        "dependencies": [
+          {
+            "name": "ghostscript",
+            "version": "10.0.0",
+            "license": "AGPL-3.0-only",
+            "rules": [
+              {
+                "license": "AGPL-3.0-only",
+                "category": ""
+              },
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          },
+          {
+            "name": "readline",
+            "version": "8.2",
+            "license": "GPL-3.0-only",
+            "rules": [
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
+      "kind": "policy_warning",
+      "gate": "policy_warnings",
+      "rule_id": "policy-warning/files",
+      "risk": "medium",
+      "blocking": true,
+      "title": "Policy warning: src/editor.js",
+      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "action": "Review it in Workbench.",
+      "message": "This file has a policy warning for strong copyleft licenses. Review it in Workbench.",
+      "location": {
+        "path": "src/editor.js",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": null,
+      "license": null,
+      "links": [],
+      "details": {
+        "source": "files",
+        "rules": [
+          {
+            "license": "",
+            "category": "STRONG_COPYLEFT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/file",
+      "risk": "low",
+      "blocking": true,
+      "title": "Matches to review: src/none.c",
+      "summary": "This file has matches.",
+      "action": "Review it in Workbench.",
+      "message": "This file has matches. Review it in Workbench.",
+      "location": {
+        "path": "src/none.c",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": null,
+      "license": null,
+      "links": [],
+      "details": {}
+    },
+    {
+      "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/snippet",
+      "risk": "low",
+      "blocking": true,
+      "title": "Matches to review: src/snippet.c",
+      "summary": "Part of this file matches zlib 1.3, licensed as Zlib.",
+      "action": "Review it in Workbench.",
+      "message": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8",
+      "location": {
+        "path": "src/snippet.c",
+        "begin_line": 2,
+        "end_line": 3
+      },
+      "component": {
+        "name": "zlib",
+        "version": "1.3"
+      },
+      "license": {
+        "identifier": "Zlib",
+        "category": "PERMISSIVE"
+      },
+      "links": [],
+      "details": {
+        "top_match": {
+          "component": "zlib",
+          "version": "1.3",
+          "author": "",
+          "match_type": "partial",
+          "hits": "12 (40%)",
+          "matched_file": "",
+          "source_url": "",
+          "file_license": "Zlib",
+          "file_license_category": "PERMISSIVE",
+          "component_license": "",
+          "component_license_category": ""
+        },
+        "line_source": "highlighting",
+        "matched_ranges": [
+          {
+            "begin_line": 2,
+            "end_line": 3
+          },
+          {
+            "begin_line": 8,
+            "end_line": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "19a7e18096176275c90518e9e427e58202c5cfe07607b1243b490a1b90b7f20f",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/not-requested",
+      "risk": "low",
+      "blocking": true,
+      "title": "Components without an approval request",
+      "summary": "1 component has no approval request: curl 1.0.",
+      "action": "Request approval in Workbench.",
+      "message": "1 component has no approval request: curl 1.0. Request approval in Workbench.\n\n- curl 1.0",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [],
+      "details": {
+        "status": "not_requested",
+        "components": [
+          {
+            "name": "curl",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    }
+  ],
+  "rules": {
+    "component-approval/not-requested": {
+      "name": "Components without an approval request",
+      "description": "Nobody has requested approval for these components. Request approval in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "component-approval/rejected": {
+      "name": "Component rejected for use in this project",
+      "description": "The scan has a component that is rejected for use in this project. Remove or replace it.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "pending-identification/file": {
+      "name": "File with matches to review",
+      "description": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "pending-identification/snippet": {
+      "name": "Part of a file with matches to review",
+      "description": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning/dependencies": {
+      "name": "Dependencies with policy warnings",
+      "description": "The licenses of dependencies trigger policy rules of the project. Review them in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning/files": {
+      "name": "Identified files with policy warnings",
+      "description": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/critical": {
+      "name": "Components with critical vulnerabilities",
+      "description": "Components whose worst vulnerability is critical, leaving out what VEX rules out. Review them in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    }
+  }
+}
+
+===== sarif detailed: console =====
+Annotations (sarif): 4 annotations, written to <folder>/sarif-detailed; 4 without a file left out
+
+===== sarif detailed: file =====
+(same as github detailed: file)

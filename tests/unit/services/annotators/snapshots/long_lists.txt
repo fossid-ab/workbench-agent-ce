@@ -1,0 +1,2262 @@
+===== github summary: console =====
+::error title=FossID%3A Policy warnings gate failed::This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy
+::error title=FossID%3A Vulnerabilities gate failed::23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities
+::error title=FossID%3A Component approvals gate failed::23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components
+
+Annotations (github): 3 annotations, written to <folder>/github-summary.md
+
+===== github summary: job summary =====
+## FossID gate results
+
+**❌ Failed** · Scan [Scan](https://wb.example.com/scan)
+
+| Gate | Result | Found | Fails the job | Workbench |
+|---|---|---|---|---|
+| Pending files | ✅ Passed | 0 | Yes | [Review Pending IDs in Workbench](https://wb.example.com/pending) |
+| Policy warnings | ❌ Failed | This scan has 1,200 policy warnings. | Yes | [Review policy warnings in Workbench](https://wb.example.com/policy) |
+| Vulnerabilities | ❌ Failed | 23 components have vulnerabilities: 23 high.<br>CVEs: 23 | Yes | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| Component approvals | ❌ Failed | 23 components are rejected for use in this project. | Yes | [Review component approvals in Workbench](https://wb.example.com/components) |
+
+===== github detailed: console =====
+::error title=FossID%3A Policy warnings gate failed::This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy
+::error title=FossID%3A Vulnerabilities gate failed::23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities
+::error title=FossID%3A Component approvals gate failed::23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components
+
+Annotations (github): 3 annotations, written to <folder>/github-detailed; 0 findings with a file in the SARIF
+
+===== github detailed: job summary =====
+## FossID gate results
+
+**❌ Failed** · Scan [Scan](https://wb.example.com/scan)
+
+| Gate | Result | Found | Fails the job | Workbench |
+|---|---|---|---|---|
+| Pending files | ✅ Passed | 0 | Yes | [Review Pending IDs in Workbench](https://wb.example.com/pending) |
+| Policy warnings | ❌ Failed | This scan has 1,200 policy warnings. | Yes | [Review policy warnings in Workbench](https://wb.example.com/policy) |
+| Vulnerabilities | ❌ Failed | 23 components have vulnerabilities: 23 high.<br>CVEs: 23 | Yes | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| Component approvals | ❌ Failed | 23 components are rejected for use in this project. | Yes | [Review component approvals in Workbench](https://wb.example.com/components) |
+
+### What fails the job (25)
+
+| Risk | Finding | Location |
+|---|---|---|
+| high | **Components with high vulnerabilities**<br>23 components have high vulnerabilities: lib01 1.0, lib02 1.0, lib03 1.0 and 20 more. [Review them in Workbench](https://wb.example.com/vulnerabilities). | Whole scan |
+| high | **Rejected component: lib01 1.0**<br>lib01 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib02 1.0**<br>lib02 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib03 1.0**<br>lib03 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib04 1.0**<br>lib04 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib05 1.0**<br>lib05 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib06 1.0**<br>lib06 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib07 1.0**<br>lib07 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib08 1.0**<br>lib08 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib09 1.0**<br>lib09 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib10 1.0**<br>lib10 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib11 1.0**<br>lib11 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib12 1.0**<br>lib12 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib13 1.0**<br>lib13 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib14 1.0**<br>lib14 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib15 1.0**<br>lib15 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib16 1.0**<br>lib16 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib17 1.0**<br>lib17 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib18 1.0**<br>lib18 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib19 1.0**<br>lib19 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib20 1.0**<br>lib20 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib21 1.0**<br>lib21 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib22 1.0**<br>lib22 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| high | **Rejected component: lib23 1.0**<br>lib23 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
+| medium | **License policy warnings**<br>This scan has 1,200 policy warnings. [Review them in Workbench](https://wb.example.com/policy). | Whole scan |
+
+===== github detailed: file =====
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "FossID Workbench Agent",
+          "version": "0.0.0",
+          "informationUri": "https://github.com/fossid-ab/workbench-agent-ce",
+          "rules": []
+        }
+      },
+      "results": []
+    }
+  ]
+}
+
+===== gitlab summary: console =====
+Annotations (gitlab): 3 annotations, written to <folder>/gitlab-summary
+
+===== gitlab summary: file =====
+[
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy",
+    "content": {
+      "body": "This scan has 1,200 policy warnings. [Review them in Workbench](https://wb.example.com/policy)."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9777163d8e80f866c80e2cdf277091f71d66c4b9df6f92de1574537dbbef14c0",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerabilities",
+    "description": "23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "23 components have vulnerabilities: 23 high. [Review them in Workbench](https://wb.example.com/vulnerabilities)."
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "blocker",
+    "fingerprint": "b6432af6f0c4062de62bacf0bcc682f3c9f1e1b2f0f15767c2860769138368f7",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approvals",
+    "description": "23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components",
+    "content": {
+      "body": "23 components are rejected for use in this project. [Review them in Workbench](https://wb.example.com/components)."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9d7886166424f09e709b5642027ae6dfd71adb9d33bc9531a5d756931771e461",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]
+
+===== gitlab detailed: console =====
+Annotations (gitlab): 27 annotations, written to <folder>/gitlab-detailed
+
+===== gitlab detailed: file =====
+[
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy",
+    "content": {
+      "body": "This scan has 1,200 policy warnings. [Review them in Workbench](https://wb.example.com/policy)."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9777163d8e80f866c80e2cdf277091f71d66c4b9df6f92de1574537dbbef14c0",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerabilities",
+    "description": "23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "23 components have vulnerabilities: 23 high. [Review them in Workbench](https://wb.example.com/vulnerabilities)."
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "blocker",
+    "fingerprint": "b6432af6f0c4062de62bacf0bcc682f3c9f1e1b2f0f15767c2860769138368f7",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approvals",
+    "description": "23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components",
+    "content": {
+      "body": "23 components are rejected for use in this project. [Review them in Workbench](https://wb.example.com/components)."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9d7886166424f09e709b5642027ae6dfd71adb9d33bc9531a5d756931771e461",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerability",
+    "description": "23 components have high vulnerabilities: lib01 1.0, lib02 1.0, lib03 1.0 and 20 more. Review them in Workbench. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "23 components have high vulnerabilities: lib01 1.0, lib02 1.0, lib03 1.0 and 20 more. [Review them in Workbench](https://wb.example.com/vulnerabilities).\n\n- lib01 1.0: 1 high\n- lib02 1.0: 1 high\n- lib03 1.0: 1 high\n- lib04 1.0: 1 high\n- lib05 1.0: 1 high\n- lib06 1.0: 1 high\n- lib07 1.0: 1 high\n- lib08 1.0: 1 high\n- lib09 1.0: 1 high\n- lib10 1.0: 1 high\n- lib11 1.0: 1 high\n- lib12 1.0: 1 high\n- lib13 1.0: 1 high\n- lib14 1.0: 1 high\n- lib15 1.0: 1 high\n- lib16 1.0: 1 high\n- lib17 1.0: 1 high\n- lib18 1.0: 1 high\n- lib19 1.0: 1 high\n- lib20 1.0: 1 high\n\n... and 3 more."
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "blocker",
+    "fingerprint": "1519119cdd297b7a8945b5365648e8f8fcb168b6336f97f6427f37771ca9f29e",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib01 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib01 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "3b61d4ec196d4ae847beab2636d92b8cf0fe69a0ce1cb22ad4d0eb09bd7de6bc",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib02 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib02 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "e5fb05307232e22f5aef47e1f1de581b7abd0d1a731ef7280ce3b6689b1ed5b4",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib03 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib03 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "84b62c82416c6dd99061e9371011f8f55eb1a0a658515dde39e95e32ca63df49",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib04 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib04 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "68f5eff0e029624a6713c522b742a846c13265f5ee7a108c53eb6560cde2c052",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib05 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib05 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "1c10f77540659915127c6ac703571bc3735d21230570323bd5c992f10cc98d53",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib06 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib06 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "885bb7408387062709fb518398de016601776bda655c56a125bd70993d1c275a",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib07 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib07 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "759c62cd80a093c4c5e4e3966fd785b004001ef1f20cece821c97423acc5071d",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib08 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib08 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9881d099d52d36fba4db8bbdb37b87e38d3db4ccac31e6d616dc6f4eb44cefa0",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib09 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib09 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "6efacc9804b015dd004b7a8c8f6d7b09047e49dcd8d95648ca250a0acb6eb4e1",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib10 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib10 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9d56e5dad14cf246cca537405637d29bdf1dc2dcca5fe78d2c1de11f7ce233f2",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib11 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib11 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "1ad4b10d67d900b7c5aea6a4c9875c5d7d21406a723849c9fa8fd8e91d54b4e0",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib12 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib12 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "b33476683031858c924d88f70675c61556940b0aa03ab82a84ae6163afd06182",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib13 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib13 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "a7c99f143ed3c2dd44e8a9adb45fceea14e6e648c86fa3fdfd25d707ce536489",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib14 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib14 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "1dbbf54e5c25fec3d62fbc531f70702701e58ec885a5ed4ac76a871fe05c92f7",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib15 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib15 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "f5a0884903fba79fe9f6d4064c0d8f98aaa216a0a7c4e228664f19cadb2ba92d",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib16 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib16 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "3f41600bfea481c4bce78548d0b5350acc3b7cf6cfc693d82ffe460f4c2d69e1",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib17 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib17 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "586aaacf65c2764d09265f3acfa4c780270a554ff965c1a50288673b7d70a12e",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib18 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib18 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "e407f128a312651e5ef235cd6ba3ef3c5716e99334d582234fa7c95f2da8e5ec",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib19 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib19 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "2be50cbc331d6e17fb890ebd6b4a1944db4089f402315f5034c8923ed177bf27",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib20 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib20 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "9c54b2ed9fe23679c5a5c0044dc1f8820873458ef56bce9bde8ff8d93e1852d6",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib21 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib21 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "2ce7f2142e15e96360b976f1fd49cf53a3e79643a956a0cea4a603e4f08ac1fe",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib22 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib22 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "b79c4cc6c75bf6527e328970eead134d4c17bfb8a55b831628746836682129c6",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "lib23 1.0 is rejected for use in this project. Remove or replace it. https://wb.example.com/components",
+    "content": {
+      "body": "lib23 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "fa7464475efcf729e98bff12619e3b782024bc27451f11a50cc01765dbc45a12",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]
+
+===== json summary: console =====
+Annotations (json): 3 annotations, written to <folder>/json-summary
+
+===== json summary: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": "https://wb.example.com/project"
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": "https://wb.example.com/scan"
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
+      "top_matches_looked_up": 0,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 1200,
+      "summary": "This scan has 1,200 policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/policy",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 23,
+      "summary": "23 components have vulnerabilities: 23 high.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "high": 23
+      },
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 23,
+      "summary": "23 components are rejected for use in this project.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 23
+      },
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": false,
+  "findings": [],
+  "rules": {}
+}
+
+===== json detailed: console =====
+Annotations (json): 28 annotations, written to <folder>/json-detailed
+
+===== json detailed: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": "https://wb.example.com/project"
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": "https://wb.example.com/scan"
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 1200,
+      "summary": "This scan has 1,200 policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/policy",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 23,
+      "summary": "23 components have vulnerabilities: 23 high.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "high": 23
+      },
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": false,
+      "count": 23,
+      "summary": "23 components are rejected for use in this project.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 23
+      },
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": false,
+  "findings": [
+    {
+      "id": "1519119cdd297b7a8945b5365648e8f8fcb168b6336f97f6427f37771ca9f29e",
+      "kind": "vulnerability",
+      "gate": "vulnerabilities",
+      "rule_id": "vulnerability/high",
+      "risk": "high",
+      "blocking": true,
+      "title": "Components with high vulnerabilities",
+      "summary": "23 components have high vulnerabilities: lib01 1.0, lib02 1.0, lib03 1.0 and 20 more.",
+      "action": "Review them in Workbench.",
+      "message": "23 components have high vulnerabilities: lib01 1.0, lib02 1.0, lib03 1.0 and 20 more. [Review them in Workbench](https://wb.example.com/vulnerabilities).\n\n- lib01 1.0: 1 high\n- lib02 1.0: 1 high\n- lib03 1.0: 1 high\n- lib04 1.0: 1 high\n- lib05 1.0: 1 high\n- lib06 1.0: 1 high\n- lib07 1.0: 1 high\n- lib08 1.0: 1 high\n- lib09 1.0: 1 high\n- lib10 1.0: 1 high\n- lib11 1.0: 1 high\n- lib12 1.0: 1 high\n- lib13 1.0: 1 high\n- lib14 1.0: 1 high\n- lib15 1.0: 1 high\n- lib16 1.0: 1 high\n- lib17 1.0: 1 high\n- lib18 1.0: 1 high\n- lib19 1.0: 1 high\n- lib20 1.0: 1 high\n\n... and 3 more.",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "severity": "high",
+        "suppressed_by_vex": 0,
+        "max_base_score": 5.0,
+        "components": [
+          {
+            "name": "lib01",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-0",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib02",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-1",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib03",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-2",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib04",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-3",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib05",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-4",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib06",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-5",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib07",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-6",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib08",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-7",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib09",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-8",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib10",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-9",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib11",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-10",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib12",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-11",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib13",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-12",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib14",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-13",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib15",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-14",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib16",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-15",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib17",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-16",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib18",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-17",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib19",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-18",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib20",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-19",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib21",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-20",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib22",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-21",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          },
+          {
+            "name": "lib23",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 high",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-22",
+                "severity": "high",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "3b61d4ec196d4ae847beab2636d92b8cf0fe69a0ce1cb22ad4d0eb09bd7de6bc",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib01 1.0",
+      "summary": "lib01 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib01 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib01",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib01",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "e5fb05307232e22f5aef47e1f1de581b7abd0d1a731ef7280ce3b6689b1ed5b4",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib02 1.0",
+      "summary": "lib02 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib02 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib02",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib02",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "84b62c82416c6dd99061e9371011f8f55eb1a0a658515dde39e95e32ca63df49",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib03 1.0",
+      "summary": "lib03 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib03 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib03",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib03",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "68f5eff0e029624a6713c522b742a846c13265f5ee7a108c53eb6560cde2c052",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib04 1.0",
+      "summary": "lib04 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib04 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib04",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib04",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "1c10f77540659915127c6ac703571bc3735d21230570323bd5c992f10cc98d53",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib05 1.0",
+      "summary": "lib05 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib05 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib05",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib05",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "885bb7408387062709fb518398de016601776bda655c56a125bd70993d1c275a",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib06 1.0",
+      "summary": "lib06 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib06 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib06",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib06",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "759c62cd80a093c4c5e4e3966fd785b004001ef1f20cece821c97423acc5071d",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib07 1.0",
+      "summary": "lib07 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib07 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib07",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib07",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "9881d099d52d36fba4db8bbdb37b87e38d3db4ccac31e6d616dc6f4eb44cefa0",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib08 1.0",
+      "summary": "lib08 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib08 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib08",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib08",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "6efacc9804b015dd004b7a8c8f6d7b09047e49dcd8d95648ca250a0acb6eb4e1",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib09 1.0",
+      "summary": "lib09 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib09 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib09",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib09",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "9d56e5dad14cf246cca537405637d29bdf1dc2dcca5fe78d2c1de11f7ce233f2",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib10 1.0",
+      "summary": "lib10 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib10 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib10",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib10",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "1ad4b10d67d900b7c5aea6a4c9875c5d7d21406a723849c9fa8fd8e91d54b4e0",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib11 1.0",
+      "summary": "lib11 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib11 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib11",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib11",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b33476683031858c924d88f70675c61556940b0aa03ab82a84ae6163afd06182",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib12 1.0",
+      "summary": "lib12 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib12 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib12",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib12",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "a7c99f143ed3c2dd44e8a9adb45fceea14e6e648c86fa3fdfd25d707ce536489",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib13 1.0",
+      "summary": "lib13 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib13 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib13",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib13",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "1dbbf54e5c25fec3d62fbc531f70702701e58ec885a5ed4ac76a871fe05c92f7",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib14 1.0",
+      "summary": "lib14 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib14 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib14",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib14",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "f5a0884903fba79fe9f6d4064c0d8f98aaa216a0a7c4e228664f19cadb2ba92d",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib15 1.0",
+      "summary": "lib15 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib15 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib15",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib15",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "3f41600bfea481c4bce78548d0b5350acc3b7cf6cfc693d82ffe460f4c2d69e1",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib16 1.0",
+      "summary": "lib16 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib16 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib16",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib16",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "586aaacf65c2764d09265f3acfa4c780270a554ff965c1a50288673b7d70a12e",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib17 1.0",
+      "summary": "lib17 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib17 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib17",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib17",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "e407f128a312651e5ef235cd6ba3ef3c5716e99334d582234fa7c95f2da8e5ec",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib18 1.0",
+      "summary": "lib18 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib18 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib18",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib18",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "2be50cbc331d6e17fb890ebd6b4a1944db4089f402315f5034c8923ed177bf27",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib19 1.0",
+      "summary": "lib19 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib19 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib19",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib19",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "9c54b2ed9fe23679c5a5c0044dc1f8820873458ef56bce9bde8ff8d93e1852d6",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib20 1.0",
+      "summary": "lib20 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib20 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib20",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib20",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "2ce7f2142e15e96360b976f1fd49cf53a3e79643a956a0cea4a603e4f08ac1fe",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib21 1.0",
+      "summary": "lib21 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib21 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib21",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib21",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "b79c4cc6c75bf6527e328970eead134d4c17bfb8a55b831628746836682129c6",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib22 1.0",
+      "summary": "lib22 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib22 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib22",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib22",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "fa7464475efcf729e98bff12619e3b782024bc27451f11a50cc01765dbc45a12",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": true,
+      "title": "Rejected component: lib23 1.0",
+      "summary": "lib23 1.0 is rejected for use in this project.",
+      "action": "Remove or replace it.",
+      "message": "lib23 1.0 is rejected for use in this project. Remove or replace it. [View in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": {
+        "name": "lib23",
+        "version": "1.0"
+      },
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "lib23",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "c51f8d212f5fb984d23b0f1704fc9896eab383e631b3544c6cd0006b7d99d71d",
+      "kind": "policy_warning",
+      "gate": "policy_warnings",
+      "rule_id": "policy-warning",
+      "risk": "medium",
+      "blocking": true,
+      "title": "License policy warnings",
+      "summary": "This scan has 1,200 policy warnings.",
+      "action": "Review them in Workbench.",
+      "message": "This scan has 1,200 policy warnings. [Review them in Workbench](https://wb.example.com/policy).",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/policy",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "details": {
+        "source": "all",
+        "count": 1200
+      }
+    }
+  ],
+  "rules": {
+    "component-approval/rejected": {
+      "name": "Component rejected for use in this project",
+      "description": "The scan has a component that is rejected for use in this project. Remove or replace it.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning": {
+      "name": "License policy warnings",
+      "description": "Licenses in this scan trigger policy rules of the project. Review them in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/high": {
+      "name": "Components with high vulnerabilities",
+      "description": "Components whose worst vulnerability is high, leaving out what VEX rules out. Review them in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    }
+  }
+}
+
+===== sarif detailed: console =====
+Annotations (sarif): 0 annotations, written to <folder>/sarif-detailed; 25 without a file left out
+
+===== sarif detailed: file =====
+(same as github detailed: file)

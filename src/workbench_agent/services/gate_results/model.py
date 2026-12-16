@@ -3,7 +3,7 @@
 """
 The gate results model: what ``evaluate-gates`` found, independent of any SCM.
 
-``GateResults`` is built once per run by ``builder.build_gate_results`` and is
+``GateResults`` is built once per run by ``builder`` and is
 what annotators render. ``to_dict`` gives its JSON shape (``schema_version``
 ``"1"``), which ``--annotate json`` writes for annotators in later CI
 jobs or other tools.
@@ -143,13 +143,15 @@ class Finding:
     rule_id: str
     #: From content: one of ``RISKS``.
     risk: str
-    #: Whether it fails its gate under the options given.
+    #: Whether it fails its gate under the options given. Always true: only those are reported.
     blocking: bool
     #: One line, plain text.
     title: str
-    #: One sentence, plain text, for SCMs that do not render markdown.
+    #: What was found: one sentence, plain text.
     summary: str
-    #: Markdown.
+    #: What to do: one sentence, plain text.
+    action: str
+    #: Markdown: the summary and action, then what does not fit in them.
     message: str
     #: ``None`` when it applies to the whole scan.
     location: Optional[Location] = None
@@ -159,9 +161,35 @@ class Finding:
     details: Dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class PolicyRule:
+    """What a license policy rule is about: one license, or a category of them."""
+
+    #: Such as ``GPL-2.0-only``; empty for a category rule.
+    license: str = ""
+    #: Such as ``STRONG_COPYLEFT``; empty for a license rule.
+    category: str = ""
+
+
+@dataclass
+class GatePart:
+    """A part of a gate that is annotated on its own: a source of policy warnings."""
+
+    #: Stable across runs, like ``Finding.id``.
+    id: str
+    #: Its key in the gate's ``breakdown``.
+    name: str
+    #: One line, plain text.
+    title: str
+    #: What was found and what to do, as in ``GateEntry``.
+    summary: str
+    action: str
+    links: List[Link] = field(default_factory=list)
+
+
 @dataclass
 class GateEntry:
-    """How one gate went."""
+    """How one gate went, from the gate's own reads, never from its findings."""
 
     #: ``ok``, ``failed`` (read error) or ``not_supported``.
     status: str
@@ -171,10 +199,20 @@ class GateEntry:
     count: int
     #: One plain-text sentence on what the gate found; empty when it found nothing.
     summary: str = ""
+    #: The next step, one plain-text sentence; empty when there is nothing to do.
+    action: str = ""
+    #: The highest risk of what it found: one of ``RISKS``.
+    risk: str = "info"
+    #: What ``summary`` counts, by source, severity or status; only those present.
+    breakdown: Dict[str, int] = field(default_factory=dict)
+    #: Policy warnings gate only: its sources, when Workbench counts them apart.
+    parts: List[GatePart] = field(default_factory=list)
     #: Where the gate's findings are handled in Workbench.
     links: List[Link] = field(default_factory=list)
     #: Pending files gate only: how many files had their top match looked up.
     top_matches_looked_up: Optional[int] = None
+    #: Vulnerabilities gate only: how many CVEs VEX took out of ``count``.
+    suppressed_by_vex: Optional[int] = None
 
 
 @dataclass
@@ -197,6 +235,7 @@ class GateResults:
     scan: Target
     gates: Dict[str, GateEntry]
     overall_passed: bool
+    #: What fails the job; empty without ``builder.add_details``.
     findings: List[Finding] = field(default_factory=list)
     #: The rules the findings use, by ``Finding.rule_id``.
     rules: Dict[str, Rule] = field(default_factory=dict)

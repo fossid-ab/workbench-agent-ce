@@ -73,14 +73,10 @@ CHECK_ERROR_RISK = "medium"
 #: Where the rules are explained.
 HELP_URL = "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
 
-#: Titles of approval findings, which are also their rules' names.
-APPROVAL_TITLES = {
-    "rejected": "Components rejected in Workbench are found in this scan",
-    "pending": "Components pending approval in Workbench",
-    "not_requested": "Components without an approval request in Workbench",
-}
-
-_PENDING_TODO = "Confirm which component it comes from in Workbench, or mark it as your own code."
+_PENDING_TODO = (
+    "Review the matches in Workbench: confirm which component it comes from, or mark it as your "
+    "own code."
+)
 
 #: Rule of the policy finding for identified files, which annotators show first.
 POLICY_FILES_RULE = "policy-warning/files"
@@ -88,63 +84,51 @@ POLICY_FILES_RULE = "policy-warning/files"
 #: ``Finding.rule_id`` to name and description (plain text).
 RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
     "pending-identification/file": (
-        "Pending identification",
-        "A file matches code in the FossID knowledge base and needs identification. "
-        + _PENDING_TODO,
+        "File with matches to review",
+        "A file matches code in the FossID knowledge base. " + _PENDING_TODO,
     ),
     "pending-identification/snippet": (
-        "Pending snippet identification",
-        "Part of a file matches code in the FossID knowledge base and needs identification. "
-        + _PENDING_TODO,
+        "Part of a file with matches to review",
+        "Part of a file matches code in the FossID knowledge base. " + _PENDING_TODO,
     ),
     POLICY_FILES_RULE: (
         "Identified files with policy warnings",
-        "Files identified in Workbench trigger a license policy rule. Review them in Workbench's "
-        "Identified tab, which shows the rule each one triggers.",
+        "The license of an identified file triggers a policy rule of the project. Review the file "
+        "in Workbench.",
     ),
     "policy-warning/dependencies": (
         "Dependencies with policy warnings",
-        "Dependencies found by dependency analysis trigger a license policy rule. Review them in "
-        "Workbench's Dependencies tab, which shows the rule each one triggers.",
+        "The licenses of dependencies trigger policy rules of the project. Review them in "
+        "Workbench.",
     ),
     "policy-warning": (
         "License policy warnings",
-        "Components in this scan trigger license policy rules in Workbench. Review them in "
-        "Workbench.",
+        "Licenses in this scan trigger policy rules of the project. Review them in Workbench.",
     ),
     **{
-        f"vulnerability/{label.lower()}": (
-            f"Components with {label} Severity Vulnerabilities",
-            f"Components in this scan whose highest counted vulnerability (after VEX) is "
-            f"{label.lower()} severity. Review them in Workbench's security review.",
+        f"vulnerability/{severity}": (
+            f"Components with {severity} vulnerabilities",
+            f"Components whose worst vulnerability is {severity}, leaving out what VEX rules out. "
+            "Review them in Workbench.",
         )
-        for label in ("Critical", "High", "Medium", "Low")
+        for severity in VULN_SEVERITIES
     },
-    "vulnerability/unscored": (
-        "Components with Unscored Vulnerabilities",
-        "Components in this scan whose counted vulnerabilities have no severity score.",
-    ),
-    "vulnerability/vex-suppressed": (
-        "Vulnerabilities suppressed by VEX",
-        "Vulnerabilities whose VEX state takes them out of the gate, of severities no component "
-        "has counted vulnerabilities in. Informational.",
-    ),
     "component-approval/rejected": (
-        APPROVAL_TITLES["rejected"],
-        "Components rejected for this project in Workbench are part of this scan.",
+        "Component rejected for use in this project",
+        "The scan has a component that is rejected for use in this project. Remove or replace it.",
     ),
     "component-approval/pending": (
-        APPROVAL_TITLES["pending"],
-        "Components of this scan await an approval decision in Workbench.",
+        "Components pending approval",
+        "Components of this scan are waiting for an approval decision. Review them in Workbench.",
     ),
     "component-approval/not-requested": (
-        APPROVAL_TITLES["not_requested"],
-        "Components of this scan have no approval request in Workbench.",
+        "Components without an approval request",
+        "Nobody has requested approval for these components. Request approval in Workbench.",
     ),
     "check-error": (
-        "Gate could not be read",
-        "evaluate-gates could not read one of its checks from Workbench, so its findings are "
-        "missing from this report.",
+        "Gate could not be checked",
+        "Workbench could not be read for one of the gates, so this report does not cover it. "
+        "Re-run the job. If it fails again, check Workbench.",
     ),
 }
 
@@ -156,15 +140,17 @@ def slug(value: str) -> str:
 
 def rule(rule_id: str) -> Rule:
     """
-    The ``Rule`` for an id. Its name is the title of the findings that use it.
+    The ``Rule`` for an id. Its name is also the title of a finding about several things.
     An approval status without its own entry gets a generic one.
     """
     if rule_id in RULE_CATALOGUE:
         name, description = RULE_CATALOGUE[rule_id]
     else:
         status = rule_id.rpartition("/")[2].replace("-", " ")
-        name = f"Components {status} in Workbench"
-        description = f"Components of this scan are {status} for approval in Workbench."
+        name = f"Components {status}"
+        description = (
+            f"The approval status of these components is {status}. Review them in Workbench."
+        )
     return Rule(name=name, description=description, help_url=HELP_URL)
 
 
