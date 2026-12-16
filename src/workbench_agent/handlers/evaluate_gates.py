@@ -125,27 +125,39 @@ def _read_error(error: Exception) -> str:
     return "Workbench returned an error"
 
 
+def _unread_gate(what: str, error: Exception, scan_code: str, fails: bool) -> GateCheck:
+    """A gate whose read failed: it passes only when it cannot fail the job anyway."""
+    print(f"\n⚠️ Warning: Failed to check {what}: {error}")
+    logger.debug("Error checking %s for scan '%s': %s", what, scan_code, error)
+    return GateCheck(
+        passed=not fails,
+        count=0,
+        message=(
+            f"❌ Gate Failed: Unable to verify {what}: {_read_error(error)}"
+            if fails
+            else f"Failed to check {what}"
+        ),
+        errored=True,
+        error=_read_error(error),
+    )
+
+
 def _extract_policy_count(policy_data: Any) -> int:
     """
-    Extract policy warning count from API response, handling different
-    response formats.
+    The policy warning count in the API response, nested in ``data`` or not.
 
-    Args:
-        policy_data: The API response data
-
-    Returns:
-        int: The policy warning count
+    Raises ``ApiError`` when there is none: taking that for zero would pass the gate.
     """
-    if not isinstance(policy_data, dict):
-        logger.warning(f"Unexpected policy warnings data format: {policy_data}")
-        return 0
-
-    # Handle nested data structure
-    if "data" in policy_data and isinstance(policy_data["data"], dict):
-        return int(policy_data["data"].get("policy_warnings_total") or 0)
-
-    # Handle flat structure with fallback
-    return int(policy_data.get("policy_warnings_total", policy_data.get("total")) or 0)
+    data = policy_data
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        data = data["data"]
+    if isinstance(data, dict):
+        total = data.get("policy_warnings_total", data.get("total"))
+        try:
+            return int(total)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            pass
+    raise ApiError("Workbench did not return a policy warning count")
 
 
 def _policy_sources(policy_data: Any) -> Optional[Dict[str, int]]:
@@ -218,133 +230,56 @@ def _vex_note(suppressed: List[Dict[str, Any]]) -> str:
 def _check_pending_files_gate(
     client: "WorkbenchClient", scan_code: str, params: "argparse.Namespace"
 ) -> GateCheck:
-    """
-    Check the pending files gate.
-
-    Args:
-        client: The Workbench API client
-        scan_code: The scan identifier
-        params: Command line parameters
-
-    Returns:
-        GateCheck: The result of the pending files check
-    """
+    """Check the pending files gate."""
     print("\nChecking for pending files...")
-    pending_files = {}
-    count = 0
-    errored = False
-    error = ""
-
     try:
         pending_files = client.identification.get_pending_files(scan_code)
-        count = len(pending_files)
     except (ApiError, NetworkError) as e:
-        errored = True
-        error = _read_error(e)
-        print(f"\n⚠️ Warning: Failed to check for pending files: {e}")
-        logger.warning(f"Error checking pending files for scan '{scan_code}': {e}")
+        return _unread_gate("for pending files", e, scan_code, bool(params.fail_on_pending))
 
-        if params.fail_on_pending:
-            return GateCheck(
-                passed=False,
-                count=0,
-                message=(
-                    "❌ Gate Failed: Unable to verify pending files " "status due to API error"
-                ),
-                errored=True,
-                error=_read_error(e),
-            )
-
-    # Determine gate result
-    paths = sorted(str(p) for p in pending_files.values() if p)
-    if count > 0:
-        print(f"\n⚠️ Warning: {count} files with " f"pending identifications.")
-        if params.fail_on_pending:
-            return GateCheck(
-                passed=False,
-                count=count,
-                message=(f"❌ Gate Failed: {count} files with " f"pending identifications."),
-                items=paths,
-            )
-        else:
-            print("\nNote: Gate is not set to fail " "(--fail-on-pending not specified).")
-            return GateCheck(
-                passed=True,
-                count=count,
-                message=f"Found {count} pending files",
-                items=paths,
-            )
-    else:
+    count = len(pending_files)
+    if count == 0:
         print("\n✅ No pending files found - all files have been identified.")
+        return GateCheck(passed=True, count=0, message="No pending files found")
+
+    paths = sorted(str(p) for p in pending_files.values() if p)
+    found = f"{count} {'file' if count == 1 else 'files'} with pending identifications"
+    print(f"\n⚠️ Warning: {found}.")
+    if params.fail_on_pending:
         return GateCheck(
-            passed=True, count=0, message="No pending files found", errored=errored, error=error
+            passed=False, count=count, message=f"❌ Gate Failed: {found}.", items=paths
         )
+    print("\nNote: Gate is not set to fail (--fail-on-pending not specified).")
+    return GateCheck(passed=True, count=count, message=f"Found {found}", items=paths)
 
 
 def _check_policy_warnings_gate(
     client: "WorkbenchClient", scan_code: str, params: "argparse.Namespace"
 ) -> GateCheck:
-    """
-    Check the policy warnings gate.
-
-    Args:
-        client: The Workbench API client
-        scan_code: The scan identifier
-        params: Command line parameters
-
-    Returns:
-        GateCheck: The result of the policy warnings check
-    """
+    """Check the policy warnings gate."""
     print("\nChecking for license policy warnings...")
-
     try:
         policy_data = client.policy.get_policy_warnings(scan_code)
         count = _extract_policy_count(policy_data)
-        by_source = _policy_sources(policy_data)
-
-        if count > 0:
-            print(f"\n⚠️ Warning: Found {count} license policy warnings.")
-            if params.fail_on_policy:
-                return GateCheck(
-                    passed=False,
-                    count=count,
-                    message=f"❌ Gate Failed: Found {count} policy warnings.",
-                    by_source=by_source,
-                )
-            else:
-                print("Note: Gate is not set to fail " "(--fail-on-policy not specified).")
-                return GateCheck(
-                    passed=True,
-                    count=count,
-                    message=f"Found {count} policy warnings",
-                    by_source=by_source,
-                )
-        else:
-            print("\n✅ No policy warnings found.")
-            return GateCheck(passed=True, count=0, message="No policy warnings found")
-
     except (ApiError, NetworkError) as e:
-        print(f"\n⚠️ Warning: Failed to check for policy warnings: {e}")
-        logger.warning(f"Error checking policy warnings for scan '{scan_code}': {e}")
+        return _unread_gate("for policy warnings", e, scan_code, bool(params.fail_on_policy))
 
-        if params.fail_on_policy:
-            return GateCheck(
-                passed=False,
-                count=0,
-                message=(
-                    "❌ Gate Failed: Unable to verify policy warnings " "status due to API error"
-                ),
-                errored=True,
-                error=_read_error(e),
-            )
-        else:
-            return GateCheck(
-                passed=True,
-                count=0,
-                message="Policy check failed",
-                errored=True,
-                error=_read_error(e),
-            )
+    if count == 0:
+        print("\n✅ No policy warnings found.")
+        return GateCheck(passed=True, count=0, message="No policy warnings found")
+
+    by_source = _policy_sources(policy_data)
+    found = f"{count} license policy {'warning' if count == 1 else 'warnings'}"
+    print(f"\n⚠️ Warning: Found {found}.")
+    if params.fail_on_policy:
+        return GateCheck(
+            passed=False,
+            count=count,
+            message=f"❌ Gate Failed: Found {found}.",
+            by_source=by_source,
+        )
+    print("\nNote: Gate is not set to fail (--fail-on-policy not specified).")
+    return GateCheck(passed=True, count=count, message=f"Found {found}", by_source=by_source)
 
 
 def _count_by_severity(vulnerabilities: List[Dict[str, Any]]) -> Dict[str, int]:
@@ -378,23 +313,7 @@ def _check_vulnerabilities_gate(
     try:
         vulnerabilities = client.vulnerability.list_scan_vulnerabilities(scan_code)
     except (ApiError, NetworkError) as e:
-        print(f"\n⚠️ Warning: Failed to check for vulnerabilities: {e}")
-        logger.warning(f"Error checking vulnerabilities for scan '{scan_code}': {e}")
-        if threshold:
-            return GateCheck(
-                passed=False,
-                count=0,
-                message="❌ Gate Failed: Unable to verify vulnerabilities status due to API error",
-                errored=True,
-                error=_read_error(e),
-            )
-        return GateCheck(
-            passed=True,
-            count=0,
-            message="Vulnerability check failed",
-            errored=True,
-            error=_read_error(e),
-        )
+        return _unread_gate("for vulnerabilities", e, scan_code, bool(threshold))
 
     suppressed_rows: List[Dict[str, Any]] = []
     if not getattr(params, "ignore_vex", False):
@@ -539,23 +458,7 @@ def _check_approvals_gate(
     try:
         scan_approvals = approvals.get_scan_approvals(project_code, scan_code)
     except (ApiError, NetworkError) as e:
-        print(f"\n⚠️ Warning: Failed to check component approvals: {e}")
-        logger.debug(f"Error checking component approvals for scan '{scan_code}': {e}")
-        if fail_on:
-            return GateCheck(
-                passed=False,
-                count=0,
-                message="❌ Gate Failed: Unable to verify component approvals due to API error",
-                errored=True,
-                error=_read_error(e),
-            )
-        return GateCheck(
-            passed=True,
-            count=0,
-            message="Component approvals check failed",
-            errored=True,
-            error=_read_error(e),
-        )
+        return _unread_gate("component approvals", e, scan_code, bool(fail_on))
 
     if scan_approvals.missing_ids:
         print(
@@ -807,6 +710,15 @@ def _annotate(
     run_annotator(gate_results, annotator, mode, path, os.environ)
 
 
+def _outcome(gate: GateCheck) -> str:
+    return "✅ PASSED" if gate.passed else "❌ FAILED"
+
+
+def _icon(gate: GateCheck) -> str:
+    """For a gate that cannot fail the job: whether there is anything to look at."""
+    return "⚠️" if gate.errored or gate.count else "✅"
+
+
 def _print_gate_summary(params: "argparse.Namespace", results: GateChecks) -> None:
     """
     Print the final gate evaluation summary.
@@ -819,34 +731,34 @@ def _print_gate_summary(params: "argparse.Namespace", results: GateChecks) -> No
     print("\nGate Evaluation Summary:")
     print("=" * 50)
 
+    pending, policy = results.pending_files, results.policy_warnings
+    vulns = results.vulnerabilities
+    unread = "check failed"
+
     # Pending files summary
     if params.fail_on_pending:
-        status = "✅ PASSED" if results.pending_files.passed else "❌ FAILED"
-        print(f"Pending Files Gate: {status} " f"({results.pending_files.count} pending files)")
+        detail = unread if pending.errored else f"{pending.count} pending files"
+        print(f"Pending Files Gate: {_outcome(pending)} ({detail})")
     else:
-        icon = "✅" if results.pending_files.count == 0 else "⚠️"
-        print(f"Pending Files: {results.pending_files.count} files {icon}")
+        detail = unread if pending.errored else f"{pending.count} files"
+        print(f"Pending Files: {detail} {_icon(pending)}")
 
     # Policy warnings summary
+    detail = unread if policy.errored else f"{policy.count} warnings"
     if params.fail_on_policy:
-        status = "✅ PASSED" if results.policy_warnings.passed else "❌ FAILED"
-        print(f"Policy Warnings Gate: {status} " f"({results.policy_warnings.count} warnings)")
+        print(f"Policy Warnings Gate: {_outcome(policy)} ({detail})")
     else:
-        icon = "✅" if results.policy_warnings.count == 0 else "⚠️"
-        print(f"Policy Warnings: {results.policy_warnings.count} " f"warnings {icon}")
+        print(f"Policy Warnings: {detail} {_icon(policy)}")
 
     # Vulnerabilities summary
-    vulns = results.vulnerabilities
     vex = f", {vulns.suppressed} suppressed by VEX" if vulns.suppressed else ""
     if params.fail_on_vuln_severity:
-        status = "✅ PASSED" if vulns.passed else "❌ FAILED"
-        print(
-            f"Vulnerability Gate: {status} "
-            f"(Threshold: {params.fail_on_vuln_severity.upper()}; {vulns.count} counted{vex})"
-        )
+        detail = unread if vulns.errored else f"{vulns.count} counted{vex}"
+        threshold = params.fail_on_vuln_severity.upper()
+        print(f"Vulnerability Gate: {_outcome(vulns)} (Threshold: {threshold}; {detail})")
     else:
-        icon = "✅" if vulns.count == 0 else "⚠️"
-        print(f"Vulnerabilities: {vulns.count}{vex} {icon}")
+        detail = unread if vulns.errored else f"{vulns.count}{vex}"
+        print(f"Vulnerabilities: {detail} {_icon(vulns)}")
 
     # Component approvals summary
     approvals = results.approvals
@@ -858,12 +770,12 @@ def _print_gate_summary(params: "argparse.Namespace", results: GateChecks) -> No
     if approvals.unsupported:
         detail = f"requires Workbench {MIN_APPROVALS_VERSION}+"
     elif approvals.errored:
-        detail = "check failed"
+        detail = unread
     else:
         detail = breakdown or _components(approvals.count)
     if fail_on:
-        status = "✅ PASSED" if approvals.passed else "❌ FAILED"
-        print(f"Component Approvals Gate: {status} (Fail on: {', '.join(fail_on)}; {detail})")
+        statuses = ", ".join(fail_on)
+        print(f"Component Approvals Gate: {_outcome(approvals)} (Fail on: {statuses}; {detail})")
     else:
         unapproved = sum(n for s, n in by_status.items() if s != "approved")
         icon = (
@@ -919,7 +831,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     try:
         evaluate_gates_pre_flight_check(client, scan_code, params)
     except (ProcessError, ProcessTimeoutError, ApiError, NetworkError) as e:
-        print(f"\n❌ Gate Evaluation Failed: Could not verify scan " f"completion: {e}")
+        print(f"\n❌ Gate Evaluation Failed: Could not verify scan completion: {e}")
         return False
 
     # Generate all Workbench links once for use throughout the handler

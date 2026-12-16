@@ -1016,17 +1016,33 @@ def test_check_status_api_error_generic(mock_send, scans_client):
 
 
 @patch.object(BaseAPI, "_send_request")
-def test_get_pending_files_status1_no_data(mock_send, scans_client):
-    mock_send.return_value = {"status": "1"}
-    files = scans_client.get_pending_files("scan1")
-    assert files == {}
+def test_get_pending_files_without_any(mock_send, scans_client):
+    mock_send.return_value = {"status": "1", "data": []}
+    assert scans_client.get_pending_files("scan1") == {}
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"status": "1"},
+        {"status": "1", "data": "oops"},
+        {"status": "1", "data": ["a.c"]},
+        {"status": "0", "error": "something", "data": []},
+    ],
+)
+@patch.object(BaseAPI, "_send_request")
+def test_get_pending_files_never_takes_an_error_for_none(mock_send, scans_client, response):
+    """An empty result would let the pending files gate pass."""
+    mock_send.return_value = response
+    with pytest.raises(ApiError):
+        scans_client.get_pending_files("scan1")
 
 
 @patch.object(BaseAPI, "_send_request")
-def test_get_pending_files_status0_returns_empty(mock_send, scans_client):
-    mock_send.return_value = {"status": "0", "error": "something"}
-    files = scans_client.get_pending_files("scan1")
-    assert files == {}
+def test_get_pending_files_scan_not_found(mock_send, scans_client):
+    mock_send.return_value = {"status": "0", "error": "Classes.TableRepository.row_not_found"}
+    with pytest.raises(ScanNotFoundError):
+        scans_client.get_pending_files("scan1")
 
 
 @patch.object(BaseAPI, "_send_request")

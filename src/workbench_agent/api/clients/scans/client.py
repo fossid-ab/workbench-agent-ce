@@ -538,7 +538,8 @@ class ScansClient:
             Dict[str, str]: Maps scan file id (str) to relative file path (str)
 
         Raises:
-            ApiError: If there are API issues
+            ApiError: If there are API issues, or the response is not a list of files
+            ScanNotFoundError: If the scan doesn't exist
             NetworkError: If there are network issues
         """
         logger.debug(f"Fetching files with Pending IDs for scan '{scan_code}'...")
@@ -549,26 +550,17 @@ class ScansClient:
         }
         response = self._api._send_request(payload)
 
-        if response.get("status") == "1" and "data" in response:
-            data = response["data"]
-            if isinstance(data, dict):
-                logger.debug(f"The scan {scan_code} has {len(data)} files pending ID.")
-                return data
-            elif isinstance(data, list) and not data:
-                logger.info(f"Pending files API returned empty list for scan '{scan_code}'.")
-                return {}
-            else:
-                logger.warning(f"Pending files API returned unexpected data type: {type(data)}")
-                return {}
-        elif response.get("status") == "1":
-            logger.info(
-                f"Pending files API returned success but no 'data' key for scan '{scan_code}'."
-            )
-            return {}
-        else:
-            error_msg = response.get("error", f"Unexpected response: {response}")
-            logger.error(f"Failed to get pending files for scan '{scan_code}': {error_msg}")
-            return {}
+        data = response.get("data")
+        if response.get("status") == "1" and (isinstance(data, dict) or data == []):
+            logger.debug(f"The scan {scan_code} has {len(data)} files pending ID.")
+            return dict(data)
+        # Never an empty result: to its caller that means every file is identified.
+        error_msg = response.get("error") or "unexpected response"
+        if helpers.is_scan_not_found(error_msg):
+            helpers.raise_scan_not_found(scan_code)
+        raise ApiError(
+            f"Error getting pending files for '{scan_code}': {error_msg}", details=response
+        )
 
     def get_policy_warnings_counter(self, scan_code: str) -> Dict[str, Any]:
         """

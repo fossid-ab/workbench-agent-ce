@@ -24,6 +24,8 @@ TOOL_NAME = "FossID Workbench Agent"
 TOOL_URI = "https://github.com/fossid-ab/workbench-agent-ce"
 #: The partial fingerprint key that carries ``Finding.id``.
 FINGERPRINT_KEY = "fossidFindingId/v1"
+#: GitHub rejects a file with more results than this in one run.
+MAX_RESULTS = 25_000
 
 
 def level(finding: Finding) -> str:
@@ -34,8 +36,14 @@ def level(finding: Finding) -> str:
 
 
 def located(results: GateResults) -> List[Finding]:
-    """The findings SARIF can hold: those with a file."""
-    return [f for f in results.findings if f.location]
+    """What goes into the SARIF: the first ``MAX_RESULTS`` with a file, riskiest first."""
+    return [f for f in results.findings if f.location][:MAX_RESULTS]
+
+
+def left_out_note(results: GateResults) -> str:
+    """How many findings with a file did not fit; empty when all did."""
+    over = sum(1 for f in results.findings if f.location) - len(located(results))
+    return f"{over:,} more left out, over the SARIF limit" if over else ""
 
 
 def _result(finding: Finding, rule_index: int) -> Dict[str, Any]:
@@ -107,4 +115,4 @@ def to_sarif(results: GateResults) -> Dict[str, Any]:
     }
 
 
-__all__ = ["DEFAULT_PATH", "FINGERPRINT_KEY", "level", "located", "to_sarif"]
+__all__ = ["DEFAULT_PATH", "FINGERPRINT_KEY", "left_out_note", "level", "located", "to_sarif"]

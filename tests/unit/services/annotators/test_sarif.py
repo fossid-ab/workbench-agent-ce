@@ -108,3 +108,12 @@ def test_no_located_findings_is_an_empty_run():
     log = sarif.to_sarif(_results([_finding("vulnerability/high", gate="vulnerabilities")]))
     assert log["runs"][0]["results"] == []
     assert log["runs"][0]["tool"]["driver"]["rules"] == []
+
+
+def test_results_stay_under_githubs_limit(monkeypatch):
+    """GitHub rejects the whole file when it has more."""
+    monkeypatch.setattr(sarif, "MAX_RESULTS", 2)
+    results = _results([_finding("r", Location(f"{i}.c")) for i in range(5)])
+    assert len(sarif.to_sarif(results)["runs"][0]["results"]) == 2
+    assert sarif.left_out_note(results) == "3 more left out, over the SARIF limit"
+    assert sarif.left_out_note(_results([])) == ""
