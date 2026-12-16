@@ -179,6 +179,7 @@ def test_send_request_timeouts_sent(api_base_inst, mock_session, timeout, expect
         ("scans", "update", {"git_repo_url": "https://example.com/r.git"}, GIT_TIMEOUT),
         ("scans", "download_content_from_git", {}, GIT_TIMEOUT),
         ("scans", "get_results", {}, LONG_TIMEOUT),
+        ("scans", "get_files_under_policy_rule", {}, LONG_TIMEOUT),
         ("download", "download_report", {}, LONG_TIMEOUT),
     ],
 )

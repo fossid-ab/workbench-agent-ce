@@ -141,7 +141,7 @@ The gate's summary SHALL be `4 files have matches to review.` A finding's summar
 - **THEN** its summary is `This file has matches.`
 
 ### Requirement: Policy messages
-The gate's summary SHALL be `6 files and 27 dependencies have policy warnings.`, naming only sources with warnings. A file's summary SHALL be `This file has a policy warning for <license or category>.` The dependencies' summary SHALL be `27 dependencies have policy warnings: <names>.`, without the names when they could not be listed.
+The gate's summary SHALL be `6 files and 27 dependencies have policy warnings.`, naming only sources with warnings. A file's summary SHALL be `This file has a policy warning for <license>.`, or `... for <category> licenses.` for a category rule, naming every rule it triggers. The dependencies' summary SHALL be `27 dependencies have policy warnings: <names>.`, without the names when they could not be listed.
 
 #### Scenario: Dependencies
 - **WHEN** 27 dependencies have policy warnings and can be listed

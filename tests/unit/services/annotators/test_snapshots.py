@@ -22,13 +22,19 @@ from workbench_agent.services.gate_results import (
     TopMatches,
     build_summary,
 )
-from workbench_agent.services.gate_results.lookups import MatchLookup
+from workbench_agent.services.gate_results.lookups import (
+    MatchLookup,
+    PolicyDependency,
+    PolicyFile,
+    PolicyLists,
+)
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
     GATE_POLICY,
     GATE_VULNERABILITIES,
     GATES,
+    PolicyRule,
     Target,
     TopMatch,
 )
@@ -92,6 +98,21 @@ MATCHES = TopMatches(
         ),
     },
     looked_up=3,
+)
+
+
+STRONG_COPYLEFT = PolicyRule(category="STRONG_COPYLEFT")
+POLICY_LISTS = PolicyLists(
+    files=[PolicyFile("src/editor.js", [STRONG_COPYLEFT])],
+    dependencies=[
+        PolicyDependency(
+            "ghostscript",
+            "10.0.0",
+            "AGPL-3.0-only",
+            [PolicyRule(license="AGPL-3.0-only"), STRONG_COPYLEFT],
+        ),
+        PolicyDependency("readline", "8.2", "GPL-3.0-only", [STRONG_COPYLEFT]),
+    ],
 )
 
 
@@ -173,7 +194,12 @@ CASES = {
 def _results(case, mode):
     reads, options, links = CASES[case]
     build = build_gate_results if mode == MODE_DETAILED else build_summary
-    details = {"options": options, "top_matches": MATCHES, "source_root": "/repo"}
+    details = {
+        "options": options,
+        "top_matches": MATCHES,
+        "policy_lists": POLICY_LISTS,
+        "source_root": "/repo",
+    }
     results = build(
         reads=reads,
         project=Target(name="Proj", code="PROJ", id=7),

@@ -159,6 +159,16 @@ class Finding:
     details: Dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class PolicyRule:
+    """What a license policy rule is about: one license, or a category of them."""
+
+    #: Such as ``GPL-2.0-only``; empty for a category rule.
+    license: str = ""
+    #: Such as ``STRONG_COPYLEFT``; empty for a license rule.
+    category: str = ""
+
+
 @dataclass
 class GatePart:
     """A part of a gate that is annotated on its own: a source of policy warnings."""

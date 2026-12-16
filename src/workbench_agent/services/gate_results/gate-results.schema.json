@@ -527,28 +527,110 @@
       }
     },
     "details_policy": {
-      "description": "One finding per source with warnings; which rule each item triggers is shown in Workbench.",
-      "type": "object",
-      "required": [
-        "source",
-        "count"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "source": {
-          "description": "files: identified files (rule policy-warning/files); dependencies: dependencies (policy-warning/dependencies); all: the gate's total, when Workbench does not split it (policy-warning).",
-          "enum": [
-            "files",
-            "dependencies",
-            "all"
-          ]
+      "oneOf": [
+        {
+          "description": "One identified file (rule policy-warning/files), which location gives.",
+          "type": "object",
+          "required": [
+            "source",
+            "rules"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "files"
+            },
+            "rules": {
+              "description": "The policy rules it triggers.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/policy_rule"
+              }
+            },
+            "workbench_path": {
+              "description": "Workbench's own path, when location.path was made repository-relative (blind scans).",
+              "type": "string"
+            }
+          }
         },
-        "count": {
-          "description": "Identified files or dependencies with policy warnings, or the total warnings for all.",
-          "type": "integer",
-          "minimum": 0
+        {
+          "description": "All dependencies with policy warnings (rule policy-warning/dependencies).",
+          "type": "object",
+          "required": [
+            "source",
+            "count",
+            "dependencies"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "dependencies"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "dependencies": {
+              "description": "Sorted by name and version.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "version",
+                  "license",
+                  "rules"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "license": {
+                    "description": "Its license in Workbench; empty when unknown.",
+                    "type": "string"
+                  },
+                  "rules": {
+                    "description": "The policy rules it triggers.",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/policy_rule"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "How many, for a source that could not be listed, or the total when Workbench does not count the sources apart (all, rule policy-warning).",
+          "type": "object",
+          "required": [
+            "source",
+            "count"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "enum": [
+                "files",
+                "dependencies",
+                "all"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
-      }
+      ]
     },
     "details_vulnerability": {
       "description": "A severity group: the components whose highest counted CVE has this severity.",
@@ -834,13 +916,37 @@
           },
           "then": {
             "properties": {
-              "location": {
-                "type": "null"
-              },
               "details": {
                 "$ref": "#/$defs/details_policy"
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "details": {
+                      "required": [
+                        "rules"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "location": {
+                      "$ref": "#/$defs/location"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "location": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            ]
           }
         },
         {
@@ -938,6 +1044,25 @@
       ],
       "minimum": 0,
       "maximum": 10
+    },
+    "policy_rule": {
+      "type": "object",
+      "description": "What a license policy rule is about: one license or a category, the other empty.",
+      "required": [
+        "license",
+        "category"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "license": {
+          "description": "e.g. GPL-2.0-only",
+          "type": "string"
+        },
+        "category": {
+          "description": "e.g. STRONG_COPYLEFT",
+          "type": "string"
+        }
+      }
     }
   }
 }

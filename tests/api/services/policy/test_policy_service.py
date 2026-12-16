@@ -90,6 +90,16 @@ def test_get_scan_policy_warnings_info_all():
     scans.get_policy_warnings_info.assert_called_once_with("SCAN1", warning_type="all")
 
 
+def test_get_files_under_policy_rule():
+    scans = MagicMock()
+    scans.get_files_under_policy_rule.return_value = [{"local_path": "src/a.c"}]
+
+    files = _policy_service(scans=scans).get_files_under_policy_rule("SCAN1", 13)
+
+    assert files == [{"local_path": "src/a.c"}]
+    scans.get_files_under_policy_rule.assert_called_once_with("SCAN1", 13)
+
+
 def test_get_project_identification_policy_warnings():
     scans = MagicMock()
     projects = MagicMock()

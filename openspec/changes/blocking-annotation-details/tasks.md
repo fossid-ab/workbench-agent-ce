@@ -28,9 +28,9 @@
 
 ## 4. Policy details
 
-- [ ] 4.1 `get_files_under_policy_rule` in the scans client and `PolicyService`, with its long-timeout entry, schema notes, unit tests and a live test
-- [ ] 4.2 Policy files and dependencies in `lookups.py`, checked against the gate's counts, with the fallback
-- [ ] 4.3 Findings per file and for dependencies, listing the rules; tests for a file under two rules, a mismatch and a failed call
+- [x] 4.1 `get_files_under_policy_rule` in the scans client and `PolicyService`, with its long-timeout entry, schema notes, unit tests and a live test
+- [x] 4.2 Policy files and dependencies in `lookups.py`, checked against the gate's counts, with the fallback
+- [x] 4.3 Findings per file and for dependencies, listing the rules; tests for a file under two rules, a mismatch and a failed call
 
 ## 5. Messages
 

@@ -3,10 +3,11 @@
 """
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
 
-The gates' own reads come in as ``GateRead`` values and the top KB matches, when
-looked up, as ``TopMatches``. There are two steps: ``build_summary`` describes every
-gate from its read, and ``add_details`` adds the findings that fail the job. Each gate's words and
-findings come from its module in ``gates``. Nothing here calls Workbench.
+The gates' own reads come in as ``GateRead`` values, and what was looked up as
+``TopMatches`` and ``PolicyLists``. There are two steps: ``build_summary`` describes
+every gate from its read, and ``add_details`` adds the findings that fail the job.
+Each gate's words and findings come from its module in ``gates``. Nothing here
+calls Workbench.
 """
 
 from dataclasses import replace
@@ -23,7 +24,7 @@ from workbench_agent.services.gate_results.gates.common import (
     workbench_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.lookups import TopMatches
+from workbench_agent.services.gate_results.lookups import PolicyLists, TopMatches
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -53,6 +54,7 @@ def _gate_findings(
     read: GateRead,
     options: GateOptions,
     matches: TopMatches,
+    policy_lists: PolicyLists,
     workbench_links: Any,
     source_root: Optional[str],
 ) -> List[Finding]:
@@ -63,6 +65,8 @@ def _gate_findings(
         return []
     if gate == GATE_PENDING:
         return pending.build_findings(read, options, workbench_links, matches, source_root)
+    if gate == GATE_POLICY:
+        return policy.build_findings(read, options, workbench_links, policy_lists, source_root)
     return GATE_MODULES[gate].build_findings(read, options, workbench_links)
 
 
@@ -126,6 +130,7 @@ def add_details(
     reads: Dict[str, GateRead],
     options: GateOptions,
     top_matches: Optional[TopMatches] = None,
+    policy_lists: Optional[PolicyLists] = None,
     workbench_links: Any = None,
     source_root: Optional[str] = None,
 ) -> GateResults:
@@ -133,8 +138,9 @@ def add_details(
     A copy of ``results`` with the findings: what fails the job under ``options``,
     and nothing else. The summaries stay as they are.
 
-    ``top_matches`` (see ``lookups``) adds each pending file's best KB match;
-    without it, the gates' own reads are all that is used.
+    From ``lookups``: ``top_matches`` adds each pending file's best KB match, and
+    ``policy_lists`` names what has policy warnings. Without them, the gates' own
+    reads are all that is used.
     ``source_root`` (default: the working directory) is the checkout that file
     paths are made relative to.
     """
@@ -142,7 +148,13 @@ def add_details(
     findings: List[Finding] = []
     for gate in GATES:
         findings += _gate_findings(
-            gate, reads[gate], options, matches, workbench_links, source_root
+            gate,
+            reads[gate],
+            options,
+            matches,
+            policy_lists or PolicyLists(),
+            workbench_links,
+            source_root,
         )
     gates = dict(results.gates)
     if reads[GATE_PENDING].status == STATUS_OK:

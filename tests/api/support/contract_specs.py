@@ -195,6 +195,10 @@ CONTRACTS: Dict[str, Dict[str, Any]] = {
         "data_shape": "dict",
         "required_keys": {"policy_warnings_list"},
     },
+    "scans.get_files_under_policy_rule": {
+        "data_shape": "list",
+        "item_required_keys": {"local_path", "identification_id", "is_distributed"},
+    },
     "scans.create": {
         "data_shape": "dict",
         "required_keys": {"scan_id"},

@@ -26,7 +26,7 @@ Annotations (github): 5 annotations, written to <folder>/github-summary.md
 ::error title=FossID%3A Vulnerabilities gate failed::3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.
 ::error title=FossID%3A Component approvals gate failed::4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.
 
-Annotations (github): 5 annotations, written to <folder>/github-detailed; 3 findings with a file in the SARIF
+Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 findings with a file in the SARIF
 
 ===== github detailed: job summary =====
 ## FossID gate results
@@ -47,8 +47,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 3 find
 | critical | **Components with Critical Severity Vulnerabilities**<br>1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX. | Whole scan |  |
 | high | **Pending identification: src/gpl.c**<br>src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only). | `src/gpl.c` line 1 |  |
 | high | **Components rejected in Workbench are found in this scan**<br>1 component is rejected in Workbench: openssl 1.0. | Whole scan |  |
-| medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings. | Whole scan |  |
-| medium | **Identified files with policy warnings**<br>1 identified file has policy warnings. | Whole scan |  |
+| medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2. | Whole scan |  |
+| medium | **Policy warning: src/editor.js**<br>This file has a policy warning for strong copyleft licenses. | `src/editor.js` line 1 |  |
 | low | **Pending identification: src/none.c**<br>src/none.c needs identification. | `src/none.c` line 1 |  |
 | low | **Pending identification: src/snippet.c**<br>src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8. | `src/snippet.c` line 2–3 |  |
 | low | **Components without an approval request in Workbench**<br>1 component has no approval request: curl 1.0. | Whole scan |  |
@@ -104,6 +104,26 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 3 find
                   "pending-identification"
                 ]
               }
+            },
+            {
+              "id": "policy-warning/files",
+              "name": "Identified files with policy warnings",
+              "shortDescription": {
+                "text": "Identified files with policy warnings"
+              },
+              "fullDescription": {
+                "text": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers."
+              },
+              "help": {
+                "text": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers."
+              },
+              "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
+              "properties": {
+                "tags": [
+                  "fossid",
+                  "policy-warning"
+                ]
+              }
             }
           ]
         }
@@ -137,6 +157,37 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 3 find
             "gate": "pending_files",
             "kind": "pending_identification",
             "risk": "high",
+            "blocking": true
+          }
+        },
+        {
+          "ruleId": "policy-warning/files",
+          "ruleIndex": 2,
+          "level": "error",
+          "message": {
+            "text": "This file has a policy warning for strong copyleft licenses.",
+            "markdown": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/editor.js",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3"
+          },
+          "properties": {
+            "gate": "policy_warnings",
+            "kind": "policy_warning",
+            "risk": "medium",
             "blocking": true
           }
         },
@@ -311,7 +362,7 @@ Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
 ]
 
 ===== gitlab detailed: console =====
-Annotations (gitlab): 11 annotations, written to <folder>/gitlab-detailed
+Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
 
 ===== gitlab detailed: file =====
 [
@@ -462,6 +513,44 @@ Annotations (gitlab): 11 annotations, written to <folder>/gitlab-detailed
     "fingerprint": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
     "location": {
       "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warning",
+    "description": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.",
+    "content": {
+      "body": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses\n\n**What to do**: review them in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warning",
+    "description": "This file has a policy warning for strong copyleft licenses.",
+    "content": {
+      "body": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench."
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "blocker",
+    "fingerprint": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
+    "location": {
+      "path": "src/editor.js",
       "lines": {
         "begin": 1
       }
@@ -894,41 +983,78 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       }
     },
     {
-      "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+      "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
       "kind": "policy_warning",
       "gate": "policy_warnings",
       "rule_id": "policy-warning/dependencies",
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings.",
-      "message": "2 dependencies have policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.",
+      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.",
+      "message": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses\n\n**What to do**: review them in Workbench.",
       "location": null,
       "component": null,
       "license": null,
       "links": [],
       "details": {
         "source": "dependencies",
-        "count": 2
+        "count": 2,
+        "dependencies": [
+          {
+            "name": "ghostscript",
+            "version": "10.0.0",
+            "license": "AGPL-3.0-only",
+            "rules": [
+              {
+                "license": "AGPL-3.0-only",
+                "category": ""
+              },
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          },
+          {
+            "name": "readline",
+            "version": "8.2",
+            "license": "GPL-3.0-only",
+            "rules": [
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+      "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
       "kind": "policy_warning",
       "gate": "policy_warnings",
       "rule_id": "policy-warning/files",
       "risk": "medium",
       "blocking": true,
-      "title": "Identified files with policy warnings",
-      "summary": "1 identified file has policy warnings.",
-      "message": "1 identified file has policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.",
-      "location": null,
+      "title": "Policy warning: src/editor.js",
+      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "message": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench.",
+      "location": {
+        "path": "src/editor.js",
+        "begin_line": 1,
+        "end_line": null
+      },
       "component": null,
       "license": null,
       "links": [],
       "details": {
         "source": "files",
-        "count": 1
+        "rules": [
+          {
+            "license": "",
+            "category": "STRONG_COPYLEFT"
+          }
+        ]
       }
     },
     {
@@ -1069,7 +1195,7 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
 }
 
 ===== sarif detailed: console =====
-Annotations (sarif): 3 annotations, written to <folder>/sarif-detailed; 5 without a file left out
+Annotations (sarif): 4 annotations, written to <folder>/sarif-detailed; 4 without a file left out
 
 ===== sarif detailed: file =====
 (same as github detailed: file)

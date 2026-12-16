@@ -279,15 +279,15 @@
       }
     },
     {
-      "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+      "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
       "kind": "policy_warning",
       "gate": "policy_warnings",
       "rule_id": "policy-warning/dependencies",
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings.",
-      "message": "2 dependencies have policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in dependencies](https://workbench.example.com/nui/scans/42/audit/dependencies)",
+      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.",
+      "message": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses\n\n**What to do**: review them in Workbench.\n\n**Workbench**: [Review policy warnings in dependencies](https://workbench.example.com/nui/scans/42/audit/dependencies)",
       "location": null,
       "component": null,
       "license": null,
@@ -299,31 +299,68 @@
       ],
       "details": {
         "source": "dependencies",
-        "count": 2
+        "count": 2,
+        "dependencies": [
+          {
+            "name": "ghostscript",
+            "version": "10.0.0",
+            "license": "AGPL-3.0-only",
+            "rules": [
+              {
+                "license": "AGPL-3.0-only",
+                "category": ""
+              },
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          },
+          {
+            "name": "readline",
+            "version": "8.2",
+            "license": "GPL-3.0-only",
+            "rules": [
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+      "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
       "kind": "policy_warning",
       "gate": "policy_warnings",
       "rule_id": "policy-warning/files",
       "risk": "medium",
       "blocking": true,
-      "title": "Identified files with policy warnings",
-      "summary": "1 identified file has policy warnings.",
-      "message": "1 identified file has policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in identified files](https://workbench.example.com/nui/scans/42/audit/identified)",
-      "location": null,
+      "title": "Policy warning: src/editor.js",
+      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "message": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench.\n\n**Workbench**: [Review this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D)",
+      "location": {
+        "path": "src/editor.js",
+        "begin_line": 1,
+        "end_line": null
+      },
       "component": null,
       "license": null,
       "links": [
         {
-          "url": "https://workbench.example.com/nui/scans/42/audit/identified",
-          "label": "Review policy warnings in identified files"
+          "url": "https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D",
+          "label": "Review this file in Workbench"
         }
       ],
       "details": {
         "source": "files",
-        "count": 1
+        "rules": [
+          {
+            "license": "",
+            "category": "STRONG_COPYLEFT"
+          }
+        ]
       }
     },
     {

@@ -95,6 +95,10 @@
       "data_shape": "dict",
       "required_keys": ["policy_warnings_list"]
     },
+    "scans.get_files_under_policy_rule": {
+      "data_shape": "list",
+      "item_required_keys": ["identification_id", "is_distributed", "local_path"]
+    },
     "projects.list_projects": {
       "data_shape": "list",
       "item_required_keys": ["id", "project_code", "project_name", "created"]

@@ -246,6 +246,73 @@ def test_details_leave_out_gates_that_only_warn(tmp_path, monkeypatch, no_ci, ca
     assert "no details" not in capsys.readouterr().out
 
 
+def _policy_client(dependencies=1):
+    client = _client()
+    client.identification.get_pending_files.return_value = {}
+    client.policy.get_policy_warnings.return_value = {
+        "policy_warnings_total": 1 + dependencies,
+        "identified_files_with_warnings": 1,
+        "dependencies_with_warnings": dependencies,
+    }
+    rules = {
+        "policy_warnings_list": [
+            {"id": 5, "type": "license_category", "license_category": "WEAK_COPYLEFT"}
+        ]
+    }
+    client.policy.get_scan_identification_policy_warnings_info.return_value = rules
+    client.policy.get_scan_dependency_policy_warnings_info.return_value = rules
+    client.policy.get_files_under_policy_rule.return_value = [
+        {"local_path": "src/a.c", "identification_id": 9}
+    ]
+    client.dependencies.list_dependencies.return_value = [
+        {"component_id": 1, "name": "lib", "version": "1.0", "license_category": "WEAK_COPYLEFT"}
+    ]
+    return client
+
+
+def test_policy_details_name_files_and_dependencies(tmp_path, monkeypatch, no_ci, capsys):
+    monkeypatch.chdir(tmp_path)
+    client = _policy_client()
+    handle_evaluate_gates(
+        client, _annotate_params("json", annotation_mode="detailed", fail_on_policy=True)
+    )
+    assert {f["summary"] for f in _findings(tmp_path)} == {
+        "This file has a policy warning for weak copyleft licenses.",
+        "1 dependency has policy warnings: lib 1.0.",
+    }
+    client.policy.get_files_under_policy_rule.assert_called_once_with("SCAN", 5)
+    assert "could not be listed" not in capsys.readouterr().out
+
+
+def test_policy_list_that_does_not_add_up_warns_and_gives_the_count(
+    tmp_path, monkeypatch, no_ci, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    handle_evaluate_gates(
+        _policy_client(dependencies=27),
+        _annotate_params("json", annotation_mode="detailed", fail_on_policy=True),
+    )
+    assert (
+        "Warning: The dependencies with policy warnings could not be listed "
+        "(found 1, but Workbench counts 27); only how many there are is reported."
+    ) in capsys.readouterr().out
+    summaries = {f["summary"] for f in _findings(tmp_path)}
+    assert "27 dependencies have policy warnings." in summaries
+    assert "This file has a policy warning for weak copyleft licenses." in summaries
+
+
+@pytest.mark.parametrize(
+    "mode, fails", [("summary", True), ("detailed", False)], ids=["summary", "only warns"]
+)
+def test_policy_lists_are_read_only_for_details(tmp_path, monkeypatch, no_ci, mode, fails):
+    monkeypatch.chdir(tmp_path)
+    client = _policy_client()
+    params = _annotate_params("json", annotation_mode=mode, fail_on_policy=fails)
+    handle_evaluate_gates(client, params)
+    client.policy.get_scan_identification_policy_warnings_info.assert_not_called()
+    client.dependencies.list_dependencies.assert_not_called()
+
+
 @pytest.mark.parametrize("mode, noted", [("detailed", True), ("summary", False)])
 def test_details_without_fail_on_options_say_so(tmp_path, monkeypatch, no_ci, capsys, mode, noted):
     monkeypatch.chdir(tmp_path)

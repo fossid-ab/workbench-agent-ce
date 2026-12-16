@@ -4,19 +4,17 @@
 The pending files gate: one finding per file, with its top KB match when looked up.
 """
 
-import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
     GateSummary,
-    as_link,
     component_label,
+    file_link,
     page_links,
     plural,
     review_action,
     with_link,
-    workbench_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import TopMatches
@@ -26,25 +24,10 @@ from workbench_agent.services.gate_results.model import (
     Component,
     Finding,
     License,
-    Link,
     Location,
     TopMatch,
 )
 from workbench_agent.services.gate_results.paths import repository_path
-
-logger = logging.getLogger("workbench-agent")
-
-
-def _file_link(workbench_links: Any, path: str) -> Optional[Link]:
-    file_link = getattr(workbench_links, "file", None) if workbench_links else None
-    if callable(file_link):
-        try:
-            link = as_link(file_link(path))
-            if link:
-                return link
-        except Exception as e:
-            logger.debug("Could not build Workbench file link for '%s': %s", path, e)
-    return workbench_link(workbench_links, "pending")
 
 
 def _license_pairs(match: TopMatch) -> List[Tuple[str, str]]:
@@ -115,7 +98,7 @@ def build_findings(
     for workbench_path in sorted({p for p in read.items if p}):
         found = top_matches.by_path.get(workbench_path)
         match = found.top_match if found else None
-        links = [link for link in (_file_link(workbench_links, workbench_path),) if link]
+        links = [link for link in (file_link(workbench_links, workbench_path),) if link]
         path = repository_path(workbench_path, source_root)
         title = f"Pending identification: {path}"
         summary = f"{path} needs identification"

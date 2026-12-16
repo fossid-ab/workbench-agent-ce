@@ -101,6 +101,19 @@ def page_links(workbench_links: Any, name: str) -> List[Link]:
     return [link] if link else []
 
 
+def file_link(workbench_links: Any, path: str) -> Optional[Link]:
+    """A file's page in Workbench; the pending list where Workbench has no page per file."""
+    link_to = getattr(workbench_links, "file", None) if workbench_links else None
+    if callable(link_to):
+        try:
+            link = as_link(link_to(path))
+            if link:
+                return link
+        except Exception as e:
+            logger.debug("Could not build Workbench file link for '%s': %s", path, e)
+    return workbench_link(workbench_links, "pending")
+
+
 def with_link(lines: List[str], links: List[Link]) -> str:
     if links:
         link = links[0]

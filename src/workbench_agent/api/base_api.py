@@ -62,6 +62,7 @@ _LONG_ACTIONS = frozenset(
         ("quick_scan", "scan_one_file"),
         ("scans", "generate_report"),
         ("scans", "get_dependency_analysis_results"),
+        ("scans", "get_files_under_policy_rule"),
         ("scans", "get_folder_metrics"),
         ("scans", "get_pending_files"),
         ("scans", "get_policy_warnings_counter"),

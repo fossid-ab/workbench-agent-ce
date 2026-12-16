@@ -27,9 +27,11 @@ from workbench_agent.services.annotators import (
 from workbench_agent.services.gate_results import (
     GateOptions,
     GateRead,
+    PolicyLists,
     TopMatches,
     add_details,
     build_summary,
+    look_up_policy_lists,
     look_up_top_matches,
     rules,
 )
@@ -702,6 +704,24 @@ def _look_up_matches(
     return matches
 
 
+def _look_up_policy_lists(
+    client: "WorkbenchClient", scan_code: str, policy: GateCheck
+) -> Optional[PolicyLists]:
+    """
+    The files and dependencies with policy warnings, with a warning for a source
+    that could not be listed. Nothing is looked up unless they fail the job.
+    """
+    if policy.passed or policy.errored or not policy.by_source:
+        return None
+    lists = look_up_policy_lists(client, scan_code, policy.by_source)
+    for source, problem in lists.problems.items():
+        print(
+            f"⚠️ Warning: The {source} with policy warnings could not be listed ({problem}); "
+            "only how many there are is reported."
+        )
+    return lists
+
+
 def _annotate(
     client: "WorkbenchClient",
     params: "argparse.Namespace",
@@ -770,6 +790,9 @@ def _annotate(
                 reads=reads,
                 options=options,
                 top_matches=_look_up_matches(client, targets.scan_code, results.pending_files),
+                policy_lists=_look_up_policy_lists(
+                    client, targets.scan_code, results.policy_warnings
+                ),
                 workbench_links=workbench_links,
             )
         except Exception as e:

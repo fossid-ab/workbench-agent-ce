@@ -868,6 +868,35 @@ def test_get_policy_warnings_info_scan_not_found(mock_send, scans_client):
 
 
 @patch.object(BaseAPI, "_send_request")
+def test_get_files_under_policy_rule(mock_send, scans_client):
+    row = {"local_path": "src/a.c", "identification_id": 7}
+    mock_send.return_value = {"status": "1", "data": {"files_list": [row]}}
+
+    assert scans_client.get_files_under_policy_rule("scan1", 12) == [row]
+    assert mock_send.call_args[0][0] == {
+        "group": "scans",
+        "action": "get_files_under_policy_rule",
+        "data": {"scan_code": "scan1", "rule_id": 12},
+    }
+
+
+@pytest.mark.parametrize(
+    "response, error, text",
+    [
+        ({"status": "0", "error": "Scan not found"}, ScanNotFoundError, "'scan1' not found"),
+        ({"status": "0", "error": "Row 12 not found in table"}, ApiError, "policy rule 12"),
+        ({"status": "1", "data": []}, ApiError, "Unexpected data"),
+        ({"status": "1", "data": {"files_list": None}}, ApiError, "Unexpected data"),
+    ],
+)
+@patch.object(BaseAPI, "_send_request")
+def test_get_files_under_policy_rule_errors(mock_send, scans_client, response, error, text):
+    mock_send.return_value = response
+    with pytest.raises(error, match=text):
+        scans_client.get_files_under_policy_rule("scan1", 12)
+
+
+@patch.object(BaseAPI, "_send_request")
 def test_get_scan_information_failure(mock_send_request, scans_client):
     mock_send_request.return_value = {"status": "0", "error": "Not found"}
     with pytest.raises(ApiError, match="Not found"):

@@ -128,17 +128,25 @@ Risk is `high` when the top match's file or component license is copyleft (`STRO
 
 `details` is `{}` for a file that wasn't looked up or has no match.
 
-### `policy_warning`: one per source with warnings
+### `policy_warning`: one per identified file, and one for all dependencies
 
-Whole scan, risk `medium`. `details` is `{source, count}`:
+Risk `medium`. A file's finding is located at line 1 of the file. The dependencies' finding covers
+the whole scan.
 
-| `rule_id` | `source` | `count` | Link |
-|---|---|---|---|
-| `policy-warning/files` | `files` | Identified files with policy warnings | The Identified tab |
-| `policy-warning/dependencies` | `dependencies` | Dependencies with policy warnings | The Dependencies tab |
-| `policy-warning` | `all` | The gate's total, when Workbench does not split it | License review |
+| Finding | `rule_id` | `details` |
+|---|---|---|
+| One identified file | `policy-warning/files` | `{source: "files", rules}`, and `workbench_path` as for pending files |
+| All dependencies | `policy-warning/dependencies` | `{source: "dependencies", count, dependencies}`, each dependency `{name, version, license, rules}` |
+| How many, without a list | either of these, or `policy-warning` | `{source, count}`, whole scan |
 
-Which policy rule each file or dependency triggers is shown in Workbench, not here.
+`rules` says which policy rules are triggered, as `{license, category}`: one of the two is filled,
+for example `GPL-2.0-only` or `STRONG_COPYLEFT`. A file that triggers several is still one finding.
+
+The agent checks each list against the gate's own count. When it does not add up, or cannot be read,
+that source is one finding with its count. So is the total, with `source` `all`, when Workbench does
+not count files and dependencies apart.
+
+A file's fingerprint covers its path. The dependencies' covers the list, as for vulnerabilities.
 
 ### `vulnerability`: one per severity that fails the job
 
