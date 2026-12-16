@@ -82,6 +82,7 @@ def _finding(kind="pending_identification", risk="low", blocking=False, path=Non
         blocking=blocking,
         title=title,
         summary=title,
+        action="Review it in Workbench.",
         message="",
         location=Location(path) if path else None,
     )
@@ -112,7 +113,7 @@ def test_every_catalogue_rule_has_name_description_and_help():
 
 def test_unlisted_approval_status_gets_a_generic_rule():
     rule = rules.rule("component-approval/under-review")
-    assert rule.name == "Components under review in Workbench"
+    assert rule.name == "Components under review"
     assert "under review" in rule.description
 
 

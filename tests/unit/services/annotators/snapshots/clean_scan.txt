@@ -1,0 +1,277 @@
+===== github summary: console =====
+Annotations (github): 0 annotations, written to <folder>/github-summary.md
+
+===== github summary: job summary =====
+## FossID gate results
+
+**✅ Passed** · Scan [Scan](https://wb.example.com/scan)
+
+| Gate | Result | Found | Fails the job | Workbench |
+|---|---|---|---|---|
+| Pending files | ✅ Passed | 0 | Yes | [Review Pending IDs in Workbench](https://wb.example.com/pending) |
+| Policy warnings | ✅ Passed | 0 | Yes | [Review policy warnings in Workbench](https://wb.example.com/policy) |
+| Vulnerabilities | ✅ Passed | 0 | Yes | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| Component approvals | ✅ Passed | 0 | Yes | [Review component approvals in Workbench](https://wb.example.com/components) |
+
+===== github detailed: console =====
+Annotations (github): 0 annotations, written to <folder>/github-detailed; 0 findings with a file in the SARIF
+
+===== github detailed: job summary =====
+(same as github summary: job summary)
+
+===== github detailed: file =====
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "FossID Workbench Agent",
+          "version": "0.0.0",
+          "informationUri": "https://github.com/fossid-ab/workbench-agent-ce",
+          "rules": []
+        }
+      },
+      "results": []
+    }
+  ]
+}
+
+===== gitlab summary: console =====
+Annotations (gitlab): 0 annotations, written to <folder>/gitlab-summary
+
+===== gitlab summary: file =====
+[]
+
+===== gitlab detailed: console =====
+Annotations (gitlab): 0 annotations, written to <folder>/gitlab-detailed
+
+===== gitlab detailed: file =====
+(same as gitlab summary: file)
+
+===== json summary: console =====
+Annotations (json): 0 annotations, written to <folder>/json-summary
+
+===== json summary: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": "https://wb.example.com/project"
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": "https://wb.example.com/scan"
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
+      "top_matches_looked_up": 0,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/policy",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": true,
+  "findings": [],
+  "rules": {}
+}
+
+===== json detailed: console =====
+Annotations (json): 0 annotations, written to <folder>/json-detailed
+
+===== json detailed: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": "https://wb.example.com/project"
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": "https://wb.example.com/scan"
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/policy",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": true,
+  "findings": [],
+  "rules": {}
+}
+
+===== sarif detailed: console =====
+Annotations (sarif): 0 annotations, written to <folder>/sarif-detailed
+
+===== sarif detailed: file =====
+(same as github detailed: file)

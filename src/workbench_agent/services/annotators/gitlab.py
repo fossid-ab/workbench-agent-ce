@@ -10,8 +10,8 @@ target branch's report, matched by ``fingerprint``.
 
 - ``summary`` mode: one entry per gate note (see ``notes``: one per gate, policy
   warnings per source), so at most five, at the repository root.
-- ``detailed`` mode: one entry per finding, at its file and lines; whole-scan
-  findings at the repository root.
+- ``detailed`` mode: also one entry per finding, which is what fails the job, at
+  its file and lines; whole-scan findings at the repository root.
 
 GitLab links an entry only to a repository file, so the Workbench page where it
 is resolved goes into its text. The widget shows ``description`` as plain text,
@@ -26,12 +26,11 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.annotators.notes import Note, gate_notes, link_lines
+from workbench_agent.services.annotators.notes import Note, gate_notes, markdown, plain_text
 from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Finding,
     GateResults,
-    Link,
 )
 from workbench_agent.services.json_output import write_json
 
@@ -57,11 +56,6 @@ def severity(blocking: bool, risk: str) -> str:
     return SEVERITY_BY_RISK.get(risk, "info")
 
 
-def _description(summary: str, links: List[Link]) -> str:
-    """The plain-text summary, then the first Workbench link's URL."""
-    return f"{summary} {links[0].url}" if links else summary
-
-
 def _root() -> Dict[str, Any]:
     return {"path": ROOT_PATH, "lines": {"begin": 1}}
 
@@ -77,13 +71,17 @@ def _location(finding: Finding) -> Dict[str, Any]:
 
 
 def _entry(
-    source: Union[Finding, Note], check: str, body: str, location: Dict[str, Any]
+    source: Union[Finding, Note],
+    check: str,
+    description: str,
+    body: str,
+    location: Dict[str, Any],
 ) -> Dict[str, Any]:
     """A Code Quality entry: the one place that knows its fields."""
     return {
         "type": "issue",
         "check_name": f"fossid-{check}",
-        "description": _description(source.summary, source.links),
+        "description": description,
         "content": {"body": body},
         "categories": ["Security" if source.gate == GATE_VULNERABILITIES else "Compatibility"],
         "severity": severity(source.blocking, source.risk),
@@ -94,24 +92,31 @@ def _entry(
 
 def finding_entry(finding: Finding) -> Dict[str, Any]:
     """The ``detailed`` entry for one finding."""
-    return _entry(finding, finding.kind, finding.message, _location(finding))
+    return _entry(finding, finding.kind, plain_text(finding), finding.message, _location(finding))
 
 
 def note_entry(note: Note) -> Dict[str, Any]:
     """The ``summary`` entry for one gate note, at the repository root."""
-    body = "\n\n".join([note.summary, *link_lines(note.links)])
-    return _entry(note, note.gate, body, _root())
+    return _entry(note, note.gate, plain_text(note), markdown(note), _root())
 
 
 def report(results: GateResults, mode: str = MODE_SUMMARY) -> List[Dict[str, Any]]:
-    """The Code Quality entries: one per finding in ``detailed`` mode, else one per note."""
+    """
+    The Code Quality entries: one per note, then in ``detailed`` mode one per finding.
+
+    A finding that says no more than a note, such as a gate that could not be read or
+    a policy source without a list, has no entry of its own.
+    """
+    notes = gate_notes(results)
+    entries = [note_entry(note) for note in notes]
     if mode == MODE_DETAILED:
-        return [finding_entry(finding) for finding in results.findings]
-    return [note_entry(note) for note in gate_notes(results)]
+        shown = {note.summary for note in notes}
+        entries += [finding_entry(f) for f in results.findings if f.summary not in shown]
+    return entries
 
 
 class GitLabAnnotator(Annotator):
-    """A Code Quality report: one entry per gate, or per finding in ``detailed`` mode."""
+    """A Code Quality report: one entry per gate, plus one per finding in ``detailed`` mode."""
 
     name = "gitlab"
     modes = (MODE_SUMMARY, MODE_DETAILED)

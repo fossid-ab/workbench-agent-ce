@@ -4,7 +4,7 @@
 File targets: the results in a format other tools read, for no SCM in particular.
 
 - ``json``: the gate results JSON (``gate_results/schema.md``). ``detailed``
-  adds each pending file's top match.
+  adds what fails the job, with each pending file's top match.
 - ``sarif``: every finding with a file (see ``sarif``), so ``detailed`` only.
 
 Neither is ever detected: ``auto`` picks a CI, these are asked for by name.
@@ -19,6 +19,7 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
+from workbench_agent.services.annotators.notes import gate_notes
 from workbench_agent.services.gate_results.model import GateResults
 from workbench_agent.services.json_output import write_json
 
@@ -26,7 +27,7 @@ JSON_PATH = "fossid-gate-results.json"
 
 
 class JsonAnnotator(Annotator):
-    """The gate results JSON; the mode decides only whether top matches were looked up."""
+    """The gate results JSON, whose gates make a note each; findings only in ``detailed`` mode."""
 
     name = "json"
     modes = (MODE_SUMMARY, MODE_DETAILED)
@@ -45,7 +46,8 @@ class JsonAnnotator(Annotator):
     ) -> AnnotationOutcome:
         target = path or JSON_PATH
         write_json(target, results.to_dict())
-        return AnnotationOutcome(annotated=len(results.findings), path=target)
+        annotated = len(gate_notes(results)) + len(results.findings)
+        return AnnotationOutcome(annotated=annotated, path=target)
 
 
 class SarifAnnotator(Annotator):

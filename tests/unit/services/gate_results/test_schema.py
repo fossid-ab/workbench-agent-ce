@@ -12,9 +12,13 @@ from workbench_agent.services.gate_results import (
     SCHEMA_VERSION,
     GateOptions,
     GateRead,
-    build_gate_results,
     load_schema,
     look_up_top_matches,
+)
+from workbench_agent.services.gate_results.lookups import (
+    PolicyDependency,
+    PolicyFile,
+    PolicyLists,
 )
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
@@ -23,8 +27,11 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     KINDS,
     RISKS,
+    PolicyRule,
     Target,
 )
+
+from ..helpers import build_gate_results
 
 jsonschema = pytest.importorskip("jsonschema")
 
@@ -76,7 +83,7 @@ def _links():
     return links
 
 
-def _build(reads, options, client=None, source_root=None):
+def _build(reads, options, client=None, source_root=None, policy_lists=None):
     matches = None
     if client:
         matches = look_up_top_matches(client, "SCAN", reads[GATE_PENDING].items, source_root)
@@ -87,6 +94,7 @@ def _build(reads, options, client=None, source_root=None):
         scan=Target(name="Scan", code="SCAN", id=1),
         overall_passed=False,
         top_matches=matches,
+        policy_lists=policy_lists,
         workbench_links=_links(),
         workbench_url="https://wb",
         workbench_version="2026.3.1",
@@ -146,7 +154,15 @@ def _every_kind(tmp_path):
         vuln_threshold="high",
         approval_fail_on=["rejected", "not_requested"],
     )
-    return _build(reads, options, client=client, source_root=str(root))
+    weak = PolicyRule(category="WEAK_COPYLEFT")
+    lists = PolicyLists(
+        files=[PolicyFile(blind_path, [PolicyRule(license="GPL-2.0-only"), weak])],
+        dependencies=[
+            PolicyDependency("a", "1", "", [weak]),
+            PolicyDependency("b", "2", "X", [weak]),
+        ],
+    )
+    return _build(reads, options, client=client, source_root=str(root), policy_lists=lists)
 
 
 @pytest.fixture(scope="module")
@@ -183,22 +199,33 @@ def test_every_kind_and_details_variant_matches_the_schema(tmp_path, validator):
     assert any(d.get("line_source") == "highlighting" for d in details)
     assert any("workbench_path" in d and "top_match" in d for d in details)
     assert any(d == {} for d in details)  # a pending file without a match
-    assert any(isinstance(d.get("suppressed_by_vex"), dict) for d in details)
-    assert any(d.get("severity") == "unscored" for d in details)
-    assert {d.get("status") for d in details} >= {"rejected", "pending", "not_requested"}
+    assert any(d.get("source") == "files" and "workbench_path" in d for d in details)
+    assert any(len(d.get("dependencies", [])) == 2 for d in details)
+    assert {d["severity"] for d in details if "severity" in d} == {"critical"}
+    assert {d["status"] for d in details if "status" in d} == {"rejected", "not_requested"}
 
 
 def test_read_errors_and_policy_total_match_the_schema(validator):
     client = MagicMock()
     reads = {
         GATE_PENDING: GateRead("failed", True, False, 0, error="Pending files check failed"),
-        GATE_POLICY: GateRead("ok", False, True, 3),
+        GATE_POLICY: GateRead("ok", True, False, 3),
         GATE_VULNERABILITIES: GateRead("failed", False, True, 0, error="timeout"),
         GATE_APPROVALS: GateRead("not_supported", False, True, 0),
     }
-    data = _build(reads, GateOptions(), client=client)
+    data = _build(reads, GateOptions(fail_on_pending=True, fail_on_policy=True), client=client)
     assert _errors(validator, data) == []
     assert {f["kind"] for f in data["findings"]} == {"check_error", "policy_warning"}
+
+
+def test_policy_warnings_without_lists_match_the_schema(validator):
+    reads = {gate: GateRead("ok", False, True, 0) for gate in (GATE_PENDING, GATE_APPROVALS)}
+    reads[GATE_VULNERABILITIES] = GateRead("ok", False, True, 0)
+    split = {"files": 1, "dependencies": 2}
+    reads[GATE_POLICY] = GateRead("ok", True, False, 3, by_source=split)
+    data = _build(reads, GateOptions(fail_on_policy=True))
+    assert _errors(validator, data) == []
+    assert [f["details"]["count"] for f in data["findings"]] == [2, 1]
 
 
 def test_clean_scan_matches_the_schema(validator):
@@ -224,6 +251,7 @@ def test_example_file_matches_the_schema(validator):
             id="unknown line source",
         ),
         pytest.param(lambda d: d["findings"][0].update(location=None), id="pending at no file"),
+        pytest.param(lambda d: d["findings"][0].update(blocking=False), id="not blocking"),
         pytest.param(lambda d: d["gates"].pop(GATE_POLICY), id="missing gate"),
     ],
 )

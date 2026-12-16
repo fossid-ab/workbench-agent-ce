@@ -27,21 +27,60 @@
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 files are pending identification.",
+      "summary": "3 files have matches to review.",
+      "action": "Review them in Workbench.",
+      "risk": "low",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://workbench.example.com/nui/scans/42/audit/pending",
           "label": "Review Pending IDs in Workbench"
         }
       ],
-      "top_matches_looked_up": 3
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
     },
     "policy_warnings": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "This scan has 3 policy warnings: 1 in identified files, 2 in dependencies.",
+      "summary": "1 file and 2 dependencies have policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {
+        "files": 1,
+        "dependencies": 2
+      },
+      "parts": [
+        {
+          "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+          "name": "files",
+          "title": "Identified files with policy warnings",
+          "summary": "1 file has policy warnings.",
+          "action": "Review it in Workbench.",
+          "links": [
+            {
+              "url": "https://workbench.example.com/nui/scans/42/audit/identified",
+              "label": "Review policy warnings in identified files"
+            }
+          ]
+        },
+        {
+          "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+          "name": "dependencies",
+          "title": "Dependencies with policy warnings",
+          "summary": "2 dependencies have policy warnings.",
+          "action": "Review them in Workbench.",
+          "links": [
+            {
+              "url": "https://workbench.example.com/nui/scans/42/audit/dependencies",
+              "label": "Review policy warnings in dependencies"
+            }
+          ]
+        }
+      ],
       "links": [
         {
           "url": "https://workbench.example.com/nui/scans/42/audit/identified",
@@ -52,35 +91,53 @@
           "label": "Review policy warnings in dependencies"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     },
     "vulnerabilities": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 counted vulnerabilities: 1 critical, 1 medium, 1 unscored; 2 suppressed by VEX.",
+      "summary": "2 components have vulnerabilities: 1 critical, 1 unscored.",
+      "action": "Review them in Workbench.",
+      "risk": "critical",
+      "breakdown": {
+        "critical": 1,
+        "unscored": 1
+      },
+      "parts": [],
       "links": [
         {
           "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
           "label": "Review Vulnerable Components in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 2
     },
     "component_approvals": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 components are not approved: 1 rejected, 1 pending, 1 not requested.",
+      "summary": "3 components: 1 rejected, 1 pending approval, 1 without an approval request.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 1,
+        "pending": 1,
+        "not_requested": 1
+      },
+      "parts": [],
       "links": [
         {
           "url": "https://workbench.example.com/nui/project/7/components",
           "label": "Review component approvals in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     }
   },
   "overall_passed": false,
@@ -92,9 +149,10 @@
       "rule_id": "vulnerability/critical",
       "risk": "critical",
       "blocking": true,
-      "title": "Components with Critical Severity Vulnerabilities",
-      "summary": "1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX.",
-      "message": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
+      "title": "Components with critical vulnerabilities",
+      "summary": "1 component has critical vulnerabilities: lib 1.0.",
+      "action": "Review it in Workbench.",
+      "message": "1 component has critical vulnerabilities: lib 1.0. [Review it in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review).\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.",
       "location": null,
       "component": null,
       "license": null,
@@ -151,9 +209,10 @@
       "rule_id": "pending-identification/file",
       "risk": "high",
       "blocking": true,
-      "title": "Pending identification: src/gpl.c",
-      "summary": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only).",
-      "message": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 (full match)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT)\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=aG9tZS9ydW5uZXIvd29yay9teS1hcHAvbXktYXBwL3NyYy9ncGwuYw%3D%3D)",
+      "title": "Matches to review: src/gpl.c",
+      "summary": "This file matches op6 1.0, licensed as GPL-2.0-only.",
+      "action": "Review it in Workbench.",
+      "message": "This file matches op6 1.0, licensed as GPL-2.0-only. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=aG9tZS9ydW5uZXIvd29yay9teS1hcHAvbXktYXBwL3NyYy9ncGwuYw%3D%3D).\n\n**Top match**: op6 1.0 (full match)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT)",
       "location": {
         "path": "src/gpl.c",
         "begin_line": 1,
@@ -197,11 +256,15 @@
       "rule_id": "component-approval/rejected",
       "risk": "high",
       "blocking": true,
-      "title": "Components rejected in Workbench are found in this scan",
-      "summary": "1 component is rejected in Workbench: openssl 1.1.1.",
-      "message": "1 component is rejected in Workbench:\n\n- openssl 1.1.1 (by jdoe, “GPL not allowed”)\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://workbench.example.com/nui/project/7/components)",
+      "title": "Rejected component: openssl 1.1.1",
+      "summary": "openssl 1.1.1 is rejected for use in this project: \"GPL not allowed\".",
+      "action": "Remove or replace it.",
+      "message": "openssl 1.1.1 is rejected for use in this project: \"GPL not allowed\". Remove or replace it. [View in Workbench](https://workbench.example.com/nui/project/7/components)",
       "location": null,
-      "component": null,
+      "component": {
+        "name": "openssl",
+        "version": "1.1.1"
+      },
       "license": null,
       "links": [
         {
@@ -222,15 +285,16 @@
       }
     },
     {
-      "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+      "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
       "kind": "policy_warning",
       "gate": "policy_warnings",
       "rule_id": "policy-warning/dependencies",
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings.",
-      "message": "2 dependencies have policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in dependencies](https://workbench.example.com/nui/scans/42/audit/dependencies)",
+      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2.",
+      "action": "Review them in Workbench.",
+      "message": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. [Review them in Workbench](https://workbench.example.com/nui/scans/42/audit/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses",
       "location": null,
       "component": null,
       "license": null,
@@ -242,32 +306,96 @@
       ],
       "details": {
         "source": "dependencies",
-        "count": 2
+        "count": 2,
+        "dependencies": [
+          {
+            "name": "ghostscript",
+            "version": "10.0.0",
+            "license": "AGPL-3.0-only",
+            "rules": [
+              {
+                "license": "AGPL-3.0-only",
+                "category": ""
+              },
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          },
+          {
+            "name": "readline",
+            "version": "8.2",
+            "license": "GPL-3.0-only",
+            "rules": [
+              {
+                "license": "",
+                "category": "STRONG_COPYLEFT"
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+      "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
       "kind": "policy_warning",
       "gate": "policy_warnings",
       "rule_id": "policy-warning/files",
       "risk": "medium",
       "blocking": true,
-      "title": "Identified files with policy warnings",
-      "summary": "1 identified file has policy warnings.",
-      "message": "1 identified file has policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in identified files](https://workbench.example.com/nui/scans/42/audit/identified)",
-      "location": null,
+      "title": "Policy warning: src/editor.js",
+      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "action": "Review it in Workbench.",
+      "message": "This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D).",
+      "location": {
+        "path": "src/editor.js",
+        "begin_line": 1,
+        "end_line": null
+      },
       "component": null,
       "license": null,
       "links": [
         {
-          "url": "https://workbench.example.com/nui/scans/42/audit/identified",
-          "label": "Review policy warnings in identified files"
+          "url": "https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D",
+          "label": "Review this file in Workbench"
         }
       ],
       "details": {
         "source": "files",
-        "count": 1
+        "rules": [
+          {
+            "license": "",
+            "category": "STRONG_COPYLEFT"
+          }
+        ]
       }
+    },
+    {
+      "id": "a7514ec7facdd054414613e04cd31b992dc6621b2b9e4c71462d9e10413e36ca",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/file",
+      "risk": "low",
+      "blocking": true,
+      "title": "Matches to review: src/new.c",
+      "summary": "This file has matches.",
+      "action": "Review it in Workbench.",
+      "message": "This file has matches. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL25ldy5j).",
+      "location": {
+        "path": "src/new.c",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL25ldy5j",
+          "label": "Identify this file in Workbench"
+        }
+      ],
+      "details": {}
     },
     {
       "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
@@ -276,9 +404,10 @@
       "rule_id": "pending-identification/snippet",
       "risk": "low",
       "blocking": true,
-      "title": "Pending identification: src/snippet.c",
-      "summary": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3.",
-      "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match)\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D)",
+      "title": "Matches to review: src/snippet.c",
+      "summary": "Part of this file matches zlib 1.3, licensed as Zlib.",
+      "action": "Review it in Workbench.",
+      "message": "Part of this file matches zlib 1.3, licensed as Zlib. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D).\n\n**Top match**: zlib 1.3 (partial match)\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3",
       "location": {
         "path": "src/snippet.c",
         "begin_line": 2,
@@ -320,82 +449,37 @@
           }
         ]
       }
-    },
-    {
-      "id": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
-      "kind": "vulnerability",
-      "gate": "vulnerabilities",
-      "rule_id": "vulnerability/vex-suppressed",
-      "risk": "info",
-      "blocking": false,
-      "title": "Vulnerabilities suppressed by VEX",
-      "summary": "1 Low CVE is suppressed by VEX.",
-      "message": "1 Low CVE is suppressed by VEX.\n\nNo component has a counted vulnerability of these severities.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
-      "location": null,
-      "component": null,
-      "license": null,
-      "links": [
-        {
-          "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
-          "label": "Review Vulnerable Components in Workbench"
-        }
-      ],
-      "details": {
-        "suppressed_by_vex": {
-          "low": 1
-        }
-      }
     }
   ],
   "rules": {
-    "component-approval/not-requested": {
-      "name": "Components without an approval request in Workbench",
-      "description": "Components of this scan have no approval request in Workbench.",
-      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
-    },
-    "component-approval/pending": {
-      "name": "Components pending approval in Workbench",
-      "description": "Components of this scan await an approval decision in Workbench.",
-      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
-    },
     "component-approval/rejected": {
-      "name": "Components rejected in Workbench are found in this scan",
-      "description": "Components rejected for this project in Workbench are part of this scan.",
+      "name": "Component rejected for use in this project",
+      "description": "The scan has a component that is rejected for use in this project. Remove or replace it.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "pending-identification/file": {
-      "name": "Pending identification",
-      "description": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "name": "File with matches to review",
+      "description": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "pending-identification/snippet": {
-      "name": "Pending snippet identification",
-      "description": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "name": "Part of a file with matches to review",
+      "description": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "policy-warning/dependencies": {
       "name": "Dependencies with policy warnings",
-      "description": "Dependencies found by dependency analysis trigger a license policy rule. Review them in Workbench's Dependencies tab, which shows the rule each one triggers.",
+      "description": "The licenses of dependencies trigger policy rules of the project. Review them in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "policy-warning/files": {
       "name": "Identified files with policy warnings",
-      "description": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers.",
+      "description": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "vulnerability/critical": {
-      "name": "Components with Critical Severity Vulnerabilities",
-      "description": "Components in this scan whose highest counted vulnerability (after VEX) is critical severity. Review them in Workbench's security review.",
-      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
-    },
-    "vulnerability/unscored": {
-      "name": "Components with Unscored Vulnerabilities",
-      "description": "Components in this scan whose counted vulnerabilities have no severity score.",
-      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
-    },
-    "vulnerability/vex-suppressed": {
-      "name": "Vulnerabilities suppressed by VEX",
-      "description": "Vulnerabilities whose VEX state takes them out of the gate, of severities no component has counted vulnerabilities in. Informational.",
+      "name": "Components with critical vulnerabilities",
+      "description": "Components whose worst vulnerability is critical, leaving out what VEX rules out. Review them in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     }
   }

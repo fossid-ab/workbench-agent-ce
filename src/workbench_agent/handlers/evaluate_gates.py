@@ -18,13 +18,20 @@ from workbench_agent.api.services.component_approval_service import (
     MIN_APPROVALS_VERSION,
     approval_status,
 )
-from workbench_agent.services.annotators import MODE_DETAILED, resolve_annotator, run_annotator
+from workbench_agent.services.annotators import (
+    MODE_DETAILED,
+    MODE_SUMMARY,
+    resolve_annotator,
+    run_annotator,
+)
 from workbench_agent.services.gate_results import (
     GateOptions,
     GateRead,
-    GateResults,
+    PolicyLists,
     TopMatches,
-    build_gate_results,
+    add_details,
+    build_summary,
+    look_up_policy_lists,
     look_up_top_matches,
     rules,
 )
@@ -83,6 +90,8 @@ class GateCheck:
     unsupported: bool = False
     #: The check failed with an API or network error.
     errored: bool = False
+    #: Why the check failed, in a few words, for annotations.
+    error: str = ""
     #: What the gate read, for the gate results output: pending paths, counted
     #: vulnerability rows, or the scan's component approval rows.
     items: List[Any] = field(default_factory=list)
@@ -107,6 +116,13 @@ class GateChecks:
             and self.vulnerabilities.passed
             and self.approvals.passed
         )
+
+
+def _read_error(error: Exception) -> str:
+    """Why a gate's read failed, for annotations: the job log has the full error."""
+    if isinstance(error, NetworkError):
+        return "the connection to Workbench failed"
+    return "Workbench returned an error"
 
 
 def _extract_policy_count(policy_data: Any) -> int:
@@ -217,12 +233,14 @@ def _check_pending_files_gate(
     pending_files = {}
     count = 0
     errored = False
+    error = ""
 
     try:
         pending_files = client.identification.get_pending_files(scan_code)
         count = len(pending_files)
     except (ApiError, NetworkError) as e:
         errored = True
+        error = _read_error(e)
         print(f"\n⚠️ Warning: Failed to check for pending files: {e}")
         logger.warning(f"Error checking pending files for scan '{scan_code}': {e}")
 
@@ -234,6 +252,7 @@ def _check_pending_files_gate(
                     "❌ Gate Failed: Unable to verify pending files " "status due to API error"
                 ),
                 errored=True,
+                error=_read_error(e),
             )
 
     # Determine gate result
@@ -257,7 +276,9 @@ def _check_pending_files_gate(
             )
     else:
         print("\n✅ No pending files found - all files have been identified.")
-        return GateCheck(passed=True, count=0, message="No pending files found", errored=errored)
+        return GateCheck(
+            passed=True, count=0, message="No pending files found", errored=errored, error=error
+        )
 
 
 def _check_policy_warnings_gate(
@@ -314,9 +335,16 @@ def _check_policy_warnings_gate(
                     "❌ Gate Failed: Unable to verify policy warnings " "status due to API error"
                 ),
                 errored=True,
+                error=_read_error(e),
             )
         else:
-            return GateCheck(passed=True, count=0, message="Policy check failed", errored=True)
+            return GateCheck(
+                passed=True,
+                count=0,
+                message="Policy check failed",
+                errored=True,
+                error=_read_error(e),
+            )
 
 
 def _count_by_severity(vulnerabilities: List[Dict[str, Any]]) -> Dict[str, int]:
@@ -358,8 +386,15 @@ def _check_vulnerabilities_gate(
                 count=0,
                 message="❌ Gate Failed: Unable to verify vulnerabilities status due to API error",
                 errored=True,
+                error=_read_error(e),
             )
-        return GateCheck(passed=True, count=0, message="Vulnerability check failed", errored=True)
+        return GateCheck(
+            passed=True,
+            count=0,
+            message="Vulnerability check failed",
+            errored=True,
+            error=_read_error(e),
+        )
 
     suppressed_rows: List[Dict[str, Any]] = []
     if not getattr(params, "ignore_vex", False):
@@ -512,9 +547,14 @@ def _check_approvals_gate(
                 count=0,
                 message="❌ Gate Failed: Unable to verify component approvals due to API error",
                 errored=True,
+                error=_read_error(e),
             )
         return GateCheck(
-            passed=True, count=0, message="Component approvals check failed", errored=True
+            passed=True,
+            count=0,
+            message="Component approvals check failed",
+            errored=True,
+            error=_read_error(e),
         )
 
     if scan_approvals.missing_ids:
@@ -642,15 +682,18 @@ def _gate_read(result: GateCheck, enabled: bool) -> GateRead:
         items=list(result.items),
         suppressed=list(result.suppressed_items),
         by_source=dict(result.by_source or {}),
-        error=result.message if result.errored else "",
+        error=result.error,
     )
 
 
 def _look_up_matches(
     client: "WorkbenchClient", scan_code: str, pending: GateCheck
 ) -> Optional[TopMatches]:
-    """The pending files' top KB matches, with a warning for those that could not be fetched."""
-    if pending.errored or not pending.items:
+    """
+    The pending files' top KB matches, with a warning for those that could not be
+    fetched. Nothing is looked up unless pending files fail the job.
+    """
+    if pending.passed or pending.errored or not pending.items:
         return None
     matches = look_up_top_matches(client, scan_code, pending.items)
     if matches.failed:
@@ -661,37 +704,61 @@ def _look_up_matches(
     return matches
 
 
-def _build_gate_results(
+def _look_up_policy_lists(
+    client: "WorkbenchClient", scan_code: str, policy: GateCheck
+) -> Optional[PolicyLists]:
+    """
+    The files and dependencies with policy warnings, with a warning for a source
+    that could not be listed. Nothing is looked up unless they fail the job.
+    """
+    if policy.passed or policy.errored or not policy.by_source:
+        return None
+    lists = look_up_policy_lists(client, scan_code, policy.by_source)
+    for source, problem in lists.problems.items():
+        print(
+            f"⚠️ Warning: The {source} with policy warnings could not be listed ({problem}); "
+            "only how many there are is reported."
+        )
+    return lists
+
+
+def _annotate(
     client: "WorkbenchClient",
     params: "argparse.Namespace",
     targets: Any,
     scan_id: int,
     results: GateChecks,
     workbench_links: Any,
-    look_up: bool,
-) -> Optional[GateResults]:
+) -> None:
     """
-    The gate results model of what the gates read; ``None``, with a warning, on
-    any error. Extra output never changes the command's result. Without
-    ``look_up``, no Workbench calls are made beyond the gates' own.
+    Show what the gates found where ``--annotate`` says: a CI's review UI or a file.
+
+    The gate summaries need no Workbench call beyond the gates' own. ``detailed``
+    mode adds the findings that fail the job. If those cannot be built, the
+    annotator runs in ``summary`` mode: a report without them would look as if
+    everything were fixed. Errors only warn: extra output never changes the
+    command's result.
     """
-    approval_fail_on = list(getattr(params, "fail_on_approval_status", None) or [])
+    annotator, mode = resolve_annotator(
+        params.annotate, getattr(params, "annotation_mode", None), os.environ
+    )
+    if annotator is None:
+        return
+    options = GateOptions(
+        fail_on_pending=bool(params.fail_on_pending),
+        fail_on_policy=bool(params.fail_on_policy),
+        vuln_threshold=params.fail_on_vuln_severity,
+        approval_fail_on=list(getattr(params, "fail_on_approval_status", None) or []),
+    )
     try:
-        return build_gate_results(
-            reads={
-                GATE_PENDING: _gate_read(results.pending_files, bool(params.fail_on_pending)),
-                GATE_POLICY: _gate_read(results.policy_warnings, bool(params.fail_on_policy)),
-                GATE_VULNERABILITIES: _gate_read(
-                    results.vulnerabilities, bool(params.fail_on_vuln_severity)
-                ),
-                GATE_APPROVALS: _gate_read(results.approvals, bool(approval_fail_on)),
-            },
-            options=GateOptions(
-                fail_on_pending=bool(params.fail_on_pending),
-                fail_on_policy=bool(params.fail_on_policy),
-                vuln_threshold=params.fail_on_vuln_severity,
-                approval_fail_on=approval_fail_on,
-            ),
+        reads = {
+            GATE_PENDING: _gate_read(results.pending_files, options.fail_on_pending),
+            GATE_POLICY: _gate_read(results.policy_warnings, options.fail_on_policy),
+            GATE_VULNERABILITIES: _gate_read(results.vulnerabilities, bool(options.vuln_threshold)),
+            GATE_APPROVALS: _gate_read(results.approvals, bool(options.approval_fail_on)),
+        }
+        gate_results = build_summary(
+            reads=reads,
             project=Target(
                 name=getattr(params, "project_name", None) or "",
                 code=targets.project_code,
@@ -702,11 +769,6 @@ def _build_gate_results(
                 id=scan_id or None,
             ),
             overall_passed=results.all_passed,
-            top_matches=(
-                _look_up_matches(client, targets.scan_code, results.pending_files)
-                if look_up
-                else None
-            ),
             workbench_links=workbench_links,
             workbench_url=client.api_url.replace("/api.php", "").rstrip("/"),
             workbench_version=client.get_workbench_version(),
@@ -714,7 +776,35 @@ def _build_gate_results(
     except Exception as e:  # extra output must never change the gate result
         print(f"\n⚠️ Warning: No annotations: gate results not built: {e}")
         logger.debug("Failed to build gate results", exc_info=True)
-        return None
+        return
+
+    if mode == MODE_DETAILED and not options.can_fail:
+        print(
+            "\nNote: Annotations have no details: they list what fails the job, and no "
+            "--fail-on-* option is given."
+        )
+    elif mode == MODE_DETAILED:
+        try:
+            gate_results = add_details(
+                gate_results,
+                reads=reads,
+                options=options,
+                top_matches=_look_up_matches(client, targets.scan_code, results.pending_files),
+                policy_lists=_look_up_policy_lists(
+                    client, targets.scan_code, results.policy_warnings
+                ),
+                workbench_links=workbench_links,
+            )
+        except Exception as e:
+            logger.debug("Failed to build the findings", exc_info=True)
+            if MODE_SUMMARY not in annotator.modes:
+                print(f"\n⚠️ Warning: No annotations: details not built: {e}")
+                return
+            print(f"\n⚠️ Warning: Annotations have no details: {e}")
+            mode = MODE_SUMMARY
+
+    path = getattr(params, "annotation_file_path", None)
+    run_annotator(gate_results, annotator, mode, path, os.environ)
 
 
 def _print_gate_summary(params: "argparse.Namespace", results: GateChecks) -> None:
@@ -857,25 +947,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     _print_next_steps(workbench_links, params, results)
 
     # Show what the gates found where --annotate says: a CI's review UI or a file
-    annotate = getattr(params, "annotate", None)
-    if annotate:
-        # Before building: the mode the annotator runs in decides the lookups.
-        annotator, mode = resolve_annotator(
-            annotate, getattr(params, "annotation_mode", None), os.environ
-        )
-        if annotator is not None:
-            gate_results = _build_gate_results(
-                client,
-                params,
-                targets,
-                scan_id,
-                results,
-                workbench_links,
-                # Summaries need only the gates' own reads; skip the extra lookups for them.
-                look_up=mode == MODE_DETAILED,
-            )
-            if gate_results is not None:
-                path = getattr(params, "annotation_file_path", None)
-                run_annotator(gate_results, annotator, mode, path, os.environ)
+    if getattr(params, "annotate", None):
+        _annotate(client, params, targets, scan_id, results, workbench_links)
 
     return results.all_passed

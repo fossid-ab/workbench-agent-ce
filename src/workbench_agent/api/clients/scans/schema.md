@@ -28,6 +28,7 @@ This client wraps the `scans` group; orchestration lives in `api/services/`.
 | `get_pending_files` | `get_pending_files` |
 | `get_policy_warnings_counter` | `get_policy_warnings_counter` |
 | `get_policy_warnings_info` | `get_policy_warnings_info` |
+| `get_files_under_policy_rule` | `get_files_under_policy_rule` |
 | `create` | `create` |
 | `update` | `update` |
 | `delete` | `delete` (raw; use `ScanDeletionService` for orchestration) |
@@ -193,6 +194,29 @@ Workbench policy rules target either a **license category** or a **specific lice
 can appear in sample responses when identifications trigger policy checks.
 
 Prefer ``PolicyService.get_scan_*_policy_warnings_info`` for typed access.
+
+## `get_files_under_policy_rule`
+
+Operation id: `scans_get_files_under_policy_rule`.
+
+### Request (`data`)
+
+| Field | API | Client param |
+|-------|-----|--------------|
+| `scan_code` | **R** | `scan_code` |
+| `rule_id` | **R** | `rule_id` — `id` of a `policy_warnings_list` item |
+
+### Response `data`
+
+`files_list`: one row per identified file, with `local_path`, `identification_id`, `is_distributed`
+and the other `scan_file` fields. The client returns the list.
+
+- A file that triggers two rules is in both rules' lists.
+- Files marked as not distributed, which is how a warning is ignored, are in neither the list nor
+  the counts.
+- A rule without files is an **error** ("row not found"), not an empty list.
+- Identified files only. Workbench has no such call for dependencies: match
+  `get_dependency_analysis_results` rows by `license_id` or `license_category`.
 
 ## Other response notes
 

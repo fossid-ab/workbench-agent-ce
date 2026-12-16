@@ -13,7 +13,7 @@ from workbench_agent.services.annotators import (
     SarifAnnotator,
     run_annotator,
 )
-from workbench_agent.services.gate_results import GateOptions, GateRead, build_gate_results
+from workbench_agent.services.gate_results import GateOptions, GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -21,6 +21,8 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Target,
 )
+
+from ..helpers import build_gate_results
 
 PACKAGE = "workbench_agent.services"
 SERVICES = Path(workbench_agent.__file__).parent / "services"
@@ -37,8 +39,8 @@ SCM_MAY_IMPORT = {
 #: What the modules SCMs share may import. ``__init__`` is the registry.
 SHARED_MAY_IMPORT = {
     "base": {MODEL},
-    "notes": {MODEL, f"{PACKAGE}.gate_results.rules"},
-    "sarif": {MODEL},
+    "notes": {MODEL, f"{PACKAGE}.gate_results.rules", f"{PACKAGE}.gate_results.text"},
+    "sarif": {MODEL, f"{PACKAGE}.gate_results.text"},
 }
 
 
@@ -69,7 +71,7 @@ def test_annotator_modules_import_only_the_shared_contract(path):
 
 
 @pytest.mark.parametrize(
-    "path", sorted((SERVICES / "gate_results").glob("*.py")), ids=lambda p: p.stem
+    "path", sorted((SERVICES / "gate_results").rglob("*.py")), ids=lambda p: p.stem
 )
 def test_gate_results_know_nothing_of_annotators_or_the_cli(path):
     forbidden = ("services.annotators", "handlers", "cli")
@@ -98,7 +100,12 @@ def _results(failed=False):
         }
     return build_gate_results(
         reads=reads,
-        options=GateOptions(fail_on_pending=True, vuln_threshold="high"),
+        options=GateOptions(
+            fail_on_pending=True,
+            fail_on_policy=failed,
+            vuln_threshold="high",
+            approval_fail_on=["rejected"] if failed else [],
+        ),
         project=Target(name="P", code="P"),
         scan=Target(name="S", code="S"),
         overall_passed=False,

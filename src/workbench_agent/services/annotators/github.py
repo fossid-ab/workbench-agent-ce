@@ -9,13 +9,13 @@ pull request, with no token, on any workflow trigger. One annotation is printed
 per gate note (see ``notes``: one per gate, policy warnings per source), so at
 most five: GitHub's limit of 10 errors and 10 warnings per step is never reached.
 Each is an ``error`` when it fails the job, else a ``warning``.
-Every finding goes into the step summary (``GITHUB_STEP_SUMMARY``) as a table.
+The step summary (``GITHUB_STEP_SUMMARY``) has a table of the gates.
 
-In ``detailed`` mode it also writes a SARIF file of every finding with a file,
-for ``github/codeql-action/upload-sarif`` to put into code scanning.
+In ``detailed`` mode the step summary also lists the findings, which are what
+fails the job, and those with a file are written to a SARIF file for
+``github/codeql-action/upload-sarif`` to put into code scanning.
 
-Annotation messages are plain text, so they use ``summary`` texts, not
-markdown ``message`` ones.
+Annotation messages are plain text: the summary, what to do, and the page's URL.
 """
 
 from typing import List, Mapping, Optional
@@ -27,12 +27,13 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.annotators.notes import Note, gate_notes, link_lines
+from workbench_agent.services.annotators.notes import Note, gate_notes, markdown, plain_text
 from workbench_agent.services.gate_results.model import (
     GATE_LABELS,
     STATUS_FAILED,
     STATUS_OK,
     Finding,
+    GateEntry,
     GateResults,
 )
 from workbench_agent.services.json_output import write_json
@@ -52,19 +53,14 @@ def escape_property(value: str) -> str:
 
 
 def level(note: Note) -> str:
-    """``error`` when the note's findings fail the job, else ``warning``."""
+    """``error`` when the note's gate fails the job, else ``warning``."""
     return "error" if note.blocking else "warning"
-
-
-def message(note: Note) -> str:
-    """A note's annotation text: what was found, then each Workbench page to act on it."""
-    return "\n".join([note.summary, *link_lines(note.links)])
 
 
 def command(note: Note) -> str:
     """The workflow command for one note."""
     title = escape_property(f"FossID: {note.title}")
-    return f"::{level(note)} title={title}::{escape_data(message(note))}"
+    return f"::{level(note)} title={title}::{escape_data(plain_text(note))}"
 
 
 def commands(results: GateResults) -> List[str]:
@@ -86,18 +82,25 @@ def _location(finding: Finding) -> str:
     return f"`{_cell(location.path)}` line {lines}"
 
 
+def _found(entry: GateEntry) -> str:
+    """What a gate found, for the gates table; with its CVE counts for vulnerabilities."""
+    found = _cell(entry.summary) if entry.summary else str(entry.count)
+    if entry.breakdown and entry.suppressed_by_vex is not None:
+        found += f"<br>CVEs: {entry.count:,}"
+    if entry.suppressed_by_vex:
+        found += f"<br>Suppressed by VEX: {entry.suppressed_by_vex:,}"
+    return found
+
+
 def _finding_row(finding: Finding) -> str:
-    blocking = "❌ Yes" if finding.blocking else "No"
-    link = finding.links[0] if finding.links else None
-    workbench = f"[{_cell(link.label or 'Open')}]({link.url})" if link else ""
     return (
-        f"| {blocking} | {finding.risk} | **{_cell(finding.title)}**<br>"
-        f"{_cell(finding.summary)} | {_location(finding)} | {workbench} |"
+        f"| {finding.risk} | **{_cell(finding.title)}**<br>"
+        f"{_cell(markdown(finding))} | {_location(finding)} |"
     )
 
 
-def step_summary(results: GateResults) -> str:
-    """Markdown for the step summary: the result, each gate, and every finding."""
+def step_summary(results: GateResults, mode: str = MODE_SUMMARY) -> str:
+    """Markdown for the step summary: the result, each gate and, in ``detailed`` mode, findings."""
     scan = results.scan
     scan_label = scan.name or scan.code
     if scan.url:
@@ -117,17 +120,14 @@ def step_summary(results: GateResults) -> str:
         else:
             outcome = "⚠️ Not read" if entry.status == STATUS_FAILED else "Not supported"
         enabled = "Yes" if entry.enabled else "No"
-        found = _cell(entry.summary) if entry.summary else str(entry.count)
         review = "<br>".join(f"[{_cell(link.label or 'Open')}]({link.url})" for link in entry.links)
-        lines.append(
-            f"| {GATE_LABELS.get(gate, gate)} | {outcome} | {found} | {enabled} | {review} |"
-        )
+        label = GATE_LABELS.get(gate, gate)
+        lines.append(f"| {label} | {outcome} | {_found(entry)} | {enabled} | {review} |")
     findings = results.findings
-    lines += ["", f"### Findings ({len(findings)})", ""]
-    if not findings:
-        lines.append("No findings.")
+    if mode != MODE_DETAILED or not findings:
         return "\n".join(lines) + "\n"
-    lines += ["| Fails the job | Risk | Finding | Location | Workbench |", "|---|---|---|---|---|"]
+    lines += ["", f"### What fails the job ({len(findings):,})", ""]
+    lines += ["| Risk | Finding | Location |", "|---|---|---|"]
     size = len("\n".join(lines).encode("utf-8"))
     for index, finding in enumerate(findings):
         row = _finding_row(finding)
@@ -141,7 +141,7 @@ def step_summary(results: GateResults) -> str:
 
 
 class GitHubAnnotator(Annotator):
-    """A workflow command per gate, a findings table, and SARIF in ``detailed`` mode."""
+    """A workflow command and table row per gate; findings and SARIF in ``detailed`` mode."""
 
     name = "github"
     modes = (MODE_SUMMARY, MODE_DETAILED)
@@ -164,7 +164,7 @@ class GitHubAnnotator(Annotator):
             print(line)
         if summary_path:
             with open(summary_path, "a", encoding="utf-8") as handle:
-                handle.write(step_summary(results))
+                handle.write(step_summary(results, mode))
         note = ""
         written = summary_path
         if mode == MODE_DETAILED and path:
@@ -182,6 +182,5 @@ __all__ = [
     "escape_data",
     "escape_property",
     "level",
-    "message",
     "step_summary",
 ]

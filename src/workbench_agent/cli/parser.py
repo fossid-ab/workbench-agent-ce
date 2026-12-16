@@ -603,9 +603,10 @@ Examples:
         help=(
             "What the annotations show. 'summary' (default): one per gate, and policy "
             "warnings per source, with no Workbench calls beyond the gates' own. "
-            "'detailed': every finding with its file and lines (on GitHub, a SARIF file "
-            "for code scanning; on GitLab, a Code Quality entry each; with 'json', each "
-            "pending file's top match). 'sarif' is always detailed. Needs --annotate."
+            "'detailed': also what fails the job under the --fail-on-* options, with "
+            "files and lines (on GitHub, in the job summary and a SARIF file for code "
+            "scanning; on GitLab, a Code Quality entry each). 'sarif' is always detailed. "
+            "Needs --annotate."
         ),
         choices=list(ANNOTATION_MODES),
         default=None,

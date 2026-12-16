@@ -661,6 +661,51 @@ class ScansClient:
             details=response,
         )
 
+    def get_files_under_policy_rule(
+        self, scan_code: str, rule_id: Union[int, str]
+    ) -> List[Dict[str, Any]]:
+        """
+        The identified files of a scan that trigger one policy rule.
+
+        Args:
+            scan_code: Target scan code.
+            rule_id: ``id`` of a rule from ``get_policy_warnings_info``.
+
+        Returns:
+            File rows including ``local_path`` and ``identification_id``.
+            Files marked as not distributed are left out, as in the counts.
+
+        Raises:
+            ScanNotFoundError: If the scan does not exist.
+            ApiError: On other API failures; also when no file triggers the rule.
+        """
+        logger.debug("Fetching files under policy rule %s for '%s'", rule_id, scan_code)
+        response = self._api._send_request(
+            {
+                "group": "scans",
+                "action": "get_files_under_policy_rule",
+                "data": {"scan_code": scan_code, "rule_id": rule_id},
+            }
+        )
+
+        if response.get("status") == "1" and "data" in response:
+            data = response["data"]
+            files = data.get("files_list") if isinstance(data, dict) else None
+            if isinstance(files, list):
+                return files
+            raise ApiError(
+                f"Unexpected data for files under policy rule {rule_id}: {type(data)}",
+                details=response,
+            )
+
+        error_msg = response.get("error", "Unknown error")
+        if helpers.is_scan_not_found(error_msg):
+            helpers.raise_scan_not_found(scan_code)
+        raise ApiError(
+            f"Error getting files under policy rule {rule_id} for '{scan_code}': {error_msg}",
+            details=response,
+        )
+
     # ===== SCAN MANAGEMENT OPERATIONS =====
 
     def create(self, data: Dict[str, Any]) -> int:
