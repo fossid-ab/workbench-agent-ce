@@ -43,7 +43,7 @@
 ## 6. Annotators
 
 - [x] 6.1 GitHub: gate table always, findings table in `detailed`
-- [ ] 6.2 GitLab: notes plus findings in `detailed` (done with 3.2); details graded by risk. Agree with JT first
+- [ ] 6.2 GitLab: notes plus findings in `detailed` (done with 3.2); details graded by risk. Agree with the GitLab annotator's maintainer first
 - [x] 6.3 Annotators show `summary` and `action`, linked where the SCM renders links
 - [x] 6.4 Handler tests for each target and mode
 
