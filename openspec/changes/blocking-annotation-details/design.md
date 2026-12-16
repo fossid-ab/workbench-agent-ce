@@ -37,8 +37,9 @@ A component counts once, under its worst counted severity, as the detail groups 
 | Module | Holds |
 |---|---|
 | `builder.py` | `build_summary(...)` and `add_details(...)`; calls each gate module in gate order |
-| `gates/pending.py`, `policy.py`, `vulnerabilities.py`, `approvals.py` | `summarize(read, options, links)` and `findings(read, options, links, lookups)` |
+| `gates/pending.py`, `policy.py`, `vulnerabilities.py`, `approvals.py` | `gate_summary`, `gate_links` and `build_findings` |
 | `gates/common.py` | Links, plurals, check errors and other shared helpers |
+| `inputs.py` | `GateRead` and `GateOptions`, which the handler hands over |
 | `lookups.py` | The only module here that calls Workbench: top matches, and now policy files and dependencies |
 
 `build_summary` returns a `GateResults` with gate entries and no findings. `add_details` returns a copy with the findings. Both work in memory; a target's file is written once, after the last step. Writing the JSON twice was considered and rejected: an interrupt between the writes would leave a file that looks complete, and no other target reads it.
@@ -47,7 +48,7 @@ If `add_details` raises, the command warns and annotates with the summary alone.
 
 ### 3. Notes come from summaries
 
-A gate note needs to know whether it fails the job and its risk. A gate fails the job exactly when its entry has `passed: false`, so that is already there. Risk is set by each gate's `summarize` and kept off the JSON, because only GitLab's summary severity uses it. Policy keeps one note per source.
+A gate note needs to know whether it fails the job and its risk. A gate fails the job exactly when its entry has `passed: false`, so that is already there. Risk is set by each gate's module and kept off the JSON, because only GitLab's summary severity uses it. Policy keeps one note per source.
 
 `notes.py` then reads no findings. Which gates get a note:
 

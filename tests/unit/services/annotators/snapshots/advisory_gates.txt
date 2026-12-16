@@ -1,0 +1,1107 @@
+===== github summary: console =====
+::warning title=FossID%3A Pending files::3 files are pending identification.%0AReview Pending IDs in Workbench: https://wb.example.com/pending
+::warning title=FossID%3A Identified files with policy warnings::1 identified file has policy warnings.%0AReview policy warnings in identified files: https://wb.example.com/identified
+::warning title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings.%0AReview policy warnings in dependencies: https://wb.example.com/dependencies
+::warning title=FossID%3A Vulnerabilities::4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.%0AReview Vulnerable Components in Workbench: https://wb.example.com/vulnerabilities
+::warning title=FossID%3A Component approvals::2 components are not approved: 1 rejected, 1 pending.%0AReview component approvals in Workbench: https://wb.example.com/components
+
+Annotations (github): 5 annotations, written to <folder>/github-summary.md
+
+===== github summary: job summary =====
+## FossID gate results
+
+**✅ Passed** · Scan [Scan](https://wb.example.com/scan)
+
+| Gate | Result | Found | Fails the job | Workbench |
+|---|---|---|---|---|
+| Pending files | ✅ Passed | 3 files are pending identification. | No | [Review Pending IDs in Workbench](https://wb.example.com/pending) |
+| Policy warnings | ✅ Passed | This scan has 3 policy warnings: 1 in identified files, 2 in dependencies. | No | [Review policy warnings in identified files](https://wb.example.com/identified)<br>[Review policy warnings in dependencies](https://wb.example.com/dependencies) |
+| Vulnerabilities | ✅ Passed | 4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX. | No | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| Component approvals | ✅ Passed | 2 components are not approved: 1 rejected, 1 pending. | No | [Review component approvals in Workbench](https://wb.example.com/components) |
+
+### Findings (11)
+
+| Fails the job | Risk | Finding | Location | Workbench |
+|---|---|---|---|---|
+| No | critical | **Components with Critical Severity Vulnerabilities**<br>1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX. | Whole scan | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| No | high | **Pending identification: src/gpl.c**<br>src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only). | `src/gpl.c` line 1 | [Identify this file in Workbench](https://wb.example.com/file/src/gpl.c) |
+| No | high | **Components rejected in Workbench are found in this scan**<br>1 component is rejected in Workbench: openssl 1.0. | Whole scan | [Review component approvals in Workbench](https://wb.example.com/components) |
+| No | medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings. | Whole scan | [Review policy warnings in dependencies](https://wb.example.com/dependencies) |
+| No | medium | **Identified files with policy warnings**<br>1 identified file has policy warnings. | Whole scan | [Review policy warnings in identified files](https://wb.example.com/identified) |
+| No | medium | **Components with Medium Severity Vulnerabilities**<br>1 component has medium severity vulnerabilities: other 1.0. | Whole scan | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| No | low | **Pending identification: src/none.c**<br>src/none.c needs identification. | `src/none.c` line 1 | [Identify this file in Workbench](https://wb.example.com/file/src/none.c) |
+| No | low | **Pending identification: src/snippet.c**<br>src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8. | `src/snippet.c` line 2–3 | [Identify this file in Workbench](https://wb.example.com/file/src/snippet.c) |
+| No | low | **Components pending approval in Workbench**<br>1 component is pending in Workbench: jq 1.0. | Whole scan | [Review component approvals in Workbench](https://wb.example.com/components) |
+| No | info | **Components with Unscored Vulnerabilities**<br>1 component has unscored vulnerabilities: unscored 1.0. | Whole scan | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| No | info | **Vulnerabilities suppressed by VEX**<br>1 Low CVE is suppressed by VEX. | Whole scan | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+
+===== github detailed: console =====
+::warning title=FossID%3A Pending files::3 files are pending identification.%0AReview Pending IDs in Workbench: https://wb.example.com/pending
+::warning title=FossID%3A Identified files with policy warnings::1 identified file has policy warnings.%0AReview policy warnings in identified files: https://wb.example.com/identified
+::warning title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings.%0AReview policy warnings in dependencies: https://wb.example.com/dependencies
+::warning title=FossID%3A Vulnerabilities::4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.%0AReview Vulnerable Components in Workbench: https://wb.example.com/vulnerabilities
+::warning title=FossID%3A Component approvals::2 components are not approved: 1 rejected, 1 pending.%0AReview component approvals in Workbench: https://wb.example.com/components
+
+Annotations (github): 5 annotations, written to <folder>/github-detailed; 3 findings with a file in the SARIF
+
+===== github detailed: job summary =====
+(same as github summary: job summary)
+
+===== github detailed: file =====
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "FossID Workbench Agent",
+          "version": "0.0.0",
+          "informationUri": "https://github.com/fossid-ab/workbench-agent-ce",
+          "rules": [
+            {
+              "id": "pending-identification/file",
+              "name": "Pending identification",
+              "shortDescription": {
+                "text": "Pending identification"
+              },
+              "fullDescription": {
+                "text": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+              },
+              "help": {
+                "text": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+              },
+              "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
+              "properties": {
+                "tags": [
+                  "fossid",
+                  "pending-identification"
+                ]
+              }
+            },
+            {
+              "id": "pending-identification/snippet",
+              "name": "Pending snippet identification",
+              "shortDescription": {
+                "text": "Pending snippet identification"
+              },
+              "fullDescription": {
+                "text": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+              },
+              "help": {
+                "text": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+              },
+              "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
+              "properties": {
+                "tags": [
+                  "fossid",
+                  "pending-identification"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "pending-identification/file",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only). Workbench: https://wb.example.com/file/src/gpl.c",
+            "markdown": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/gpl.c)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/gpl.c",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e"
+          },
+          "properties": {
+            "gate": "pending_files",
+            "kind": "pending_identification",
+            "risk": "high",
+            "blocking": false
+          }
+        },
+        {
+          "ruleId": "pending-identification/file",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "src/none.c needs identification. Workbench: https://wb.example.com/file/src/none.c",
+            "markdown": "FossID found a file that needs identification: `src/none.c`.\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/none.c)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/none.c",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e"
+          },
+          "properties": {
+            "gate": "pending_files",
+            "kind": "pending_identification",
+            "risk": "low",
+            "blocking": false
+          }
+        },
+        {
+          "ruleId": "pending-identification/snippet",
+          "ruleIndex": 1,
+          "level": "note",
+          "message": {
+            "text": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8. Workbench: https://wb.example.com/file/src/snippet.c",
+            "markdown": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/snippet.c)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/snippet.c",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2,
+                  "endLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "fossidFindingId/v1": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198"
+          },
+          "properties": {
+            "gate": "pending_files",
+            "kind": "pending_identification",
+            "risk": "low",
+            "blocking": false
+          }
+        }
+      ]
+    }
+  ]
+}
+
+===== gitlab summary: console =====
+Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
+
+===== gitlab summary: file =====
+[
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_files",
+    "description": "3 files are pending identification. https://wb.example.com/pending",
+    "content": {
+      "body": "3 files are pending identification.\n\nReview Pending IDs in Workbench: https://wb.example.com/pending"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "major",
+    "fingerprint": "9b82f46cd32da7b1099b8d2f5b8e73a1bee3ae413e0f1998cb15bdc9c4b46eee",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "1 identified file has policy warnings. https://wb.example.com/identified",
+    "content": {
+      "body": "1 identified file has policy warnings.\n\nReview policy warnings in identified files: https://wb.example.com/identified"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "minor",
+    "fingerprint": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warnings",
+    "description": "2 dependencies have policy warnings. https://wb.example.com/dependencies",
+    "content": {
+      "body": "2 dependencies have policy warnings.\n\nReview policy warnings in dependencies: https://wb.example.com/dependencies"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "minor",
+    "fingerprint": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerabilities",
+    "description": "4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.\n\nReview Vulnerable Components in Workbench: https://wb.example.com/vulnerabilities"
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "critical",
+    "fingerprint": "b6432af6f0c4062de62bacf0bcc682f3c9f1e1b2f0f15767c2860769138368f7",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approvals",
+    "description": "2 components are not approved: 1 rejected, 1 pending. https://wb.example.com/components",
+    "content": {
+      "body": "2 components are not approved: 1 rejected, 1 pending.\n\nReview component approvals in Workbench: https://wb.example.com/components"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "major",
+    "fingerprint": "9d7886166424f09e709b5642027ae6dfd71adb9d33bc9531a5d756931771e461",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]
+
+===== gitlab detailed: console =====
+Annotations (gitlab): 11 annotations, written to <folder>/gitlab-detailed
+
+===== gitlab detailed: file =====
+[
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerability",
+    "description": "1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)"
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "critical",
+    "fingerprint": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_identification",
+    "description": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only). https://wb.example.com/file/src/gpl.c",
+    "content": {
+      "body": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/gpl.c)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "major",
+    "fingerprint": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
+    "location": {
+      "path": "src/gpl.c",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "1 component is rejected in Workbench: openssl 1.0. https://wb.example.com/components",
+    "content": {
+      "body": "1 component is rejected in Workbench:\n\n- openssl 1.0 (by jdoe, “No GPL”)\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "major",
+    "fingerprint": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warning",
+    "description": "2 dependencies have policy warnings. https://wb.example.com/dependencies",
+    "content": {
+      "body": "2 dependencies have policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in dependencies](https://wb.example.com/dependencies)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "minor",
+    "fingerprint": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-policy_warning",
+    "description": "1 identified file has policy warnings. https://wb.example.com/identified",
+    "content": {
+      "body": "1 identified file has policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in identified files](https://wb.example.com/identified)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "minor",
+    "fingerprint": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerability",
+    "description": "1 component has medium severity vulnerabilities: other 1.0. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "1 component has medium severity vulnerabilities (1 counted CVE in all):\n\n- other 1.0: 1 medium\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)"
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "minor",
+    "fingerprint": "5c6d6463558873ba01d174a1815a87632dffb2d8d03abca42f3e779b7dfcd3e0",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_identification",
+    "description": "src/none.c needs identification. https://wb.example.com/file/src/none.c",
+    "content": {
+      "body": "FossID found a file that needs identification: `src/none.c`.\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/none.c)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "info",
+    "fingerprint": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e",
+    "location": {
+      "path": "src/none.c",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-pending_identification",
+    "description": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8. https://wb.example.com/file/src/snippet.c",
+    "content": {
+      "body": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/snippet.c)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "info",
+    "fingerprint": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
+    "location": {
+      "path": "src/snippet.c",
+      "lines": {
+        "begin": 2,
+        "end": 3
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-component_approval",
+    "description": "1 component is pending in Workbench: jq 1.0. https://wb.example.com/components",
+    "content": {
+      "body": "1 component is pending in Workbench:\n\n- jq 1.0\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://wb.example.com/components)"
+    },
+    "categories": [
+      "Compatibility"
+    ],
+    "severity": "info",
+    "fingerprint": "b134873317c54a5a64b36d16c968970315164ac8287c73917b4ba56feb9310b1",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerability",
+    "description": "1 component has unscored vulnerabilities: unscored 1.0. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "1 component has unscored vulnerabilities (1 counted CVE in all):\n\n- unscored 1.0: 1 unscored\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)"
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "info",
+    "fingerprint": "86a89c14a3a30105ceff0b189dab488de458f2c197b753c3a44a1791017e5da6",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  },
+  {
+    "type": "issue",
+    "check_name": "fossid-vulnerability",
+    "description": "1 Low CVE is suppressed by VEX. https://wb.example.com/vulnerabilities",
+    "content": {
+      "body": "1 Low CVE is suppressed by VEX.\n\nNo component has a counted vulnerability of these severities.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)"
+    },
+    "categories": [
+      "Security"
+    ],
+    "severity": "info",
+    "fingerprint": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
+    "location": {
+      "path": ".",
+      "lines": {
+        "begin": 1
+      }
+    }
+  }
+]
+
+===== json summary: console =====
+Annotations (json): 11 annotations, written to <folder>/json-summary
+
+===== json summary: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": "https://wb.example.com/project"
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": "https://wb.example.com/scan"
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": false,
+      "passed": true,
+      "count": 3,
+      "summary": "3 files are pending identification.",
+      "links": [
+        {
+          "url": "https://wb.example.com/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
+      "top_matches_looked_up": 3
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": false,
+      "passed": true,
+      "count": 3,
+      "summary": "This scan has 3 policy warnings: 1 in identified files, 2 in dependencies.",
+      "links": [
+        {
+          "url": "https://wb.example.com/identified",
+          "label": "Review policy warnings in identified files"
+        },
+        {
+          "url": "https://wb.example.com/dependencies",
+          "label": "Review policy warnings in dependencies"
+        }
+      ],
+      "top_matches_looked_up": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": false,
+      "passed": true,
+      "count": 4,
+      "summary": "4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.",
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": false,
+      "passed": true,
+      "count": 4,
+      "summary": "2 components are not approved: 1 rejected, 1 pending.",
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null
+    }
+  },
+  "overall_passed": true,
+  "findings": [
+    {
+      "id": "247680717675c4600248bf7ad13dc811226657ae78935af756c9896683b3f91e",
+      "kind": "vulnerability",
+      "gate": "vulnerabilities",
+      "rule_id": "vulnerability/critical",
+      "risk": "critical",
+      "blocking": false,
+      "title": "Components with Critical Severity Vulnerabilities",
+      "summary": "1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX.",
+      "message": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "severity": "critical",
+        "suppressed_by_vex": 1,
+        "max_base_score": 9.8,
+        "components": [
+          {
+            "name": "lib",
+            "version": "1.0",
+            "counted": 2,
+            "breakdown": "1 critical, 1 medium",
+            "max_base_score": 9.8,
+            "kev": true,
+            "cves": [
+              {
+                "cve": "CVE-1",
+                "severity": "critical",
+                "base_score": 9.8,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": 0.9,
+                "kev": true,
+                "vex_state": "",
+                "suppressed": false
+              },
+              {
+                "cve": "CVE-2",
+                "severity": "medium",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              },
+              {
+                "cve": "CVE-5",
+                "severity": "critical",
+                "base_score": 9.8,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "not_affected",
+                "suppressed": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/file",
+      "risk": "high",
+      "blocking": false,
+      "title": "Pending identification: src/gpl.c",
+      "summary": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only).",
+      "message": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/gpl.c)",
+      "location": {
+        "path": "src/gpl.c",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": {
+        "name": "op6",
+        "version": "1.0"
+      },
+      "license": {
+        "identifier": "GPL-2.0-only",
+        "category": "STRONG_COPYLEFT"
+      },
+      "links": [
+        {
+          "url": "https://wb.example.com/file/src/gpl.c",
+          "label": "Identify this file in Workbench"
+        }
+      ],
+      "details": {
+        "top_match": {
+          "component": "op6",
+          "version": "1.0",
+          "author": "someone",
+          "match_type": "full",
+          "hits": "all",
+          "matched_file": "drivers/vsf.c",
+          "source_url": "https://github.com/x/op6",
+          "file_license": "GPL-2.0-only",
+          "file_license_category": "STRONG_COPYLEFT",
+          "component_license": "GPL-2.0-or-later",
+          "component_license_category": "STRONG_COPYLEFT"
+        }
+      }
+    },
+    {
+      "id": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/rejected",
+      "risk": "high",
+      "blocking": false,
+      "title": "Components rejected in Workbench are found in this scan",
+      "summary": "1 component is rejected in Workbench: openssl 1.0.",
+      "message": "1 component is rejected in Workbench:\n\n- openssl 1.0 (by jdoe, “No GPL”)\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "rejected",
+        "components": [
+          {
+            "name": "openssl",
+            "version": "1.0",
+            "approver": "jdoe",
+            "comment": "No GPL"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+      "kind": "policy_warning",
+      "gate": "policy_warnings",
+      "rule_id": "policy-warning/dependencies",
+      "risk": "medium",
+      "blocking": false,
+      "title": "Dependencies with policy warnings",
+      "summary": "2 dependencies have policy warnings.",
+      "message": "2 dependencies have policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in dependencies](https://wb.example.com/dependencies)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/dependencies",
+          "label": "Review policy warnings in dependencies"
+        }
+      ],
+      "details": {
+        "source": "dependencies",
+        "count": 2
+      }
+    },
+    {
+      "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+      "kind": "policy_warning",
+      "gate": "policy_warnings",
+      "rule_id": "policy-warning/files",
+      "risk": "medium",
+      "blocking": false,
+      "title": "Identified files with policy warnings",
+      "summary": "1 identified file has policy warnings.",
+      "message": "1 identified file has policy warnings.\n\n**What to do**: review them in Workbench, which shows the policy rule each one triggers.\n\n**Workbench**: [Review policy warnings in identified files](https://wb.example.com/identified)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/identified",
+          "label": "Review policy warnings in identified files"
+        }
+      ],
+      "details": {
+        "source": "files",
+        "count": 1
+      }
+    },
+    {
+      "id": "5c6d6463558873ba01d174a1815a87632dffb2d8d03abca42f3e779b7dfcd3e0",
+      "kind": "vulnerability",
+      "gate": "vulnerabilities",
+      "rule_id": "vulnerability/medium",
+      "risk": "medium",
+      "blocking": false,
+      "title": "Components with Medium Severity Vulnerabilities",
+      "summary": "1 component has medium severity vulnerabilities: other 1.0.",
+      "message": "1 component has medium severity vulnerabilities (1 counted CVE in all):\n\n- other 1.0: 1 medium\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "severity": "medium",
+        "suppressed_by_vex": 0,
+        "max_base_score": 5.0,
+        "components": [
+          {
+            "name": "other",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 medium",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-3",
+                "severity": "medium",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/file",
+      "risk": "low",
+      "blocking": false,
+      "title": "Pending identification: src/none.c",
+      "summary": "src/none.c needs identification.",
+      "message": "FossID found a file that needs identification: `src/none.c`.\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/none.c)",
+      "location": {
+        "path": "src/none.c",
+        "begin_line": 1,
+        "end_line": null
+      },
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/file/src/none.c",
+          "label": "Identify this file in Workbench"
+        }
+      ],
+      "details": {}
+    },
+    {
+      "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
+      "kind": "pending_identification",
+      "gate": "pending_files",
+      "rule_id": "pending-identification/snippet",
+      "risk": "low",
+      "blocking": false,
+      "title": "Pending identification: src/snippet.c",
+      "summary": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8.",
+      "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.\n\n**Workbench**: [Identify this file in Workbench](https://wb.example.com/file/src/snippet.c)",
+      "location": {
+        "path": "src/snippet.c",
+        "begin_line": 2,
+        "end_line": 3
+      },
+      "component": {
+        "name": "zlib",
+        "version": "1.3"
+      },
+      "license": {
+        "identifier": "Zlib",
+        "category": "PERMISSIVE"
+      },
+      "links": [
+        {
+          "url": "https://wb.example.com/file/src/snippet.c",
+          "label": "Identify this file in Workbench"
+        }
+      ],
+      "details": {
+        "top_match": {
+          "component": "zlib",
+          "version": "1.3",
+          "author": "",
+          "match_type": "partial",
+          "hits": "12 (40%)",
+          "matched_file": "",
+          "source_url": "",
+          "file_license": "Zlib",
+          "file_license_category": "PERMISSIVE",
+          "component_license": "",
+          "component_license_category": ""
+        },
+        "line_source": "highlighting",
+        "matched_ranges": [
+          {
+            "begin_line": 2,
+            "end_line": 3
+          },
+          {
+            "begin_line": 8,
+            "end_line": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "b134873317c54a5a64b36d16c968970315164ac8287c73917b4ba56feb9310b1",
+      "kind": "component_approval",
+      "gate": "component_approvals",
+      "rule_id": "component-approval/pending",
+      "risk": "low",
+      "blocking": false,
+      "title": "Components pending approval in Workbench",
+      "summary": "1 component is pending in Workbench: jq 1.0.",
+      "message": "1 component is pending in Workbench:\n\n- jq 1.0\n\n**What to do**: please review them in Workbench.\n\n**Workbench**: [Review component approvals in Workbench](https://wb.example.com/components)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "details": {
+        "status": "pending",
+        "components": [
+          {
+            "name": "jq",
+            "version": "1.0",
+            "approver": "",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "86a89c14a3a30105ceff0b189dab488de458f2c197b753c3a44a1791017e5da6",
+      "kind": "vulnerability",
+      "gate": "vulnerabilities",
+      "rule_id": "vulnerability/unscored",
+      "risk": "info",
+      "blocking": false,
+      "title": "Components with Unscored Vulnerabilities",
+      "summary": "1 component has unscored vulnerabilities: unscored 1.0.",
+      "message": "1 component has unscored vulnerabilities (1 counted CVE in all):\n\n- unscored 1.0: 1 unscored\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "severity": "unscored",
+        "suppressed_by_vex": 0,
+        "max_base_score": 5.0,
+        "components": [
+          {
+            "name": "unscored",
+            "version": "1.0",
+            "counted": 1,
+            "breakdown": "1 unscored",
+            "max_base_score": 5.0,
+            "kev": false,
+            "cves": [
+              {
+                "cve": "CVE-4",
+                "severity": "unscored",
+                "base_score": 5.0,
+                "cvss_version": "",
+                "vector": "",
+                "epss_score": null,
+                "kev": false,
+                "vex_state": "",
+                "suppressed": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
+      "kind": "vulnerability",
+      "gate": "vulnerabilities",
+      "rule_id": "vulnerability/vex-suppressed",
+      "risk": "info",
+      "blocking": false,
+      "title": "Vulnerabilities suppressed by VEX",
+      "summary": "1 Low CVE is suppressed by VEX.",
+      "message": "1 Low CVE is suppressed by VEX.\n\nNo component has a counted vulnerability of these severities.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities)",
+      "location": null,
+      "component": null,
+      "license": null,
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "details": {
+        "suppressed_by_vex": {
+          "low": 1
+        }
+      }
+    }
+  ],
+  "rules": {
+    "component-approval/pending": {
+      "name": "Components pending approval in Workbench",
+      "description": "Components of this scan await an approval decision in Workbench.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "component-approval/rejected": {
+      "name": "Components rejected in Workbench are found in this scan",
+      "description": "Components rejected for this project in Workbench are part of this scan.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "pending-identification/file": {
+      "name": "Pending identification",
+      "description": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "pending-identification/snippet": {
+      "name": "Pending snippet identification",
+      "description": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning/dependencies": {
+      "name": "Dependencies with policy warnings",
+      "description": "Dependencies found by dependency analysis trigger a license policy rule. Review them in Workbench's Dependencies tab, which shows the rule each one triggers.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "policy-warning/files": {
+      "name": "Identified files with policy warnings",
+      "description": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/critical": {
+      "name": "Components with Critical Severity Vulnerabilities",
+      "description": "Components in this scan whose highest counted vulnerability (after VEX) is critical severity. Review them in Workbench's security review.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/medium": {
+      "name": "Components with Medium Severity Vulnerabilities",
+      "description": "Components in this scan whose highest counted vulnerability (after VEX) is medium severity. Review them in Workbench's security review.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/unscored": {
+      "name": "Components with Unscored Vulnerabilities",
+      "description": "Components in this scan whose counted vulnerabilities have no severity score.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    },
+    "vulnerability/vex-suppressed": {
+      "name": "Vulnerabilities suppressed by VEX",
+      "description": "Vulnerabilities whose VEX state takes them out of the gate, of severities no component has counted vulnerabilities in. Informational.",
+      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
+    }
+  }
+}
+
+===== json detailed: console =====
+Annotations (json): 11 annotations, written to <folder>/json-detailed
+
+===== json detailed: file =====
+(same as json summary: file)
+
+===== sarif detailed: console =====
+Annotations (sarif): 3 annotations, written to <folder>/sarif-detailed; 8 without a file left out
+
+===== sarif detailed: file =====
+(same as github detailed: file)

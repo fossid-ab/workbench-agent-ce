@@ -10,11 +10,8 @@ import pytest
 
 from workbench_agent.api.exceptions import ApiError
 from workbench_agent.services.gate_results import lookups
-from workbench_agent.services.gate_results.builder import (
-    GateOptions,
-    GateRead,
-    build_gate_results,
-)
+from workbench_agent.services.gate_results.builder import build_gate_results
+from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,

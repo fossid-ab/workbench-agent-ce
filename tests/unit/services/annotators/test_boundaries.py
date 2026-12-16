@@ -69,7 +69,7 @@ def test_annotator_modules_import_only_the_shared_contract(path):
 
 
 @pytest.mark.parametrize(
-    "path", sorted((SERVICES / "gate_results").glob("*.py")), ids=lambda p: p.stem
+    "path", sorted((SERVICES / "gate_results").rglob("*.py")), ids=lambda p: p.stem
 )
 def test_gate_results_know_nothing_of_annotators_or_the_cli(path):
     forbidden = ("services.annotators", "handlers", "cli")

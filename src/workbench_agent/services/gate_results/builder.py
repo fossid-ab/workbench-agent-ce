@@ -4,683 +4,84 @@
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
 
 The gates' own reads come in as ``GateRead`` values and the top KB matches, when
-looked up, as ``TopMatches``. The builder makes no Workbench calls itself.
+looked up, as ``TopMatches``. Each gate's findings and words come from its module
+in ``gates``; this one puts them together. It makes no Workbench calls.
 """
 
-import logging
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional
 
 from workbench_agent import __version__
-from workbench_agent.api.services.component_approval_service import approval_status
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.lookups import (
-    MatchLookup,
-    TopMatches,
+from workbench_agent.services.gate_results.gates import approvals, pending, policy, vulnerabilities
+from workbench_agent.services.gate_results.gates.common import (
+    check_error_finding,
+    page_links,
+    workbench_link,
 )
-from workbench_agent.services.gate_results.lookups import row_text as _text
+from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
+from workbench_agent.services.gate_results.lookups import TopMatches
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
-    GATE_LABELS,
     GATE_PENDING,
     GATE_POLICY,
     GATE_VULNERABILITIES,
     GATES,
-    KIND_APPROVAL,
-    KIND_CHECK_ERROR,
-    KIND_PENDING,
-    KIND_POLICY,
-    KIND_VULNERABILITY,
     STATUS_FAILED,
     STATUS_OK,
-    Component,
     Finding,
     GateEntry,
     GateResults,
-    License,
-    Link,
-    Location,
     Target,
-    TopMatch,
 )
-from workbench_agent.services.gate_results.paths import repository_path
 
-logger = logging.getLogger("workbench-agent")
-
-#: Components written into a grouped finding's message; all are in its details.
-COMPONENT_MESSAGE_LIMIT = 20
-
-
-@dataclass
-class GateRead:
-    """What one gate read, as the handler hands it over."""
-
-    #: ``ok``, ``failed`` or ``not_supported``.
-    status: str
-    #: Whether its ``--fail-on-*`` option was given.
-    enabled: bool
-    passed: bool
-    count: int
-    #: Pending: paths. Vulnerabilities: counted rows. Approvals: component rows.
-    items: List[Any] = field(default_factory=list)
-    #: Vulnerabilities only: rows VEX took out of the gate.
-    suppressed: List[Dict[str, Any]] = field(default_factory=list)
-    #: Policy only: warnings in identified ``files`` and in ``dependencies``, when known.
-    by_source: Dict[str, int] = field(default_factory=dict)
-    #: The gate's message when its read failed.
-    error: str = ""
-
-
-@dataclass
-class GateOptions:
-    """The ``--fail-on-*`` options in effect."""
-
-    fail_on_pending: bool = False
-    fail_on_policy: bool = False
-    vuln_threshold: Optional[str] = None
-    approval_fail_on: Sequence[str] = ()
-
-
-# ---------------------------------------------------------------- helpers
-
-
-def _link(value: Any) -> Optional[Link]:
-    if isinstance(value, dict) and value.get("url"):
-        return Link(url=value["url"], label=value.get("message") or "")
-    return None
-
-
-def _links_attr(workbench_links: Any, name: str) -> Optional[Link]:
-    if workbench_links is None:
-        return None
-    try:
-        return _link(getattr(workbench_links, name, None))
-    except Exception as e:  # a link is never worth failing the output for
-        logger.debug("Could not build Workbench link '%s': %s", name, e)
-        return None
-
-
-def _file_link(workbench_links: Any, path: str) -> Optional[Link]:
-    file_link = getattr(workbench_links, "file", None) if workbench_links else None
-    if callable(file_link):
-        try:
-            link = _link(file_link(path))
-            if link:
-                return link
-        except Exception as e:
-            logger.debug("Could not build Workbench file link for '%s': %s", path, e)
-    return _links_attr(workbench_links, "pending")
-
-
-def _with_link(lines: List[str], links: List[Link]) -> str:
-    if links:
-        link = links[0]
-        lines.append(f"**Workbench**: [{link.label or link.url}]({link.url})")
-    return "\n\n".join(lines)
-
-
-def _component_label(name: str, version: str) -> str:
-    return " ".join(part for part in (name, version) if part) or "unknown component"
-
-
-#: Components named in a grouped finding's plain-text summary.
-SUMMARY_NAME_LIMIT = 3
-
-
-def _names(components: List[Dict[str, Any]]) -> str:
-    """``a 1.0, b 2.0, c 3.0 and 4 more``."""
-    labels = [_component_label(c["name"], c["version"]) for c in components]
-    shown = labels[:SUMMARY_NAME_LIMIT]
-    rest = len(labels) - len(shown)
-    return ", ".join(shown) + (f" and {rest} more" if rest else "")
-
-
-def _license_pairs(match: TopMatch) -> List[Tuple[str, str]]:
-    """``(identifier, category)`` of the file's license, then the component's, when known."""
-    pairs = [
-        (match.file_license, match.file_license_category),
-        (match.component_license, match.component_license_category),
-    ]
-    return [(i, c) for i, c in pairs if i or c]
-
-
-def _licenses(match: TopMatch) -> List[str]:
-    """``IDENTIFIER (CATEGORY)`` for the file's license, then the component's if different."""
-    labels: List[str] = []
-    for identifier, category in _license_pairs(match):
-        if identifier:
-            label = f"{identifier} ({category})" if category else identifier
-            if label not in labels:
-                labels.append(label)
-    return labels
-
-
-def _match_lines(match: TopMatch) -> List[str]:
-    summary = _component_label(match.component, match.version)
-    if match.author:
-        summary += f" by {match.author}"
-    extra = ", ".join(
-        v for v in (match.match_type and f"{match.match_type} match", match.hits) if v
-    )
-    if extra:
-        summary += f" ({extra})"
-    lines = [f"**Top match**: {summary}"]
-    licenses = _licenses(match)
-    if licenses:
-        lines.append(f"**License**: {', '.join(licenses)}")
-    if match.matched_file:
-        lines.append(f"**Matched file**: `{match.matched_file}`")
-    if match.source_url:
-        lines.append(f"**Source**: {match.source_url}")
-    return lines
-
-
-def _match_license(match: Optional[TopMatch]) -> Optional[License]:
-    """The license behind the risk: a copyleft one first, else the file's, then the component's."""
-    pairs = _license_pairs(match) if match else []
-    if not pairs:
-        return None
-    copyleft = [p for p in pairs if p[1] in rules.COPYLEFT_CATEGORIES]
-    identifier, category = (copyleft or pairs)[0]
-    return License(identifier=identifier, category=category)
-
-
-# ---------------------------------------------------------- findings
-
-
-def _range_label(begin: int, end: int) -> str:
-    return f"{begin}" if begin == end else f"{begin}–{end}"
-
-
-def _pending_findings(
-    paths: Iterable[str],
-    lookups: Dict[str, MatchLookup],
-    options: GateOptions,
-    workbench_links: Any,
-    source_root: Optional[str] = None,
-) -> List[Finding]:
-    findings = []
-    for workbench_path in sorted({p for p in paths if p}):
-        found = lookups.get(workbench_path)
-        match = found.top_match if found else None
-        links = [link for link in (_file_link(workbench_links, workbench_path),) if link]
-        path = repository_path(workbench_path, source_root)
-        title = f"Pending identification: {path}"
-        summary = f"{path} needs identification"
-        lines = [f"FossID found a file that needs identification: `{path}`."]
-        component = None
-        location = Location(path=path)
-        license_ = _match_license(match)
-        if match:
-            lines += _match_lines(match)
-            if match.component:
-                component = Component(match.component, match.version)
-                extra = ", ".join(
-                    v
-                    for v in (
-                        match.match_type and f"{match.match_type} match",
-                        license_.identifier if license_ else "",
-                    )
-                    if v
-                )
-                summary += f"; top match {_component_label(match.component, match.version)}"
-                summary += f" ({extra})" if extra else ""
-        if found and found.ranges:
-            begin, end = found.ranges[0]
-            location = Location(path=path, begin_line=begin, end_line=end)
-            labels = ", ".join(_range_label(b, e) for b, e in found.ranges)
-            lines.append(f"**Matched lines**: {labels}")
-            summary += f" at line{'s' if labels != str(begin) else ''} {labels}"
-        lines.append(
-            "**What to do**: confirm which component this file comes from, "
-            "or mark it as your own code."
-        )
-        details: Dict[str, Any] = {}
-        if path != workbench_path:
-            details["workbench_path"] = workbench_path
-        if match:
-            details["top_match"] = match
-        if found and found.line_source:
-            details["line_source"] = found.line_source
-            details["matched_ranges"] = [{"begin_line": b, "end_line": e} for b, e in found.ranges]
-        findings.append(
-            Finding(
-                id=rules.fingerprint(KIND_PENDING, path),
-                kind=KIND_PENDING,
-                gate=GATE_PENDING,
-                rule_id=(
-                    "pending-identification/snippet"
-                    if match and match.match_type == "partial"
-                    else "pending-identification/file"
-                ),
-                risk=rules.pending_risk(match),
-                blocking=options.fail_on_pending,
-                title=title,
-                summary=summary + ".",
-                message=_with_link(lines, links),
-                location=location,
-                component=component,
-                license=license_,
-                links=links,
-                details=details,
-            )
-        )
-    return findings
-
-
-def _policy_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
-    """
-    One finding per source with warnings, identified files and dependencies, each
-    linking to its Workbench tab; which rule each one triggers is listed there.
-    Without Workbench's split, one finding for the total.
-    """
-    links = _source_links(read, workbench_links)
-    counts = [(s, n) for s, n in read.by_source.items() if n > 0 and s in POLICY_SOURCES]
-    if not counts:
-        counts = [("all", read.count)]
-    findings = []
-    for source, count in counts:
-        if source == "all":
-            rule_id = "policy-warning"
-            summary = _policy_summary(read)
-            source_links = _policy_links(read, workbench_links)
-        else:
-            rule_id, (one, many), _, _ = POLICY_SOURCES[source]
-            summary = f"{_plural(count, one, many)} policy warnings."
-            source_links = [links[source]] if source in links else []
-        lines = [
-            summary,
-            "**What to do**: review them in Workbench, which shows the policy rule each one "
-            "triggers.",
-        ]
-        findings.append(
-            Finding(
-                id=rules.fingerprint(KIND_POLICY, source),
-                kind=KIND_POLICY,
-                gate=GATE_POLICY,
-                rule_id=rule_id,
-                risk=rules.POLICY_RISK,
-                blocking=options.fail_on_policy,
-                title=rules.rule(rule_id).name,
-                summary=summary,
-                message=_with_link(lines, source_links),
-                links=source_links,
-                details={"source": source, "count": count},
-            )
-        )
-    return findings
-
-
-def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
-    return (
-        _text(row, "component_name", "component", "name"),
-        _text(row, "version", "component_version"),
-    )
-
-
-def _as_float(value: Any) -> Optional[float]:
-    try:
-        return float(value) if value not in (None, "") else None
-    except (TypeError, ValueError):
-        return None
-
-
-def _cve(row: Dict[str, Any], suppressed: bool) -> Dict[str, Any]:
-    return {
-        "cve": _text(row, "cve") or "unknown CVE",
-        "severity": rules.vuln_severity(row),
-        "base_score": _as_float(row.get("base_score")),
-        "cvss_version": _text(row, "cvss_version"),
-        "vector": _text(row, "vector_string"),
-        "epss_score": _as_float(row.get("epss_score")),
-        "kev": str(row.get("has_kev") or "").strip().lower() in ("1", "true"),
-        "vex_state": rules.vex_state(row),
-        "suppressed": suppressed,
-    }
-
-
-def _max_score(cves: Iterable[Dict[str, Any]]) -> Optional[float]:
-    scores = [c["base_score"] for c in cves if c["base_score"] is not None]
-    return max(scores) if scores else None
-
-
-def _plural(n: int, one: str, many: str) -> str:
-    """``1 file`` or ``6,888 files``."""
-    return f"{n:,} {one if n == 1 else many}"
-
-
-def _breakdown(cves: List[Dict[str, Any]]) -> str:
-    """``1 critical, 2 high`` for a component's counted CVEs."""
-    counts = {s: sum(1 for c in cves if c["severity"] == s) for s in rules.SEVERITIES}
-    return ", ".join(f"{n} {s}" for s, n in counts.items() if n)
-
-
-def _vex_line(severity: str, n: int) -> str:
-    label = severity.capitalize()
-    return f"{_plural(n, f'{label} CVE is', f'{label} CVEs are')} suppressed by VEX."
-
-
-def _vulnerability_findings(
-    counted: List[Dict[str, Any]],
-    suppressed: List[Dict[str, Any]],
-    options: GateOptions,
-    workbench_links: Any,
-) -> List[Finding]:
-    """
-    One finding per severity: the components whose highest counted CVE has it.
-
-    Each component appears once, under its highest severity. CVEs that VEX took
-    out of the gate are counted by their own severity, in the group of that
-    severity or, when it has no components, in one non-blocking VEX finding.
-    """
-    components: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
-    for rows, key in ((counted, "counted"), (suppressed, "suppressed")):
-        for row in rows:
-            group = components.setdefault(_vuln_component(row), {"counted": [], "suppressed": []})
-            group[key].append(_cve(row, key == "suppressed"))
-    by_severity: Dict[str, List[Dict[str, Any]]] = {s: [] for s in rules.SEVERITIES}
-    for (name, version), group in components.items():
-        cves = sorted(
-            group["counted"] + group["suppressed"],
-            key=lambda c: (c["suppressed"], rules.SEVERITIES.index(c["severity"]), c["cve"]),
-        )
-        if group["counted"]:
-            worst = min(rules.SEVERITIES.index(c["severity"]) for c in group["counted"])
-            by_severity[rules.SEVERITIES[worst]].append(
-                {
-                    "name": name or "unknown component",
-                    "version": version,
-                    "counted": len(group["counted"]),
-                    "breakdown": _breakdown(group["counted"]),
-                    "max_base_score": _max_score(group["counted"]),
-                    "kev": any(c["kev"] for c in group["counted"]),
-                    "cves": cves,
-                }
-            )
-    vex_counts = {
-        s: sum(1 for r in suppressed if rules.vuln_severity(r) == s) for s in rules.SEVERITIES
-    }
-    links = [link for link in (_links_attr(workbench_links, "vulnerabilities"),) if link]
-
-    findings = []
-    leftover_vex = {}
-    for severity in rules.SEVERITIES:
-        group_rows = by_severity[severity]
-        if not group_rows:
-            if vex_counts[severity]:
-                leftover_vex[severity] = vex_counts[severity]
-            continue
-        group_rows.sort(key=lambda c: (-c["counted"], c["name"], c["version"]))
-        n = len(group_rows)
-        total = sum(c["counted"] for c in group_rows)
-        kind_label = severity if severity == rules.UNSCORED else f"{severity} severity"
-        lines = [
-            f"{_plural(n, 'component has', 'components have')} {kind_label} "
-            f"vulnerabilities ({_plural(total, 'counted CVE', 'counted CVEs')} in all):"
-        ]
-        shown = group_rows[:COMPONENT_MESSAGE_LIMIT]
-        lines.append(
-            "\n".join(
-                f"- {_component_label(c['name'], c['version'])}: {c['breakdown']}" for c in shown
-            )
-        )
-        if n > len(shown):
-            lines.append(f"... and {n - len(shown)} more.")
-        summary = (
-            f"{_plural(n, 'component has', 'components have')} {kind_label} "
-            f"vulnerabilities: {_names(group_rows)}"
-        )
-        if vex_counts[severity]:
-            lines.append(_vex_line(severity, vex_counts[severity]))
-            summary += f"; {_vex_line(severity, vex_counts[severity])[:-1]}"
-        rule_id = f"vulnerability/{severity}"
-        findings.append(
-            Finding(
-                id=rules.fingerprint(
-                    KIND_VULNERABILITY,
-                    severity,
-                    *sorted(f"{c['name']}@{c['version']}" for c in group_rows),
-                ),
-                kind=KIND_VULNERABILITY,
-                gate=GATE_VULNERABILITIES,
-                rule_id=rule_id,
-                risk=rules.vulnerability_risk(severity),
-                blocking=rules.vulnerability_blocking(severity, options.vuln_threshold),
-                title=rules.rule(rule_id).name,
-                summary=summary + ".",
-                message=_with_link(lines, links),
-                links=links,
-                details={
-                    "severity": severity,
-                    "suppressed_by_vex": vex_counts[severity],
-                    "max_base_score": _max_score(
-                        cve for c in group_rows for cve in c["cves"] if not cve["suppressed"]
-                    ),
-                    "components": group_rows,
-                },
-            )
-        )
-    if leftover_vex:
-        lines = [_vex_line(s, n) for s, n in leftover_vex.items()]
-        lines.append("No component has a counted vulnerability of these severities.")
-        findings.append(
-            Finding(
-                id=rules.fingerprint(KIND_VULNERABILITY, "vex", *sorted(leftover_vex)),
-                kind=KIND_VULNERABILITY,
-                gate=GATE_VULNERABILITIES,
-                rule_id="vulnerability/vex-suppressed",
-                risk="info",
-                blocking=False,
-                title=rules.rule("vulnerability/vex-suppressed").name,
-                summary=" ".join(lines[:-1]),
-                message=_with_link(lines, links),
-                links=links,
-                details={"suppressed_by_vex": leftover_vex},
-            )
-        )
-    return findings
-
-
-#: Approval statuses reported even when not gated; others only when gated.
-REPORTED_APPROVAL_STATUSES = ("rejected", "pending")
-
-
-def _approval_findings(
-    rows: List[Dict[str, Any]], options: GateOptions, workbench_links: Any
-) -> List[Finding]:
-    """One finding per unapproved status: rejected, pending, and any other status gated."""
-    groups: Dict[str, List[Dict[str, Any]]] = {}
-    for row in rows:
-        status = approval_status(row)
-        if status == "approved":
-            continue
-        if status not in REPORTED_APPROVAL_STATUSES and status not in options.approval_fail_on:
-            continue
-        groups.setdefault(status, []).append(
-            {
-                "name": _text(row, "name") or "unknown component",
-                "version": _text(row, "version"),
-                "approver": _text(row, "approver_username"),
-                "comment": _text(row, "approval_comment"),
-            }
-        )
-    links = [link for link in (_links_attr(workbench_links, "project_components"),) if link]
-    findings = []
-    for status, components in groups.items():
-        components.sort(key=lambda c: (c["name"], c["version"]))
-        status_label = status.replace("_", " ")
-        n = len(components)
-        verb = "is" if n == 1 else "are"
-        if status == "not_requested":
-            lines = [f"{_plural(n, 'component has', 'components have')} no approval request:"]
-        else:
-            lines = [f"{_plural(n, 'component', 'components')} {verb} {status_label} in Workbench:"]
-        shown = components[:COMPONENT_MESSAGE_LIMIT]
-        entries = []
-        for c in shown:
-            entry = f"- {_component_label(c['name'], c['version'])}"
-            note = ", ".join(
-                part
-                for part in (
-                    c["approver"] and status == "rejected" and f"by {c['approver']}",
-                    c["comment"] and f"“{c['comment']}”",
-                )
-                if part
-            )
-            entries.append(f"{entry} ({note})" if note else entry)
-        lines.append("\n".join(entries))
-        if n > len(shown):
-            lines.append(f"... and {n - len(shown)} more.")
-        lines.append("**What to do**: please review them in Workbench.")
-        rule_id = f"component-approval/{rules.slug(status)}"
-        if status == "not_requested":
-            summary = f"{_plural(n, 'component has', 'components have')} no approval request"
-        else:
-            summary = f"{_plural(n, 'component', 'components')} {verb} {status_label} in Workbench"
-        findings.append(
-            Finding(
-                id=rules.fingerprint(
-                    KIND_APPROVAL,
-                    status,
-                    *(f"{c['name']}@{c['version']}" for c in components),
-                ),
-                kind=KIND_APPROVAL,
-                gate=GATE_APPROVALS,
-                rule_id=rule_id,
-                risk=rules.approval_risk(status),
-                blocking=status in options.approval_fail_on,
-                title=rules.rule(rule_id).name,
-                summary=f"{summary}: {_names(components)}.",
-                message=_with_link(lines, links),
-                links=links,
-                details={"status": status, "components": components},
-            )
-        )
-    return findings
-
-
-def _check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Finding:
-    label = GATE_LABELS[gate].lower()
-    links = [link for link in (_links_attr(workbench_links, "scan"),) if link]
-    lines = [
-        f"FossID could not read the scan's {label}, so they are not in this report.",
-        f"**Error**: {read.error}" if read.error else "",
-    ]
-    return Finding(
-        id=rules.fingerprint(KIND_CHECK_ERROR, gate),
-        kind=KIND_CHECK_ERROR,
-        gate=gate,
-        rule_id="check-error",
-        risk=rules.CHECK_ERROR_RISK,
-        blocking=read.enabled,
-        title=f"Could not read {label}",
-        summary=f"FossID could not read the scan's {label}"
-        + (f": {read.error.rstrip('.')}." if read.error else "."),
-        message=_with_link([line for line in lines if line], links),
-        links=links,
-        details={"gate": gate, "error": read.error},
-    )
-
-
-# ---------------------------------------------------------- gate entries
-
-#: The Workbench page where each gate's findings are handled.
-GATE_LINKS = {
-    GATE_PENDING: "pending",
-    GATE_POLICY: "policy",
-    GATE_VULNERABILITIES: "vulnerabilities",
-    GATE_APPROVALS: "project_components",
+#: The module that words each gate's results.
+GATE_MODULES: Dict[str, Any] = {
+    GATE_PENDING: pending,
+    GATE_POLICY: policy,
+    GATE_VULNERABILITIES: vulnerabilities,
+    GATE_APPROVALS: approvals,
 }
 
 
-#: Policy findings by source: rule id, what the count is of (one, many), and the
-#: Workbench tab where they are reviewed, with its label.
-POLICY_SOURCES = {
-    "files": (
-        rules.POLICY_FILES_RULE,
-        ("identified file has", "identified files have"),
-        "identified",
-        "Review policy warnings in identified files",
-    ),
-    "dependencies": (
-        "policy-warning/dependencies",
-        ("dependency has", "dependencies have"),
-        "dependencies",
-        "Review policy warnings in dependencies",
-    ),
-}
-
-
-def _source_links(read: GateRead, workbench_links: Any) -> Dict[str, Link]:
-    """The Identified or Dependencies tab, by source, for the sources with warnings."""
-    links = {}
-    for source, (_, _, name, label) in POLICY_SOURCES.items():
-        link = _links_attr(workbench_links, name) if read.by_source.get(source) else None
-        if link:
-            links[source] = Link(url=link.url, label=label)
-    return links
-
-
-def _policy_links(read: GateRead, workbench_links: Any) -> List[Link]:
-    """The tabs of the sources with warnings; the license review when Workbench gives none."""
-    links = list(_source_links(read, workbench_links).values())
-    return links or [link for link in (_links_attr(workbench_links, "policy"),) if link]
-
-
-def _gate_links(gate: str, read: GateRead, workbench_links: Any) -> List[Link]:
+def _gate_findings(
+    gate: str,
+    read: GateRead,
+    options: GateOptions,
+    matches: TopMatches,
+    workbench_links: Any,
+    source_root: Optional[str],
+) -> List[Finding]:
+    """A gate's findings: its check error when the read failed, none when not supported."""
     if read.status == STATUS_FAILED:
-        return [link for link in (_links_attr(workbench_links, "scan"),) if link]
-    if gate == GATE_POLICY:
-        return _policy_links(read, workbench_links)
-    return [link for link in (_links_attr(workbench_links, GATE_LINKS[gate]),) if link]
-
-
-def _policy_summary(read: GateRead) -> str:
-    """``This scan has 573 policy warnings: 51 in identified files, 522 in dependencies.``"""
-    text = f"This scan has {_plural(read.count, 'policy warning', 'policy warnings')}"
-    files, dependencies = read.by_source.get("files", 0), read.by_source.get("dependencies", 0)
-    if files and dependencies:
-        return f"{text}: {files:,} in identified files, {dependencies:,} in dependencies."
-    if files or dependencies:
-        return f"{text}, all in {'identified files' if files else 'dependencies'}."
-    return text + "."
-
-
-def _counts(counts: Dict[str, int]) -> str:
-    """``12 critical, 31 high`` for the non-zero counts, in order."""
-    return ", ".join(f"{n:,} {label}" for label, n in counts.items() if n)
-
-
-def _gate_summary(gate: str, read: GateRead, findings: List[Finding]) -> str:
-    """One plain sentence on what the gate found, from its own reads; empty for nothing."""
-    gate_findings = [f for f in findings if f.gate == gate]
-    if not gate_findings:
-        return ""
-    if read.status == STATUS_FAILED:
-        return gate_findings[0].summary
+        return [check_error_finding(gate, read, workbench_links)]
+    if read.status != STATUS_OK:
+        return []
     if gate == GATE_PENDING:
-        return f"{_plural(len(gate_findings), 'file is', 'files are')} pending identification."
-    if gate == GATE_POLICY:
-        return _policy_summary(read)
-    if gate == GATE_VULNERABILITIES:
-        severities = [rules.vuln_severity(r) for r in read.items if isinstance(r, dict)]
-        vex = len(read.suppressed)
-        text = f"{_plural(len(severities), 'counted vulnerability', 'counted vulnerabilities')}"
-        if severities:
-            text += f": {_counts({s: severities.count(s) for s in rules.SEVERITIES})}"
-        if vex:
-            text += f"; {vex:,} suppressed by VEX"
-        return text + "."
-    statuses = {
-        f.details.get("status", ""): len(f.details.get("components", [])) for f in gate_findings
-    }
-    total = sum(statuses.values())
-    labels = {status.replace("_", " "): n for status, n in statuses.items()}
-    return f"{_plural(total, 'component is', 'components are')} not approved: {_counts(labels)}."
+        return pending.build_findings(read, options, workbench_links, matches, source_root)
+    return GATE_MODULES[gate].build_findings(read, options, workbench_links)
 
 
-# ---------------------------------------------------------- entry points
+def _gate_entry(
+    gate: str, read: GateRead, findings: List[Finding], workbench_links: Any
+) -> GateEntry:
+    """A gate's entry, with a summary only when it has findings."""
+    module = GATE_MODULES[gate]
+    if read.status == STATUS_FAILED:
+        summary = findings[0].summary
+        links = page_links(workbench_links, "scan")
+    else:
+        summary = module.gate_summary(read, findings) if findings else ""
+        links = module.gate_links(read, workbench_links)
+    return GateEntry(
+        status=read.status,
+        enabled=read.enabled,
+        passed=read.passed,
+        count=read.count,
+        summary=summary,
+        links=links,
+    )
 
 
 def build_gate_results(
@@ -710,34 +111,11 @@ def build_gate_results(
     entries: Dict[str, GateEntry] = {}
     for gate in GATES:
         read = reads[gate]
-        entries[gate] = GateEntry(
-            status=read.status, enabled=read.enabled, passed=read.passed, count=read.count
-        )
-        if read.status == STATUS_FAILED:
-            findings.append(_check_error_finding(gate, read, workbench_links))
-
-    pending = reads[GATE_PENDING]
-    if pending.status == STATUS_OK:
+        found = _gate_findings(gate, read, options, matches, workbench_links, source_root)
+        entries[gate] = _gate_entry(gate, read, found, workbench_links)
+        findings += found
+    if reads[GATE_PENDING].status == STATUS_OK:
         entries[GATE_PENDING].top_matches_looked_up = matches.looked_up
-        findings += _pending_findings(
-            pending.items, matches.by_path, options, workbench_links, source_root
-        )
-
-    policy = reads[GATE_POLICY]
-    if policy.status == STATUS_OK and policy.count > 0:
-        findings += _policy_findings(policy, options, workbench_links)
-
-    vulns = reads[GATE_VULNERABILITIES]
-    if vulns.status == STATUS_OK:
-        findings += _vulnerability_findings(vulns.items, vulns.suppressed, options, workbench_links)
-
-    approvals = reads[GATE_APPROVALS]
-    if approvals.status == STATUS_OK:
-        findings += _approval_findings(approvals.items, options, workbench_links)
-
-    for gate, entry in entries.items():
-        entry.summary = _gate_summary(gate, reads[gate], findings)
-        entry.links = _gate_links(gate, reads[gate], workbench_links)
 
     generated = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     return GateResults(
@@ -757,5 +135,8 @@ def _with_url(target: Target, workbench_links: Any, link_name: str) -> Target:
     """``target`` with its Workbench page, unless it already has one."""
     if target.url:
         return target
-    link = _links_attr(workbench_links, link_name)
+    link = workbench_link(workbench_links, link_name)
     return replace(target, url=link.url) if link else target
+
+
+__all__ = ["GATE_MODULES", "build_gate_results"]

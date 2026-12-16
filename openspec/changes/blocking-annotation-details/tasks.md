@@ -9,13 +9,13 @@
 
 ## 1. Split the builder, same output
 
-- [ ] 1.1 Save every target's output in both modes, for the example, unreadable gates and a clean scan, as a comparison test
-- [ ] 1.2 Move each gate's code to `gate_results/gates/`, with `common.py` for shared helpers; 1.1 passes unchanged
-- [ ] 1.3 Extend `test_boundaries.py`: only `lookups.py` calls Workbench, and gate modules do not import each other
+- [x] 1.1 Save every target's output in both modes, for the example, unreadable gates and a clean scan, as a comparison test
+- [x] 1.2 Move each gate's code to `gate_results/gates/`, with `common.py` for shared helpers; 1.1 passes unchanged
+- [x] 1.3 Extend `test_boundaries.py`: only `lookups.py` calls Workbench, and gate modules do not import each other
 
 ## 2. Summaries on their own
 
-- [ ] 2.1 `build_summary` and `summarize` per gate, from gate reads only; pass approval counts by status through `GateRead`
+- [ ] 2.1 `build_summary` and `gate_summary` per gate, from gate reads only; pass approval counts by status through `GateRead`
 - [ ] 2.2 Security counts components by worst severity; approvals give all four statuses; `breakdown` in the model, schema, reference and example
 - [ ] 2.3 `notes.py` reads gate entries only; a note for every gate that fails the job, with a test for unsupported approvals
 - [ ] 2.4 Test: existing note ids are unchanged
