@@ -6,7 +6,10 @@ These functions help handlers avoid impacting running operations.
 
 import argparse
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict
+
+from workbench_agent.api.exceptions import ProcessError
+from workbench_agent.api.utils.process_waiter import StatusResult
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient
@@ -299,38 +302,45 @@ def _wait_for_kb_and_da_idle(
     client: "WorkbenchClient",
     scan_code: str,
     params: argparse.Namespace,
-) -> None:
+) -> Dict[str, StatusResult]:
     """
-    Wait until KB scan and dependency analysis are idle.
+    Wait until KB scan and dependency analysis are idle; return how each ended.
 
     Shared by read-command pre-flight checks. Timeout, API, and network
     errors propagate so callers do not continue with unverified results.
     """
     print("\nEnsuring Scans are Complete...")
 
-    scan_status = client.status_check.check_scan_status(scan_code)
-    if scan_status.is_active:
-        print("KB Scan is still in progress, waiting for it to complete...")
-        client.status_check.check_scan_status(
-            scan_code,
-            wait=True,
-            wait_retry_count=params.scan_number_of_tries,
-            wait_retry_interval=params.scan_wait_time,
-        )
-    print("KB Scan has completed successfully.")
-
-    da_status = client.status_check.check_dependency_analysis_status(scan_code)
-    if da_status.is_active:
-        print("Dependency Analysis is still in progress, waiting for it to complete...")
-        client.status_check.check_dependency_analysis_status(
-            scan_code,
-            wait=True,
-            wait_retry_count=params.scan_number_of_tries,
-            wait_retry_interval=params.scan_wait_time,
-        )
-    print("Dependency Analysis has completed successfully.")
+    results = {}
+    for name, check in (
+        ("KB Scan", client.status_check.check_scan_status),
+        ("Dependency Analysis", client.status_check.check_dependency_analysis_status),
+    ):
+        status = check(scan_code)
+        if status.is_active:
+            print(f"{name} is still in progress, waiting for it to complete...")
+            status = check(
+                scan_code,
+                wait=True,
+                wait_retry_count=params.scan_number_of_tries,
+                wait_retry_interval=params.scan_wait_time,
+            )
+        if status.is_failed:
+            print(f"⚠️ Warning: {name} did not complete: {_why_failed(status)}")
+        elif status.status == "NEW":
+            print(f"{name} has not been run.")
+        else:
+            print(f"{name} has completed successfully.")
+        results[name] = status
 
     logger.info("Verified scan '%s' is idle for read operations.", scan_code)
+    return results
+
+
+def _why_failed(status: StatusResult) -> str:
+    """For example ``FAILED (The process was cancelled)``."""
+    reason = f" ({status.error_message})" if status.error_message else ""
+    return f"{status.status}{reason}"
 
 
 def show_results_pre_flight_check(
@@ -362,8 +372,10 @@ def evaluate_gates_pre_flight_check(
     """
     Performs pre-flight checks for the evaluate-gates handler.
 
-    Waits for KB scan and dependency analysis. Errors propagate; the gates
-    handler maps them to a failed command result without running gates.
+    Waits for KB scan and dependency analysis. One that failed or was cancelled
+    is an error: its results are incomplete, so the gates could pass on files
+    that were never scanned. Errors propagate; the gates handler maps them to a
+    failed command result without running gates.
 
     Args:
         client: The Workbench API client instance
@@ -373,11 +385,14 @@ def evaluate_gates_pre_flight_check(
             - scan_wait_time: Seconds to wait between attempts
 
     Raises:
+        ProcessError: If the KB scan or dependency analysis failed or was cancelled
         ProcessTimeoutError: If scan processes don't complete in time
         ApiError: If API operations fail
         NetworkError: If network operations fail
     """
-    _wait_for_kb_and_da_idle(client, scan_code, params)
+    for name, status in _wait_for_kb_and_da_idle(client, scan_code, params).items():
+        if status.is_failed:
+            raise ProcessError(f"{name} ended as {_why_failed(status)}. Run it again first.")
 
 
 def download_reports_pre_flight_check(

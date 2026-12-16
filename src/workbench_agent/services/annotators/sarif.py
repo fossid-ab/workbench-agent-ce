@@ -17,6 +17,8 @@ from workbench_agent.services.gate_results.model import Finding, GateResults
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+#: Where the SARIF goes when ``--annotation-file-path`` is not given.
+DEFAULT_PATH = "fossid-gate-results.sarif"
 TOOL_NAME = "FossID Workbench Agent"
 TOOL_URI = "https://github.com/fossid-ab/workbench-agent-ce"
 #: The partial fingerprint key that carries ``Finding.id``.
@@ -106,4 +108,4 @@ def to_sarif(results: GateResults) -> Dict[str, Any]:
     }
 
 
-__all__ = ["FINGERPRINT_KEY", "level", "located", "to_sarif"]
+__all__ = ["DEFAULT_PATH", "FINGERPRINT_KEY", "level", "located", "to_sarif"]

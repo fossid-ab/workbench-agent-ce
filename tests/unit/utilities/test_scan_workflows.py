@@ -5,9 +5,11 @@ This module contains tests for scan workflow configuration functions.
 """
 
 import argparse
+from unittest.mock import patch
 
 import pytest
 
+from workbench_agent.api.exceptions import ProcessTimeoutError
 from workbench_agent.api.utils.process_waiter import StatusResult
 from workbench_agent.utilities.scan_workflows import (
     _determine_scans_to_run,
@@ -238,6 +240,7 @@ class TestExecuteScanWorkflow:
 
     def test_kb_scan_cancelled_failure_does_not_retry(
         self,
+        capsys,
         mocker,
         mock_client,
         scan_workflow_params,
@@ -262,9 +265,10 @@ class TestExecuteScanWorkflow:
             {},
         )
 
-        assert result is True
+        assert result is False
         assert mock_client.scan_operations.start_scan.call_count == 1
         mock_client.scan_operations.scan_failed_files.assert_not_called()
+        assert "KB Scan was cancelled. Results are incomplete." in capsys.readouterr().out
 
     def test_kb_scan_failure_retries_only_once_when_retry_fails(
         self,
@@ -294,6 +298,36 @@ class TestExecuteScanWorkflow:
             {},
         )
 
-        assert result is True
+        assert result is False
         assert mock_client.scan_operations.start_scan.call_count == 1
         mock_client.scan_operations.scan_failed_files.assert_called_once()
+
+    def test_kb_scan_wait_error_is_not_a_success(self, mock_client, scan_workflow_params):
+        mock_client.status_check.check_scan_status.side_effect = ProcessTimeoutError("too slow")
+
+        result = execute_scan_workflow(
+            mock_client, scan_workflow_params, "SCAN123", {}, emit_summary=False
+        )
+
+        assert result is False
+
+    @pytest.mark.parametrize("da_only, succeeded", [(True, False), (False, True)])
+    def test_failed_dependency_analysis(
+        self, capsys, mock_client, scan_workflow_params, da_only, succeeded
+    ):
+        """Only a failure on its own fails the command; after a KB scan it is a warning."""
+        scan_workflow_params.run_dependency_analysis = not da_only
+        scan_workflow_params.dependency_analysis_only = da_only
+        mock_client.status_check.check_scan_status.return_value = StatusResult(
+            status="FINISHED", raw_data={}
+        )
+        mock_client.status_check.check_dependency_analysis_status.return_value = StatusResult(
+            status="FAILED", raw_data={}, error_message="no manifest"
+        )
+
+        with patch("workbench_agent.utilities.scan_workflows.print_scan_summary") as summary:
+            result = execute_scan_workflow(mock_client, scan_workflow_params, "SCAN123", {})
+
+        assert result is succeeded
+        assert summary.call_args.kwargs["scan_operations"]["da_completed"] is False
+        assert "Dependency Analysis failed: no manifest" in capsys.readouterr().out

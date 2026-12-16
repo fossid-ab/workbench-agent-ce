@@ -8,8 +8,8 @@
 
 ## 2. evaluate-gates
 
-- [x] 2.1 `--annotate`, `--annotate-path` and the handler wiring come from `github-annotations`: check `gitlab` appears as a target and `--annotate-path` reaches the annotator
-- [x] 2.2 Handler tests: bare flag in GitLab CI, `--annotate gitlab --annotate-path cq.json`, `--annotation-mode detailed`
+- [x] 2.1 `--annotate`, `--annotation-file-path` and the handler wiring come from `github-annotations`: check `gitlab` appears as a target and `--annotation-file-path` reaches the annotator
+- [x] 2.2 Handler tests: bare flag in GitLab CI, `--annotate gitlab --annotation-file-path cq.json`, `--annotation-mode detailed`
 
 ## 3. Docs and validation
 

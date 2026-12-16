@@ -13,6 +13,11 @@ from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger("workbench-agent")
 
+# Give up on Workbench after this many failed checks in a row, but only once
+# they span this many seconds, so a quick restart does not fail a long scan.
+MAX_NETWORK_FAILURES = 5
+MIN_NETWORK_FAILURE_SECONDS = 120
+
 
 @dataclass
 class StatusResult:
@@ -221,6 +226,7 @@ def wait_for_completion(
     Raises:
         ProcessTimeoutError: If max_tries exceeded
         ProcessError: If status check fails (not operation failure)
+        NetworkError: If Workbench stays unreachable
         UnsupportedStatusCheck: If status check not supported
 
     Note:
@@ -230,6 +236,7 @@ def wait_for_completion(
     """
     # Import here to avoid circular imports
     from workbench_agent.api.exceptions import (
+        NetworkError,
         ProcessError,
         ProcessTimeoutError,
         UnsupportedStatusCheck,
@@ -238,13 +245,17 @@ def wait_for_completion(
     logger.info(f"Waiting for {operation_name} to complete...")
     attempts = 0
     last_status = None
+    network_failures = 0
+    first_failure_at = 0.0
 
     while attempts < max_tries:
         attempts += 1
 
         try:
             # Call the provided status check function
+            check_started = time.monotonic()
             result = check_function()
+            network_failures = 0
 
             # Log status changes
             if result.status != last_status:
@@ -302,6 +313,23 @@ def wait_for_completion(
             logger.warning(f"Error checking {operation_name} status " f"(attempt {attempts}): {e}")
             if attempts >= max_tries:
                 raise ProcessError(f"Failed to check {operation_name} status: {e}") from e
+            if isinstance(e, NetworkError):
+                if network_failures == 0:
+                    first_failure_at = check_started
+                network_failures += 1
+                unreachable_for = time.monotonic() - first_failure_at
+                if (
+                    network_failures >= MAX_NETWORK_FAILURES
+                    and unreachable_for >= MIN_NETWORK_FAILURE_SECONDS
+                ):
+                    raise NetworkError(
+                        f"Lost contact with Workbench while waiting for {operation_name}: "
+                        f"{network_failures} status checks failed in a row over "
+                        f"{unreachable_for:.0f} seconds. It may still be running in "
+                        f"Workbench. Last error: {e}"
+                    ) from e
+            else:
+                network_failures = 0
             time.sleep(wait_interval)
 
     # Timeout

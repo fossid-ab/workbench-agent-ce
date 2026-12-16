@@ -20,6 +20,7 @@ import argparse
 import json
 import logging
 import os
+import shutil
 import tempfile
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
@@ -242,8 +243,12 @@ def prepare_project_da_settings(
 
     directory = tempfile.mkdtemp(prefix="workbench_agent_fda_settings_")
     path = os.path.join(directory, PROJECT_SETTINGS_FILE)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+    except (Exception, KeyboardInterrupt):
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
     logger.debug("Project DA settings for '%s' written to %s:\n%s", project_code, path, text)
     return ProjectDaSettings(path=path, directory=directory)

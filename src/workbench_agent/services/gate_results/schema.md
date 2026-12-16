@@ -1,7 +1,6 @@
 # Gate results JSON (schema version 1)
 
-`workbench-agent evaluate-gates --gate-result-save-path PATH` writes what the four gates found as
-one JSON file, independent of any SCM. Annotators, the agent's own and anyone else's, render it in
+`workbench-agent evaluate-gates --annotate json` writes what the four gates found as one JSON file, independent of any SCM. Annotators, the agent's own and anyone else's, render it in
 an SCM's review UI: GitLab Code Quality, GitHub annotations, and so on.
 
 | File | What it is |
@@ -47,7 +46,7 @@ Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approval
 | `count` | integer | Pending files, policy warnings, counted vulnerabilities (after VEX), or scan components |
 | `summary` | string | One sentence, plain text, on what the gate found, from its own reads, such as `5 files are pending identification.` Names no files or components. Empty when the gate has no findings; a failed read's is the check error's summary. For one annotation per gate (`--annotation-mode summary`) |
 | `links` | array | `{url, label}`: where the gate's findings are handled in Workbench: the pending list; for policy warnings the Identified tab and/or the Dependencies tab, by where the warnings are (license review when Workbench does not say); the security review; project components; the scan for a failed read |
-| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 with `--annotate` in `summary` mode, which skips lookups). Files without one have no `top_match` and are rated `low` |
+| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 unless `--annotation-mode detailed`, since `summary` skips lookups). Files without one have no `top_match` and are rated `low` |
 
 An empty `findings` list with every gate `ok` is a clean scan. Check `status` before you show "no
 findings": a gate that could not be read is not a clean one.

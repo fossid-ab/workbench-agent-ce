@@ -10,7 +10,7 @@ The GitLab annotator SHALL detect its CI when `GITLAB_CI` is `true`. As a named 
 - **THEN** the Code Quality file is written
 
 ### Requirement: GitLab detailed report
-In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotate-path`, defaulting to `fossid-code-quality.json`, with one entry per finding: `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. An empty findings list MUST produce an empty array.
+In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotation-file-path`, defaulting to `fossid-code-quality.json`, with one entry per finding: `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. An empty findings list MUST produce an empty array.
 
 #### Scenario: Whole-scan finding
 - **WHEN** a component approval finding has a null location

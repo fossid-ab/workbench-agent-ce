@@ -54,14 +54,14 @@ class ScansClient:
         logger.debug("Listing all scans...")
         response = self._api._send_request({"group": "scans", "action": "list_scans", "data": {}})
 
-        if response.get("status") == "1" and "data" in response:
-            scan_list = helpers.parse_list_scans_data(response["data"])
-            logger.debug("Successfully listed %s scans.", len(scan_list))
-            return scan_list
-        if response.get("status") == "1":
+        if response.get("status") != "1":
+            helpers.raise_on_failed_response(response, error_context="Failed to list scans")
+        if "data" not in response:
             logger.warning("API returned success for list_scans but no 'data' key found.")
             return []
-        helpers.raise_on_failed_response(response, error_context="Failed to list scans")
+        scan_list = helpers.parse_list_scans_data(response["data"])
+        logger.debug("Successfully listed %s scans.", len(scan_list))
+        return scan_list
 
     def get_information(self, scan_code: str) -> Dict[str, Any]:
         """
@@ -140,14 +140,11 @@ class ScansClient:
             if helpers.is_scan_not_found(error_msg):
                 logger.warning(f"Scan '{scan_code}' not found when fetching folder metrics.")
                 helpers.raise_scan_not_found(scan_code)
-            else:
-                logger.error(
-                    f"API error fetching folder metrics for scan '{scan_code}': {error_msg}"
-                )
-                raise ApiError(
-                    f"Failed to get scan folder metrics: {error_msg}",
-                    details=response,
-                )
+            logger.error(f"API error fetching folder metrics for scan '{scan_code}': {error_msg}")
+            raise ApiError(
+                f"Failed to get scan folder metrics: {error_msg}",
+                details=response,
+            )
 
     def get_scan_identified_components(self, scan_code: str) -> List[Dict[str, Any]]:
         """
@@ -356,14 +353,13 @@ class ScansClient:
             if "Dependency analysis has not been run" in error_msg:
                 logger.info(f"Dependency analysis has not been run for '{scan_code}'.")
                 return []
-            elif helpers.is_scan_not_found(error_msg):
+            if helpers.is_scan_not_found(error_msg):
                 helpers.raise_scan_not_found(scan_code)
-            else:
-                raise ApiError(
-                    f"Error getting dependency analysis results for scan '{scan_code}': "
-                    f"{error_msg}",
-                    details=response,
-                )
+            raise ApiError(
+                f"Error getting dependency analysis results for scan '{scan_code}': "
+                f"{error_msg}",
+                details=response,
+            )
 
     def add_dependency_analysis_results(
         self,
@@ -855,6 +851,34 @@ class ScansClient:
             "data": payload_data,
         }
         return self._api._send_request(payload)
+
+    def cancel_run(
+        self, scan_code: str, process_type: str = "SCAN", *, timeout: Optional[float] = None
+    ) -> Dict[str, Any]:
+        """
+        Ask Workbench to stop an operation of this scan, queued or running.
+
+        Workbench answers at once, also when nothing was running, and stops the
+        operation shortly after. Its status is then ``FAILED``.
+
+        Args:
+            scan_code: Code of the scan
+            process_type: ``SCAN`` (with its dependency analysis),
+                ``DEPENDENCY_ANALYSIS`` or ``REPORT_IMPORT``. Archive extraction,
+                Git clones and scan deletion cannot be cancelled.
+            timeout: Request timeout in seconds
+
+        Raises:
+            ApiError: If the API returns an error response
+            NetworkError: If there are network issues
+        """
+        logger.debug("scans/cancel_run request for '%s' (%s)", scan_code, process_type)
+        payload = {
+            "group": "scans",
+            "action": "cancel_run",
+            "data": {"scan_code": scan_code, "type": process_type},
+        }
+        return self._api._send_request(payload, timeout=timeout)
 
     # ===== GIT OPERATIONS =====
 

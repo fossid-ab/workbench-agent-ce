@@ -543,6 +543,9 @@ class ToolboxWrapper:
 
             return temporary_file_path
 
+        except KeyboardInterrupt:
+            cleanup_temp_path(temporary_file_path)
+            raise
         except subprocess.TimeoutExpired as e:
             error_msg = f"Hash generation timed out after {self.timeout} seconds"
             logger.error(error_msg)
@@ -689,6 +692,9 @@ class ToolboxWrapper:
                 timeout=run_timeout,
                 check=False,
             )
+        except KeyboardInterrupt:
+            shutil.rmtree(output_dir, ignore_errors=True)
+            raise
         except subprocess.TimeoutExpired as e:
             shutil.rmtree(output_dir, ignore_errors=True)
             raise ProcessError(

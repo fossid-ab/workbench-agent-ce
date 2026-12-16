@@ -35,14 +35,14 @@ The GitHub annotator SHALL print one workflow command per policy warning finding
 - **THEN** two `error` commands are printed, `FossID: Identified files with policy warnings` first, each linking to its Workbench tab
 
 ### Requirement: GitHub step summary
-When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that file the overall result, each gate's result, and a table of every finding with whether it fails the job, its risk, title, summary, location and Workbench link, stopping before 1,000,000 bytes with a line pointing to the gate results JSON.
+When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that file the overall result, each gate's result, and a table of every finding with whether it fails the job, its risk, title, summary, location and Workbench link, stopping before 1,000,000 bytes with a line pointing to Workbench.
 
 #### Scenario: Summary of a failed run
 - **WHEN** the vulnerability gate fails and `GITHUB_STEP_SUMMARY` is set
 - **THEN** the step summary shows the run as failed and lists every finding
 
 ### Requirement: GitHub SARIF
-In `detailed` mode, the GitHub annotator SHALL also write SARIF 2.1.0 to `--annotate-path`, default `fossid-gate-results.sarif`: one result per finding with a location, with its rule, level (`error` when blocking, `warning` for risk `critical` or `high`, else `note`), file relative to `%SRCROOT%`, lines, and the finding's `id` as a partial fingerprint. Whole-scan findings MUST NOT be written to it.
+In `detailed` mode, the GitHub annotator SHALL also write SARIF 2.1.0 to `--annotation-file-path`, default `fossid-gate-results.sarif`: one result per finding with a location, with its rule, level (`error` when blocking, `warning` for risk `critical` or `high`, else `note`), file relative to `%SRCROOT%`, lines, and the finding's `id` as a partial fingerprint. Whole-scan findings MUST NOT be written to it.
 
 #### Scenario: Detailed run
 - **WHEN** `--annotate github --annotation-mode detailed` is given with a pending snippet and a vulnerability group

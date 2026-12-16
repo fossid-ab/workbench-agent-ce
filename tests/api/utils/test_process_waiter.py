@@ -5,10 +5,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from workbench_agent.api.exceptions import (
+    NetworkError,
     ProcessError,
     ProcessTimeoutError,
     UnsupportedStatusCheck,
 )
+from workbench_agent.api.utils import process_waiter
 from workbench_agent.api.utils.process_waiter import (
     StatusResult,
     extract_server_duration,
@@ -317,3 +319,45 @@ def test_wait_for_completion_exception_max_tries():
 
     assert "Failed to check" in str(exc_info.value)
     assert mock_check.call_count == 3
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    """A clock that only moves when the waiter sleeps."""
+    now = [0.0]
+    monkeypatch.setattr(process_waiter.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(
+        process_waiter.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds)
+    )
+    return now
+
+
+def test_wait_for_completion_stops_when_workbench_is_gone(fake_clock):
+    check = MagicMock(side_effect=NetworkError("HTTP error 504"))
+
+    with pytest.raises(NetworkError, match="Lost contact with Workbench") as exc_info:
+        wait_for_completion(check, max_tries=1000, wait_interval=30, operation_name="KB Scan")
+
+    assert check.call_count == 5
+    assert "may still be running" in str(exc_info.value)
+    assert "HTTP error 504" in str(exc_info.value)
+
+
+def test_wait_for_completion_survives_a_short_outage(fake_clock):
+    """Quick polling fails more than five times during a restart."""
+    outage = [NetworkError("refused")] * 20
+    check = MagicMock(side_effect=outage + [StatusResult(status="FINISHED", raw_data={})])
+
+    result = wait_for_completion(check, max_tries=1000, wait_interval=3, operation_name="Clone")
+
+    assert result.status == "FINISHED"
+
+
+def test_wait_for_completion_counts_only_failures_in_a_row(fake_clock):
+    running = StatusResult(status="RUNNING", raw_data={})
+    checks = ([NetworkError("refused")] * 4 + [running]) * 5
+    check = MagicMock(side_effect=checks + [StatusResult(status="FINISHED", raw_data={})])
+
+    result = wait_for_completion(check, max_tries=1000, wait_interval=60, operation_name="Scan")
+
+    assert result.status == "FINISHED"

@@ -24,7 +24,7 @@ def _annotator(name, variable):
 
 
 def test_registered_annotators():
-    assert annotator_names() == ["github", "gitlab"]
+    assert annotator_names() == ["github", "gitlab", "json", "sarif"]
     assert detect_annotator({"GITLAB_CI": "true"}).name == "gitlab"
 
 

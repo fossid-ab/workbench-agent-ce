@@ -16,8 +16,8 @@ Unit coverage: `tests/api/clients/scans/test_scans_client.py`.
 
 Invalid ``scan_code`` requests on several scan actions can take **1–3 minutes each**
 (server-side). Live tests use one session probe for ``row_not_found`` instead of
-hitting every endpoint. ``BaseAPI._send_request`` defaults to a **1800s** HTTP
-timeout; scans live tests cap this via ``WORKBENCH_LIVE_API_TIMEOUT`` (default 120s).
+hitting every endpoint. ``BaseAPI._send_request`` waits **120s** by default, longer
+for the actions listed in ``base_api.py``; scans live tests cap every action via ``WORKBENCH_LIVE_API_TIMEOUT`` (default 120s).
 
 ## `list_scans`
 

@@ -42,6 +42,7 @@ class TestComponentsErrorsLive:
         try:
             workbench_client.components.delete(name, "0.0.0-test")
         except ApiError:
+            # Expected: the rejected create should have left nothing to delete.
             pass
 
     def test_get_information_missing_component_returns_null_not_error(self, workbench_client):

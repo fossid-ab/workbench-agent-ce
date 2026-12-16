@@ -1129,7 +1129,6 @@ class ReportService:
 
         filename = ""
         content_to_write: Union[str, bytes] = b""
-        write_mode = "wb"
 
         # Handle wrapped Response objects from base_api
         if isinstance(response_or_content, dict) and "_raw_response" in response_or_content:

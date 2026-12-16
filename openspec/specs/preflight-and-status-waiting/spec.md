@@ -69,8 +69,19 @@ Each pre-flight function SHALL wait only for the processes its command can inter
 - **WHEN** `evaluate_gates_pre_flight_check` raises `ProcessTimeoutError`
 - **THEN** `evaluate-gates` returns false and does not query pending files, policy, or vulnerabilities
 
+### Requirement: Failed scans in read-only pre-flight
+The read-only pre-flight SHALL say how the KB scan and dependency analysis ended and MUST NOT call a failed, cancelled or never-run one successful. For `evaluate-gates`, a failed or cancelled one MUST raise `ProcessError`, because gates could pass on files that were never scanned. `show-results` and `download-reports` MUST warn and continue.
+
+#### Scenario: Gates on a cancelled scan
+- **WHEN** the latest KB scan was cancelled and `evaluate-gates` runs
+- **THEN** the command returns false without running gate checks
+
+#### Scenario: No dependency analysis
+- **WHEN** the KB scan finished and dependency analysis has never run
+- **THEN** the gates run and the output says dependency analysis has not been run
+
 ### Requirement: Read-only pre-flight error handling
-`show-results` and scan-scoped `download-reports` MUST propagate pre-flight timeout, API, and network errors to the handler error path. `evaluate-gates` MUST catch those errors, print a gate-evaluation failure, and return false without running gate checks.
+`show-results` and scan-scoped `download-reports` MUST propagate pre-flight timeout, API, and network errors to the handler error path. `evaluate-gates` MUST catch those errors and `ProcessError`, print a gate-evaluation failure, and return false without running gate checks.
 
 #### Scenario: Show-results propagates wait failure
 - **WHEN** the shared read pre-flight raises during `show-results`
@@ -79,3 +90,14 @@ Each pre-flight function SHALL wait only for the processes its command can inter
 #### Scenario: Evaluate-gates maps wait failure to false
 - **WHEN** the shared read pre-flight raises during `evaluate-gates`
 - **THEN** the command returns false without running gate checks
+
+### Requirement: Losing contact while waiting
+A status wait SHALL stop with a `NetworkError` once at least 5 checks in a row have failed with network errors over at least 120 seconds. Any check that gets an answer MUST reset that count.
+
+#### Scenario: Workbench goes down during a scan
+- **WHEN** every status check fails with a network error for over two minutes and at least five checks
+- **THEN** the wait fails and says the operation may still be running in Workbench
+
+#### Scenario: Workbench restarts during a scan
+- **WHEN** status checks fail for under two minutes and then succeed
+- **THEN** the wait continues

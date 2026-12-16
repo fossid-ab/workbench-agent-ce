@@ -132,7 +132,8 @@ def test_update_returns_data_and_message(mock_send, components_client):
 @patch.object(BaseAPI, "_send_request")
 def test_delete_success(mock_send, components_client):
     mock_send.return_value = {"status": "1", "data": True}
-    assert components_client.delete("test", "1.0") is True
+    deleted = components_client.delete("test", "1.0")
+    assert deleted is True
 
 
 @patch.object(BaseAPI, "_send_request")

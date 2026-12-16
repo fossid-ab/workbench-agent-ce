@@ -18,6 +18,7 @@ from spdx_tools.spdx.validation.document_validator import (
 from spdx_tools.spdx.writer.write_anything import write_file
 
 from workbench_agent.exceptions import FileSystemError, ValidationError
+from workbench_agent.utilities.upload_data_prep import cleanup_temp_path
 
 logger = logging.getLogger("workbench-agent")
 
@@ -417,11 +418,15 @@ class SBOMValidator:
                 logger.debug(f"Successfully converted SPDX to RDF format: {temp_path}")
                 return temp_path
 
+            except KeyboardInterrupt:
+                cleanup_temp_path(temp_path)
+                raise
             except Exception as e:
                 # Clean up temp file if conversion fails
                 try:
                     os.unlink(temp_path)
                 except Exception:
+                    # Best effort: report the conversion error, not the cleanup one.
                     pass
                 raise ValidationError(f"Failed to convert SPDX JSON to RDF format: {e}") from e
         else:

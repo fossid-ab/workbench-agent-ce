@@ -125,7 +125,7 @@ Risk MUST NOT depend on gate options. A pending file MUST be `high` when its top
 - **THEN** its finding has risk `high`
 
 ### Requirement: Bounded top-match lookups
-The builder SHALL look up the top KB match of at most 100 pending files, at most 8 at a time. Files beyond the limit, and files whose lookup fails, MUST be reported without a top match. The pending files gate entry SHALL record how many files were looked up. A failed lookup MUST NOT fail the command.
+The command SHALL look up the top KB match of at most 100 pending files, at most 8 at a time. Files beyond the limit, and files whose lookup fails, MUST be reported without a top match. The pending files gate entry SHALL record how many files were looked up. A failed lookup MUST NOT fail the command.
 
 #### Scenario: More pending files than the limit
 - **WHEN** a scan has 250 pending files

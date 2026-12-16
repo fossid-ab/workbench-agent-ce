@@ -138,7 +138,7 @@ def stage_filtered_tree(
                 except OSError:
                     shutil.copy2(src, dest)
                 linked += 1
-    except Exception:
+    except (Exception, KeyboardInterrupt):
         shutil.rmtree(staging_dir, ignore_errors=True)
         raise
 

@@ -1,4 +1,4 @@
-"""evaluate-gates writes its gate results as JSON when --gate-result-save-path is given."""
+"""evaluate-gates writes its gate results as JSON with --annotate json."""
 
 import argparse
 import json
@@ -40,7 +40,9 @@ def _params(save_path=None, **overrides):
         ignore_vex=False,
         fail_on_approval_status=None,
         request_approvals=False,
-        gate_result_save_path=save_path,
+        annotate="json" if save_path else None,
+        annotation_mode=None,
+        annotation_file_path=save_path,
     )
     values.update(overrides)
     return argparse.Namespace(**values)
@@ -91,7 +93,7 @@ def test_results_written_when_a_gate_fails(tmp_path, capsys):
     (finding,) = data["findings"]
     assert finding["location"]["path"] == "src/a.c"
     assert finding["blocking"] is True
-    assert "1 finding(s) written to" in capsys.readouterr().out
+    assert "Annotations (json): 1 annotation, written to" in capsys.readouterr().out
 
 
 def test_pre_flight_failure_writes_nothing(tmp_path):
@@ -133,7 +135,7 @@ def test_unwritable_path_warns_and_keeps_the_result(tmp_path, capsys):
     passed = handle_evaluate_gates(client, _params(str(blocker / "results.json")))
 
     assert passed is True
-    assert "Warning: Gate results not written to" in capsys.readouterr().out
+    assert "Warning: json annotations failed" in capsys.readouterr().out
 
 
 def test_builder_error_warns_and_keeps_the_result(tmp_path, capsys):
@@ -143,7 +145,7 @@ def test_builder_error_warns_and_keeps_the_result(tmp_path, capsys):
     ):
         passed = handle_evaluate_gates(_client(), _params(str(tmp_path / "r.json")))
     assert passed is False  # the pending gate's result, unchanged
-    assert "Warning: Gate results not written" in capsys.readouterr().out
+    assert "Warning: No annotations: gate results not built: bug" in capsys.readouterr().out
 
 
 def test_failed_read_reported_as_check_error(tmp_path):
@@ -197,6 +199,6 @@ def test_vulnerability_gate_keeps_counted_and_suppressed_rows():
 def test_parser_accepts_the_option():
     args = parse_cmdline_args(
         ["evaluate-gates", *GLOBAL, "--project", "P", "--scan", "S"]
-        + ["--gate-result-save-path", "out.json"]
+        + ["--annotate", "json", "--annotation-file-path", "out.json"]
     )
-    assert args.gate_result_save_path == "out.json"
+    assert args.annotation_file_path == "out.json"

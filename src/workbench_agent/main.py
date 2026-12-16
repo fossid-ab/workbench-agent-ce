@@ -20,6 +20,7 @@ from workbench_agent.exceptions import (
 )
 from workbench_agent.utilities.config_display import print_configuration
 from workbench_agent.utilities.error_handling import format_and_print_error
+from workbench_agent.utilities.interrupts import Interrupted, interrupt_on_signals
 from workbench_agent.utilities.redaction import redact_cli_args_for_logging
 
 if TYPE_CHECKING:
@@ -39,6 +40,19 @@ COMMAND_HANDLERS = {
     "import-sbom": "workbench_agent.handlers.import_sbom:handle_import_sbom",
     "download-reports": "workbench_agent.handlers.download_reports:handle_download_reports",
     "quick-scan": "workbench_agent.handlers.quick_scan:handle_quick_scan",
+}
+
+
+# Commands that start work in Workbench. Some of it cannot be cancelled (uploads
+# being extracted, Git clones, deletions) and goes on without the agent.
+SERVER_SIDE_COMMANDS = {
+    "analyze",
+    "blind-scan",
+    "delete-scan",
+    "import-da",
+    "import-sbom",
+    "scan",
+    "scan-git",
 }
 
 
@@ -231,19 +245,36 @@ def _report_failure(
     format_and_print_error(error, context, args)
 
 
+def _report_interrupt(interrupt: Interrupted, args) -> None:
+    """Say that a signal stopped the agent, and what it could not stop."""
+    logging.getLogger("workbench-agent").info("%s", interrupt)
+    print(f"\n⚠️ Workbench Agent stopped: {interrupt.signal_name} received.")
+    if interrupt.outcome:
+        print(interrupt.outcome)
+    elif getattr(args, "command", None) in SERVER_SIDE_COMMANDS:
+        print("Anything already started in Workbench keeps running there.")
+    sys.stdout.flush()
+
+
 def main() -> int:
     """
     Main entrypoint for the Workbench Agent.
 
     Returns:
-        int: Exit code (0 for success, non-zero for failure)
+        int: Exit code (0 for success, non-zero for failure, 128 plus the
+            signal number when interrupted)
     """
     captured_args: list = []
     try:
         pipeline = build_legacy_pipeline(sys.argv)
-        if pipeline is not None:
-            return _run_legacy_pipeline(pipeline, captured_args)
-        return _run_parsed_command(None, captured_args=captured_args)
+        with interrupt_on_signals():
+            if pipeline is not None:
+                return _run_legacy_pipeline(pipeline, captured_args)
+            return _run_parsed_command(None, captured_args=captured_args)
+
+    except Interrupted as e:
+        _report_interrupt(e, captured_args[0] if captured_args else None)
+        return e.exit_code
 
     except (ValidationError, ConfigurationError, AuthenticationError) as e:
         args = captured_args[0] if captured_args else None

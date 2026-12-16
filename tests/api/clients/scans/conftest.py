@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-# BaseAPI defaults to 1800s; some servers can take minutes on scan row_not_found paths.
+# BaseAPI waits up to 1800s for heavy actions; some servers can take minutes on scan row_not_found paths.
 _DEFAULT_LIVE_TIMEOUT = 120
 
 
@@ -12,7 +12,7 @@ _DEFAULT_LIVE_TIMEOUT = 120
 def cap_scans_live_request_timeout(request):
     """
     Cap HTTP timeout for scans live tests so a hung request fails in minutes,
-    not up to BaseAPI's 30-minute default.
+    not up to BaseAPI's 30-minute limit for heavy actions.
     """
     if request.node.get_closest_marker("requires_workbench") is None:
         yield

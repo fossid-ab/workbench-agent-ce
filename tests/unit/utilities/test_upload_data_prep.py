@@ -654,6 +654,7 @@ class TestPreparedScanTarget:
 
     def test_cleanup_runs_on_exception(self):
         """Cleanup still happens if the with-block raises."""
+        failing_upload = MagicMock(side_effect=RuntimeError("boom"))
         with (
             patch(
                 "workbench_agent.utilities.upload_data_prep.os.path.isdir",
@@ -667,6 +668,6 @@ class TestPreparedScanTarget:
             patch("workbench_agent.utilities.upload_data_prep.cleanup_temp_path") as mock_cleanup,
         ):
             with pytest.raises(RuntimeError, match="boom"):
-                with prepare_scan_target("/path/to/source"):
-                    raise RuntimeError("boom")
+                with prepare_scan_target("/path/to/source") as upload_path:
+                    failing_upload(upload_path)
             mock_cleanup.assert_called_once_with("/tmp/abc")

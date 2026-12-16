@@ -18,8 +18,6 @@ Annotation messages are plain text, so they use ``summary`` texts, not
 markdown ``message`` ones.
 """
 
-import json
-import os
 from typing import List, Mapping, Optional
 
 from workbench_agent.services.annotators import sarif
@@ -29,8 +27,15 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.annotators.notes import GATE_LABELS, Note, gate_notes, link_lines
-from workbench_agent.services.gate_results.model import Finding, GateResults
+from workbench_agent.services.annotators.notes import Note, gate_notes, link_lines
+from workbench_agent.services.gate_results.model import (
+    GATE_LABELS,
+    STATUS_FAILED,
+    STATUS_OK,
+    Finding,
+    GateResults,
+)
+from workbench_agent.services.json_output import write_json
 
 #: GitHub refuses a step summary over 1 MiB; stay below it.
 SUMMARY_MAX_BYTES = 1_000_000
@@ -107,10 +112,10 @@ def step_summary(results: GateResults) -> str:
         "|---|---|---|---|---|",
     ]
     for gate, entry in results.gates.items():
-        if entry.status == "ok":
+        if entry.status == STATUS_OK:
             outcome = "✅ Passed" if entry.passed else "❌ Failed"
         else:
-            outcome = "⚠️ Not read" if entry.status == "failed" else "Not supported"
+            outcome = "⚠️ Not read" if entry.status == STATUS_FAILED else "Not supported"
         enabled = "Yes" if entry.enabled else "No"
         found = _cell(entry.summary) if entry.summary else str(entry.count)
         review = "<br>".join(f"[{_cell(link.label or 'Open')}]({link.url})" for link in entry.links)
@@ -129,7 +134,7 @@ def step_summary(results: GateResults) -> str:
         size += len(row.encode("utf-8")) + 1
         if size > SUMMARY_MAX_BYTES:
             rest = len(findings) - index
-            lines += ["", f"… and {rest} more findings: see the gate results JSON."]
+            lines += ["", f"… and {rest} more findings: see them in Workbench."]
             break
         lines.append(row)
     return "\n".join(lines) + "\n"
@@ -140,7 +145,7 @@ class GitHubAnnotator(Annotator):
 
     name = "github"
     modes = (MODE_SUMMARY, MODE_DETAILED)
-    default_paths = {MODE_DETAILED: "fossid-gate-results.sarif"}
+    default_paths = {MODE_DETAILED: sarif.DEFAULT_PATH}
 
     @classmethod
     def detect(cls, env: Mapping[str, str]) -> bool:
@@ -163,11 +168,7 @@ class GitHubAnnotator(Annotator):
         note = ""
         written = summary_path
         if mode == MODE_DETAILED and path:
-            if os.path.dirname(path):
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
-                json.dump(sarif.to_sarif(results), handle, indent=2)
-                handle.write("\n")
+            write_json(path, sarif.to_sarif(results))
             written = path
             located = len(sarif.located(results))
             note = f"{located} finding{'' if located == 1 else 's'} with a file in the SARIF"

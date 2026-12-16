@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from workbench_agent.api.exceptions import ProcessTimeoutError
+from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.api.utils.process_waiter import StatusResult
 from workbench_agent.utilities.pre_flight_checks import (
     blind_scan_pre_flight_check,
@@ -177,6 +177,47 @@ class TestErrorPolicy:
         kwargs = _wait_kwargs(client.status_check.check_scan_status)
         assert kwargs["wait_retry_count"] == 5
         assert kwargs["wait_retry_interval"] == 2
+
+
+class TestFailedScans:
+    @pytest.mark.parametrize("check", ["check_scan_status", "check_dependency_analysis_status"])
+    @pytest.mark.parametrize("was_running", [False, True])
+    def test_gates_refuse_a_failed_scan(self, check, was_running):
+        client = _client()
+        failed = StatusResult(
+            status="FAILED", raw_data={}, error_message="The process was cancelled"
+        )
+        getattr(client.status_check, check).side_effect = [_active(), failed][not was_running :]
+
+        with pytest.raises(ProcessError, match=r"FAILED \(The process was cancelled\)"):
+            evaluate_gates_pre_flight_check(client, "SCAN", _params())
+
+    @pytest.mark.parametrize(
+        "preflight", [show_results_pre_flight_check, download_reports_pre_flight_check]
+    )
+    def test_other_read_commands_warn_and_continue(self, preflight, capsys):
+        client = _client()
+        client.status_check.check_scan_status.return_value = StatusResult(
+            status="CANCELLED", raw_data={}
+        )
+
+        preflight(client, "SCAN", _params())
+
+        out = capsys.readouterr().out
+        assert "Warning: KB Scan did not complete: CANCELLED" in out
+        assert "KB Scan has completed successfully" not in out
+
+    def test_gates_accept_a_scan_without_dependency_analysis(self, capsys):
+        client = _client()
+        client.status_check.check_scan_status.return_value = StatusResult(
+            status="FINISHED", raw_data={}
+        )
+
+        evaluate_gates_pre_flight_check(client, "SCAN", _params())
+
+        out = capsys.readouterr().out
+        assert "KB Scan has completed successfully." in out
+        assert "Dependency Analysis has not been run." in out
 
 
 class TestImportDaQuiet:

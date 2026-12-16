@@ -10,6 +10,7 @@ from workbench_agent.api.exceptions import (
 )
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
+from workbench_agent.utilities.interrupts import cancel_on_interrupt
 from workbench_agent.utilities.post_import_summary import print_import_summary
 from workbench_agent.utilities.pre_flight_checks import (
     import_da_pre_flight_check,
@@ -96,74 +97,62 @@ def handle_import_da(client: "WorkbenchClient", params: argparse.Namespace) -> b
     # Start dependency analysis import
     print_section("Starting Dependency Analysis Import")
 
-    try:
-        client.scan_operations.start_da_import(scan_code=scan_code)
-        print("Dependency analysis import initiated successfully.")
-    except Exception as e:
-        logger.error(
-            f"Failed to start dependency analysis import for " f"'{scan_code}': {e}",
-            exc_info=True,
-        )
-        raise WorkbenchAgentError(
-            f"Failed to start dependency analysis import: {e}",
-            details={"error": str(e)},
-        ) from e
+    with cancel_on_interrupt(client, scan_code, "DEPENDENCY_ANALYSIS"):
+        try:
+            client.scan_operations.start_da_import(scan_code=scan_code)
+            print("Dependency analysis import initiated successfully.")
+        except Exception as e:
+            logger.error(
+                f"Failed to start dependency analysis import for " f"'{scan_code}': {e}",
+                exc_info=True,
+            )
+            raise WorkbenchAgentError(
+                f"Failed to start dependency analysis import: {e}",
+                details={"error": str(e)},
+            ) from e
 
-    # Wait for dependency analysis to complete
-    da_completed = False
-    try:
-        print("\nWaiting for Dependency Analysis import to complete...")
-        # Use optimized 3-second wait interval for import-only mode
-        client.status_check.check_dependency_analysis_status(
-            scan_code,
-            wait=True,
-            wait_retry_count=params.scan_number_of_tries,
-            wait_retry_interval=3,  # Faster for import-only mode
-        )
+        # Wait for dependency analysis to complete
+        try:
+            print("\nWaiting for Dependency Analysis import to complete...")
+            # Use optimized 3-second wait interval for import-only mode
+            client.status_check.check_dependency_analysis_status(
+                scan_code,
+                wait=True,
+                wait_retry_count=params.scan_number_of_tries,
+                wait_retry_interval=3,  # Faster for import-only mode
+            )
 
-        da_completed = True
+            print("Dependency Analysis import completed successfully.")
 
-        print("Dependency Analysis import completed successfully.")
-
-    except ProcessTimeoutError:
-        logger.error(
-            f"Error during dependency analysis import for " f"'{scan_code}': timeout",
-            exc_info=True,
-        )
-        raise
-    except ProcessError:
-        logger.error(
-            f"Error during dependency analysis import for " f"'{scan_code}': process error",
-            exc_info=True,
-        )
-        raise
-    except Exception as e:
-        logger.error(
-            f"Unexpected error during dependency analysis import for " f"'{scan_code}': {e}",
-            exc_info=True,
-        )
-        raise WorkbenchAgentError(
-            f"Error during dependency analysis import: {e}",
-            details={"error": str(e)},
-        ) from e
+        except ProcessTimeoutError:
+            logger.error(
+                f"Error during dependency analysis import for " f"'{scan_code}': timeout",
+                exc_info=True,
+            )
+            raise
+        except ProcessError:
+            logger.error(
+                f"Error during dependency analysis import for " f"'{scan_code}': process error",
+                exc_info=True,
+            )
+            raise
+        except Exception as e:
+            logger.error(
+                f"Unexpected error during dependency analysis import for " f"'{scan_code}': {e}",
+                exc_info=True,
+            )
+            raise WorkbenchAgentError(
+                f"Error during dependency analysis import: {e}",
+                details={"error": str(e)},
+            ) from e
 
     # Show import summary (includes Workbench link)
-    if da_completed:
-        print_import_summary(
-            client,
-            params,
-            scan_code,
-            da_completed,
-            show_summary=getattr(params, "show_summary", False),
-        )
-    else:
-        # Import didn't complete, just show link
-        print_import_summary(
-            client,
-            params,
-            scan_code,
-            False,
-            show_summary=False,
-        )
+    print_import_summary(
+        client,
+        params,
+        scan_code,
+        True,
+        show_summary=getattr(params, "show_summary", False),
+    )
 
-    return da_completed
+    return True

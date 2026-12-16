@@ -144,6 +144,7 @@ def _resolve_scan_id_reuse(
                 logger.info(
                     "Found ID reuse source scan %r via global "
                     "search (scan is in a different project)",
+                    value,
                 )
         else:
             resolved = resolver.find_scan_globally(value)

@@ -194,6 +194,7 @@ class UploadArchivePrep:
         if not os.path.isdir(source_path):
             raise FileSystemError(f"Source path is not a directory: {source_path}")
 
+        temp_dir: Optional[str] = None
         try:
             # Create temporary directory for the archive
             temp_dir = tempfile.mkdtemp(prefix="workbench_upload_")
@@ -308,17 +309,16 @@ class UploadArchivePrep:
 
             return archive_path
 
+        except KeyboardInterrupt:
+            cleanup_temp_path(temp_dir)
+            raise
         except Exception as e:
             logger.error(
                 f"Failed to create archive for {source_path}: {e}",
                 exc_info=True,
             )
             # Clean up on failure
-            if "temp_dir" in locals() and os.path.exists(temp_dir):
-                try:
-                    shutil.rmtree(temp_dir, ignore_errors=True)
-                except Exception as cleanup_err:
-                    logger.warning(f"Failed to cleanup temp directory: {cleanup_err}")
+            cleanup_temp_path(temp_dir)
             raise FileSystemError(f"Archive creation failed: {e}") from e
 
     @staticmethod

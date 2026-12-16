@@ -394,6 +394,7 @@ class TestSpdxJsonVersionGating:
         try:
             os.unlink(result)
         except OSError:
+            # Best-effort cleanup of the converted temp file.
             pass
 
     def test_spdx_rdf_unchanged_regardless_of_version(self):

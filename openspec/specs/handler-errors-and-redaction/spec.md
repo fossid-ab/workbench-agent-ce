@@ -23,6 +23,46 @@ Each handler SHALL return true for success. `evaluate-gates` MAY return false wh
 - **WHEN** parsing or validation raises `ValidationError`
 - **THEN** the process exits 2 and prints the formatted error
 
+### Requirement: Interruption
+On the first SIGINT or SIGTERM, the process SHALL stop the running command, remove the temporary files it created, and exit with 128 plus the signal number. A second signal MUST exit at once. A signal the parent process set to be ignored MUST stay ignored. Handlers MUST NOT turn an interruption into another error or continue after it.
+
+#### Scenario: CI job cancelled during a scan
+- **WHEN** SIGTERM arrives while `scan` waits for Workbench
+- **THEN** the process exits 143 and leaves no temporary archive
+
+#### Scenario: Second signal
+- **WHEN** a second signal arrives while the first is being handled
+- **THEN** the process exits at once
+
+### Requirement: Interruption message
+An interrupted command SHALL print which signal stopped it, without a traceback or the error panel. It MUST say whether the Workbench operation was asked to cancel or could not be. Otherwise, for commands that start work in Workbench, it MUST say that anything already started there keeps running.
+
+#### Scenario: Scan interrupted
+- **WHEN** SIGTERM stops `scan` while it waits for the KB scan
+- **THEN** the output names SIGTERM and says Workbench was asked to cancel the scan
+
+### Requirement: Cancelling Workbench operations
+When a signal interrupts the start of, or the wait for, a KB scan, dependency analysis or SBOM import that the command started, the process SHALL make one `scans/cancel_run` request for it with a 5-second timeout. A failed request MUST be reported and MUST NOT change the exit code. The process MUST NOT cancel an operation it did not start, nor any operation with `--no-wait`.
+
+#### Scenario: Waiting for someone else's scan
+- **WHEN** a signal arrives while `scan` waits in pre-flight, or while `evaluate-gates` waits
+- **THEN** no cancel request is made
+
+#### Scenario: Cancel request fails
+- **WHEN** the cancel request raises
+- **THEN** the output says the operation may still be running in Workbench and the process exits with 128 plus the signal number
+
+### Requirement: Request timeouts
+JSON API requests SHALL give up after 10 seconds without a connection. Once connected, they SHALL wait 15 seconds for the start-up version check, 600 seconds when Workbench contacts a Git server before answering, 1800 seconds for actions listed as long-running, and 120 seconds otherwise.
+
+#### Scenario: Workbench hangs at start-up
+- **WHEN** Workbench accepts the connection but does not answer the version check
+- **THEN** the command fails with a network error after 15 seconds
+
+#### Scenario: Create request times out
+- **WHEN** a request that changes something in Workbench gets no answer in time
+- **THEN** the error says Workbench may still complete the request
+
 ### Requirement: Read-only missing-target text
 `format_and_print_error` SHALL treat `show-results`, `evaluate-gates`, and `download-reports` as read-only. Project and scan not-found errors for those commands MUST say the requested target does not exist and MUST NOT suggest that the command could create it.
 

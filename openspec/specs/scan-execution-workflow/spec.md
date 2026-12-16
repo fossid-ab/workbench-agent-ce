@@ -44,8 +44,15 @@ If a waited KB scan fails and the result is not a cancellation, the workflow SHA
 - **WHEN** the KB result status is `CANCELLED` or its message contains "cancel"
 - **THEN** the workflow does not start the failed-file retry
 
+### Requirement: Unfinished scans are not a success
+The workflow SHALL return false, after its summary, when a waited KB scan ended as failed or cancelled, when waiting for it raised an error, or when a dependency analysis run on its own failed. Its results are incomplete.
+
+#### Scenario: Cancelled in Workbench
+- **WHEN** someone cancels the KB scan in Workbench while the command waits
+- **THEN** the output says the KB scan was cancelled and the command fails
+
 ### Requirement: Dependency analysis after KB
-When dependency analysis was requested with a KB scan, a dependency-analysis wait error MUST be reported as a warning and MUST NOT discard the completed KB result. The summary SHALL record whether dependency analysis completed.
+When dependency analysis was requested with a KB scan, a failed dependency analysis or an error while waiting for it MUST be reported as a warning and MUST NOT discard the completed KB result. The summary SHALL record whether dependency analysis completed.
 
 #### Scenario: Dependency analysis wait fails after KB
 - **WHEN** the KB scan finishes and the dependency-analysis wait raises

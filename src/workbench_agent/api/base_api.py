@@ -1,7 +1,7 @@
 import json
 import logging
 import os
-from typing import cast
+from typing import Optional, cast
 
 import requests
 
@@ -23,6 +23,85 @@ LOG_HEADERS = os.getenv("WORKBENCH_AGENT_LOG_HEADERS", "").lower() in (
     "true",
     "yes",
 )
+
+# Seconds to wait for a connection, and for Workbench to answer once connected.
+# Most actions only read a little or queue background work, so they get the
+# default. Keep LONG_TIMEOUT for actions that do heavy work before answering.
+CONNECT_TIMEOUT = 10
+DEFAULT_TIMEOUT = 120
+GIT_TIMEOUT = 600
+LONG_TIMEOUT = 1800
+
+# Workbench contacts the Git server before it answers these: it allows
+# 200 seconds per URL check, and lists refs when a download starts.
+_GIT_ACTIONS = frozenset({("scans", "download_content_from_git")})
+_GIT_URL_ACTIONS = frozenset({("scans", "create"), ("scans", "update")})
+
+# Full listings, files, and work done on every file of a scan.
+_LONG_ACTIONS = frozenset(
+    {
+        ("component_approval", "approval_request_generation"),
+        ("components", "list_by_usage"),
+        ("components", "list_components"),
+        ("download", "download_report"),
+        ("download", "licenses_policy_info"),
+        ("files_and_folders", "get_folder_components_ranking"),
+        ("files_and_folders", "get_folder_content"),
+        ("files_and_folders", "get_folder_content_metrics"),
+        ("files_and_folders", "get_folder_extensions_ranking"),
+        ("files_and_folders", "mark_as_identified"),
+        ("files_and_folders", "remove_component_identification"),
+        ("files_and_folders", "set_identification_component"),
+        ("files_and_folders", "set_identification_copyright"),
+        ("files_and_folders", "unmark_as_identified"),
+        ("projects", "generate_report"),
+        ("projects", "get_all_scans"),
+        ("projects", "get_policy_warnings_info"),
+        ("projects", "get_project_components_and_approvals"),
+        ("projects", "list_projects"),
+        ("quick_scan", "scan_one_file"),
+        ("scans", "generate_report"),
+        ("scans", "get_dependency_analysis_results"),
+        ("scans", "get_folder_metrics"),
+        ("scans", "get_pending_files"),
+        ("scans", "get_policy_warnings_counter"),
+        ("scans", "get_policy_warnings_info"),
+        ("scans", "get_results"),
+        ("scans", "get_scan_identified_components"),
+        ("scans", "get_scan_identified_licenses"),
+        ("scans", "list_scans"),
+        ("scans", "notice_extract_download"),
+        ("scans", "remove_uploaded_content"),
+        ("vulnerabilities", "import_vulnerability_exploitability_from_scan"),
+        ("vulnerabilities", "list_vulnerabilities"),
+    }
+)
+
+# Actions that change nothing, so a timeout leaves nothing to check.
+_READ_ONLY_PREFIXES = ("check_", "download_report", "get", "licenses_", "list_", "scan_one_")
+
+
+def default_timeout(payload: dict) -> int:
+    """Seconds to wait for the answer to this request."""
+    action = (payload.get("group"), payload.get("action"))
+    if action in _LONG_ACTIONS:
+        return LONG_TIMEOUT
+    if action in _GIT_ACTIONS:
+        return GIT_TIMEOUT
+    if action in _GIT_URL_ACTIONS and (payload.get("data") or {}).get("git_repo_url"):
+        return GIT_TIMEOUT
+    return DEFAULT_TIMEOUT
+
+
+def _read_timeout_message(payload: dict, timeout: float) -> str:
+    action = str(payload.get("action", ""))
+    message = (
+        f"Workbench did not respond within {timeout:g} seconds "
+        f"({payload.get('group')}/{action})."
+    )
+    if not action.startswith(_READ_ONLY_PREFIXES):
+        message += " It may still complete the request, so check Workbench before you retry."
+    return message
 
 
 class BaseAPI:
@@ -51,14 +130,16 @@ class BaseAPI:
         self.session = requests.Session()
         self.session.trust_env = False
 
-    def _send_request(self, payload: dict, timeout: int = 1800) -> dict:
+    def _send_request(self, payload: dict, timeout: Optional[float] = None) -> dict:
         """
         Sends a POST request to the Workbench API.
         Handles expected non-JSON responses for synchronous operations.
 
         Args:
             payload: The request payload
-            timeout: Request timeout in seconds
+            timeout: Seconds to wait for the answer; by default it depends on
+                the action (see ``default_timeout``). Connecting never takes
+                longer than ``CONNECT_TIMEOUT``.
 
         Returns:
             Dict with response data or a special _raw_response key for non-JSON
@@ -76,6 +157,9 @@ class BaseAPI:
         payload.setdefault("data", {})
         payload["data"]["username"] = self.api_user
         payload["data"]["key"] = self.api_token
+        if timeout is None:
+            timeout = default_timeout(payload)
+        connect_timeout = min(CONNECT_TIMEOUT, timeout)
 
         req_body = json.dumps(payload)
         redacted_req_body = json.dumps(redact_sensitive_data(payload))
@@ -89,7 +173,7 @@ class BaseAPI:
                 self.api_url,
                 headers=headers,
                 data=req_body,
-                timeout=timeout,
+                timeout=(connect_timeout, timeout),
             )
             logger.debug("Response Status Code: %s", response.status_code)
             if LOG_HEADERS:
@@ -196,8 +280,12 @@ class BaseAPI:
                 logger.debug("Non-JSON response received " f"(Content-Type: {content_type})")
                 return {"_raw_response": response}
 
+        except requests.exceptions.ConnectTimeout as e:
+            raise NetworkError(
+                f"Could not connect to Workbench within {connect_timeout:g} seconds."
+            ) from e
         except requests.exceptions.Timeout as e:
-            raise NetworkError(f"Request timeout after {timeout} seconds") from e
+            raise NetworkError(_read_timeout_message(payload, timeout)) from e
         except requests.exceptions.ConnectionError as e:
             raise NetworkError(f"Connection error: {e}") from e
         except requests.exceptions.HTTPError as e:

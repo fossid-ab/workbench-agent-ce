@@ -18,10 +18,8 @@ from typing import Dict, List, Tuple
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
-    GATE_APPROVALS,
-    GATE_PENDING,
+    GATE_LABELS,
     GATE_POLICY,
-    GATE_VULNERABILITIES,
     GATES,
     KIND_CHECK_ERROR,
     RISKS,
@@ -30,18 +28,9 @@ from workbench_agent.services.gate_results.model import (
     Link,
 )
 
-GATE_LABELS = {
-    GATE_PENDING: "Pending files",
-    GATE_POLICY: "Policy warnings",
-    GATE_VULNERABILITIES: "Vulnerabilities",
-    GATE_APPROVALS: "Component approvals",
-}
-
 #: Gates noted once per finding instead of once per gate: policy warnings,
 #: whose findings are its sources (identified files, dependencies), each with its tab.
 PER_FINDING_GATES = (GATE_POLICY,)
-#: Noted first among a gate's per-finding notes: FossID's own finding.
-FIRST_RULE = "policy-warning/files"
 #: The ``kind`` given to ``rules.fingerprint`` for a gate note's ``id``.
 NOTE_KIND = "gate"
 
@@ -119,7 +108,7 @@ def gate_notes(results: GateResults) -> List[Note]:
     notes: List[Note] = []
     for gate, findings in by_gate(results.findings):
         if gate in PER_FINDING_GATES and all(f.kind != KIND_CHECK_ERROR for f in findings):
-            ordered = sorted(findings, key=lambda f: f.rule_id != FIRST_RULE)
+            ordered = sorted(findings, key=lambda f: f.rule_id != rules.POLICY_FILES_RULE)
             notes += [_finding_note(f) for f in ordered]
         else:
             notes.append(_gate_note(results, gate, findings))
@@ -132,7 +121,6 @@ def link_lines(links: List[Link]) -> List[str]:
 
 
 __all__ = [
-    "GATE_LABELS",
     "Note",
     "by_gate",
     "gate_notes",

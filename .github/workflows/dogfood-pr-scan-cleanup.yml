@@ -1,0 +1,114 @@
+# Deletes a pull request's Workbench scans when it is merged or closed: the
+# changed files scan (dogfood-pr-diffscan.yml) and the branch scan
+# (dogfood-pr-scangit.yml). Reopening the pull request creates them again.
+#
+# Deleting a scan cannot be undone, and --reuse-project-ids no longer finds the
+# identifications made in it. So after a merge, this waits until the scan of main
+# (dogfood-scan-git.yml) has reused them. If that scan fails, nothing is deleted:
+# once it succeeds, re-run this workflow's failed jobs.
+# A pull request merged into another branch keeps its scans, because no scan of
+# that branch reuses its identifications.
+
+name: PR Scan Cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+# Hardening notes:
+# - Nothing is checked out: no pull request code runs here.
+# - The token can only read workflow runs, and only the job that waits gets it.
+# - Branch names are attacker-controlled; they reach scripts only through
+#   environment variables, never ${{ }} expressions inside run blocks.
+# - The scan names start with this pull request's number, so a run can only
+#   delete this pull request's scans.
+
+jobs:
+  wait-for-main:
+    name: Wait for the scan of main
+    # Pull requests from forks have no scans.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (!github.event.pull_request.merged ||
+      github.event.pull_request.base.ref == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    steps:
+      # A merge that changes only workflow files starts no scan of main, so after
+      # five minutes without one there is nothing to wait for.
+      - name: Wait for Main to Reuse the Identifications
+        if: github.event.pull_request.merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+          SCAN_WORKFLOW: dogfood-scan-git.yml
+          SCAN_STEP: Clone and Scan the Branch
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          checks=0
+          while true; do
+            run=$(gh api "$api/workflows/$SCAN_WORKFLOW/runs?event=push&head_sha=$MERGE_COMMIT" \
+              --jq '.workflow_runs[0] // empty | "\(.id) \(.status)"')
+            if [ -z "$run" ]; then
+              checks=$((checks + 1))
+              if [ "$checks" -gt 10 ]; then
+                echo "The merge started no scan of main: nothing to wait for."
+                exit 0
+              fi
+            else
+              result=$(gh api "$api/runs/${run% *}/jobs" \
+                --jq '.jobs[].steps[]? | select(.name == env.SCAN_STEP) | .conclusion // empty')
+              if [ "$result" = "success" ]; then
+                echo "Main is scanned."
+                exit 0
+              elif [ -n "$result" ] || [ "${run#* }" = "completed" ]; then
+                echo "::error::The scan of main did not succeed, so this pull request's scans are kept. Re-run that scan, then this job."
+                exit 1
+              fi
+            fi
+            sleep 30
+          done
+
+  delete-scan:
+    name: Delete ${{ matrix.scan }} scan
+    needs: wait-for-main
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [DIFF, HEAD]
+    # The group of the workflow that makes this scan: wait for it, do not cancel it.
+    concurrency:
+      group: pr-${{ github.event.pull_request.number }}-${{ matrix.scan }}-scan
+      cancel-in-progress: false
+    steps:
+      # A scan may not exist: a pull request that only deletes files has no
+      # changed files scan. Any other error fails the job.
+      - name: Delete Scan
+        env:
+          AGENT_IMAGE: ghcr.io/fossid-ab/workbench-agent-ce:edge
+          SCAN_NAME: PR-${{ github.event.pull_request.number }}-${{ matrix.scan }}-${{ github.head_ref }}
+          WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
+          WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
+          WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
+        run: |
+          status=0
+          docker run --rm \
+          -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
+          "$AGENT_IMAGE" \
+          delete-scan \
+          --project-name "$GITHUB_REPOSITORY" \
+          --scan-name "$SCAN_NAME" \
+          > "$RUNNER_TEMP/delete-scan.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/delete-scan.log"
+
+          if [ "$status" -ne 0 ] && grep -qF "Scan '$SCAN_NAME' was not found" "$RUNNER_TEMP/delete-scan.log"; then
+            echo "No such scan: nothing to delete."
+            status=0
+          fi
+          exit "$status"
