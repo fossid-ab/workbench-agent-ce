@@ -2,7 +2,7 @@
 
 ## 0. Before starting
 
-- [ ] 0.1 PR #58 merged; rebase this branch on `main`
+- [x] 0.1 PR #58 merged; rebase this branch on `main`
 - [ ] 0.2 `github-annotations` and `gitlab-annotations` archived, so their requirements are in `openspec/specs/`
 - [ ] 0.3 Open questions in design.md settled
 - [ ] 0.4 Update `annotation-diff-mode`: it assumes the JSON and step summary hold every finding
