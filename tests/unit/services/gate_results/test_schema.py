@@ -156,7 +156,11 @@ def _every_kind(tmp_path):
     )
     weak = PolicyRule(category="WEAK_COPYLEFT")
     lists = PolicyLists(
-        files=[PolicyFile(blind_path, [PolicyRule(license="GPL-2.0-only"), weak])],
+        files=[
+            PolicyFile(
+                blind_path, [PolicyRule(license="GPL-2.0-only"), weak], ["GPL-2.0-only", "X"]
+            )
+        ],
         dependencies=[
             PolicyDependency("a", "1", "", [weak]),
             PolicyDependency("b", "2", "X", [weak]),

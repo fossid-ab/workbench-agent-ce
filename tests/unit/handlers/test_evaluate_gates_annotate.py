@@ -283,7 +283,7 @@ def test_policy_details_name_files_and_dependencies(tmp_path, monkeypatch, no_ci
     )
     assert {f["summary"] for f in _findings(tmp_path)} == {
         "This file has a policy warning for weak copyleft licenses.",
-        "1 dependency has policy warnings: lib 1.0.",
+        "1 dependency triggers policy rules: lib 1.0.",
     }
     client.policy.get_files_under_policy_rule.assert_called_once_with("SCAN", 5)
     assert "could not be listed" not in capsys.readouterr().out

@@ -533,7 +533,8 @@
           "type": "object",
           "required": [
             "source",
-            "rules"
+            "rules",
+            "licenses"
           ],
           "additionalProperties": false,
           "properties": {
@@ -551,6 +552,14 @@
             "workbench_path": {
               "description": "Workbench's own path, when location.path was made repository-relative (blind scans).",
               "type": "string"
+            },
+            "licenses": {
+              "description": "The licenses that trigger the rules: the file's own, or its component's. Empty when not known for every rule.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },

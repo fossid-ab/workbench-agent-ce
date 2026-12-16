@@ -141,15 +141,29 @@ The gate's summary SHALL be `4 files have matches to review.` A finding's summar
 - **THEN** its summary is `This file has matches.`
 
 ### Requirement: Policy messages
-The gate's summary SHALL be `6 files and 27 dependencies have policy warnings.`, naming only sources with warnings. A file's summary SHALL be `This file has a policy warning for <license>.`, or `... for <category> licenses.` for a category rule, naming every rule it triggers. The dependencies' summary SHALL be `27 dependencies have policy warnings: <names>.`, without the names when they could not be listed.
-
-#### Scenario: Dependencies
-- **WHEN** 27 dependencies have policy warnings and can be listed
-- **THEN** the summary names three of them, then says `and 24 more`
+The gate's summary SHALL be `6 files and 27 dependencies have policy warnings.`, naming only sources with warnings. Files or dependencies that could not be listed SHALL have one finding with that text for their source.
 
 #### Scenario: Warnings without a split
 - **WHEN** Workbench counts 3 policy warnings without saying where
 - **THEN** the gate's summary is `This scan has 3 policy warnings.`
+
+### Requirement: Policy file messages
+A file's summary SHALL be `This file carries the <license> license, which triggers the <category> policy rule.`, or `... which triggers a policy rule.` for a rule about one license. It SHALL name only the licenses that trigger a rule: the file's own, or those of the component it was identified as, looked up for at most 100 files. Without a known license for every rule it SHALL be `This file has a policy warning for <license>.`, or `... for <category> licenses.`
+
+#### Scenario: File license
+- **WHEN** an identified file has the licenses MIT and GPL-3.0-only, and the strong copyleft category has a policy
+- **THEN** its summary is `This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule.`
+
+#### Scenario: License lookup fails
+- **WHEN** Workbench returns an error for that file's identification
+- **THEN** its summary is `This file has a policy warning for strong copyleft licenses.`
+
+### Requirement: Policy dependency messages
+One dependency with a known license SHALL have the summary `<name> <version> carries the <license> license, which triggers the <category> policy rule.` Otherwise it SHALL be `27 dependencies trigger policy rules: <names>.`, each name with its license when known, and the message SHALL say which rule each triggers.
+
+#### Scenario: Dependencies
+- **WHEN** 27 dependencies have policy warnings and can be listed
+- **THEN** the summary names three of them, then says `and 24 more`
 
 ### Requirement: Vulnerability messages
 The gate's summary SHALL be `5 components have vulnerabilities: 2 critical, 3 high.`, leaving out severities with no components. A finding's summary SHALL be `2 components have critical vulnerabilities: <names>.`

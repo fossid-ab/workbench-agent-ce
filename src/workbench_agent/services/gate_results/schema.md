@@ -136,12 +136,15 @@ the whole scan.
 
 | Finding | `rule_id` | `details` |
 |---|---|---|
-| One identified file | `policy-warning/files` | `{source: "files", rules}`, and `workbench_path` as for pending files |
+| One identified file | `policy-warning/files` | `{source: "files", rules, licenses}`, and `workbench_path` as for pending files |
 | All dependencies | `policy-warning/dependencies` | `{source: "dependencies", count, dependencies}`, each dependency `{name, version, license, rules}` |
 | How many, without a list | either of these, or `policy-warning` | `{source, count}`, whole scan |
 
 `rules` says which policy rules are triggered, as `{license, category}`: one of the two is filled,
 for example `GPL-2.0-only` or `STRONG_COPYLEFT`. A file that triggers several is still one finding.
+
+`licenses` names the licenses that trigger them: the file's own, or those of the component it was
+identified as. They are looked up for up to 100 files, and left empty unless one is found for every rule.
 
 The agent checks each list against the gate's own count. When it does not add up, or cannot be read,
 that source is one finding with its count. So is the total, with `source` `all`, when Workbench does
