@@ -1,97 +1,119 @@
-name: PR Diff Scan with Gates
+# Scans the files a pull request changes with FossID Workbench, then gates on
+# the result. dogfood-pr-scangit.yml is the other approach: it scans the whole
+# branch, with its dependencies.
+#
+# Each pull request has one Workbench scan. Every new commit replaces its files
+# with the pull request's current changes, so a file that was reverted, renamed
+# or deleted no longer counts.
+# dogfood-pr-scan-cleanup.yml deletes the scan when the pull request closes.
+#
+# To use this in your repository, add the WORKBENCH_URL, WORKBENCH_USER and
+# WORKBENCH_TOKEN secrets. GitHub does not give secrets to pull requests from
+# forks, so those are skipped.
+
+name: PR Changed Files Scan with Gates
 
 on: pull_request
 
 permissions:
   contents: read
 
+# A new commit makes the running scan outdated, so its run is cancelled. GitHub
+# signals the step's shell; exec replaces the shell with docker, which passes the
+# signal on, and the agent cancels the scan in Workbench. The next run waits
+# until Workbench is done with it before replacing the files. The
+# cleanup workflow uses the same group, so it waits for a running scan.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}-DIFF-scan
+  cancel-in-progress: true
+
 # Hardening notes:
-# - Branch names are attacker-controlled; they reach scripts only through
-#   environment variables, never ${{ }} expressions inside run blocks.
+# - Nothing from the pull request is executed: its files are only zipped.
+# - File and branch names are attacker-controlled. File names go to zip
+#   separated by NUL bytes, so none can be misread or skipped; branch names go
+#   to scripts through environment variables.
+# - Symlinks are zipped as links (-y), not followed.
 # - Workbench credentials go to the container with -e, never as flags, and
 #   only to the steps that call Workbench.
 
 jobs:
-  run_differential_scan:
+  scan-changed-files:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      AGENT_IMAGE: ghcr.io/fossid-ab/workbench-agent-ce:edge
+      SCAN_NAME: PR-${{ github.event.pull_request.number }}-DIFF-${{ github.head_ref }}
     steps:
-      - name: Checkout Target Repo
+      # GitHub checks out the pull request merged into its base branch. Depth 2
+      # includes that merge commit's first parent: the base branch.
+      - name: Checkout Pull Request
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          path: target-repo
-          fetch-depth: 0 # Fetch all history for all branches and tags
+          fetch-depth: 2
           persist-credentials: false
 
-      - name: Fetch Base and Head Branches
-        working-directory: target-repo
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
+      # Every file the pull request adds or changes, not just the last commit's.
+      # The step fails if one is missing from the zip: it would not be scanned.
+      - name: Zip Changed Files
+        id: changes
         run: |
-          git fetch origin "refs/heads/${BASE_REF}:refs/heads/${BASE_REF}"
-          git fetch origin "refs/heads/${HEAD_REF}:refs/heads/${HEAD_REF}"
-          git branch -a
+          git diff -z --line-prefix=./ --name-only --diff-filter=d HEAD^1 HEAD \
+            > "$RUNNER_TEMP/changed-files.list"
 
-      - name: Create Archive of Changed Files
-        working-directory: target-repo
-        id: create-diff-archive
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: |
-          # Get the list of changed files
-          CHANGED_FILES=$(git diff --name-only --diff-filter=d "refs/heads/${BASE_REF}" "refs/heads/${HEAD_REF}")
-
-          if [ -z "$CHANGED_FILES" ]; then
-            echo "No changed files found."
-            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          if [ -s "$RUNNER_TEMP/changed-files.list" ]; then
+            xargs -0 zip -y -nw "$RUNNER_TEMP/changed-files.zip" < "$RUNNER_TEMP/changed-files.list"
+            changed=$(tr -cd '\0' < "$RUNNER_TEMP/changed-files.list" | wc -c)
+            zipped=$(unzip -Z1 "$RUNNER_TEMP/changed-files.zip" | wc -l)
+            if [ "$changed" -ne "$zipped" ]; then
+              echo "::error::The pull request changes $changed files, but $zipped were zipped."
+              exit 1
+            fi
+            echo "found=true" >> "$GITHUB_OUTPUT"
           else
-            echo "$CHANGED_FILES" | zip -@ ../diff-archive.zip
-            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "No added or changed files: nothing to scan." >> "$GITHUB_STEP_SUMMARY"
+            echo "found=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Scan Diff with Workbench Agent
-        if: steps.create-diff-archive.outputs.has_changes == 'true'
+      # Identifications made in this Workbench project are reused, so files
+      # already reviewed there should not come back as pending.
+      - name: Scan Changed Files
+        if: steps.changes.outputs.found == 'true'
         env:
           WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
           WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
           WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
         run: |
-          docker run --rm \
+          exec docker run --rm \
           -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
-          -v "$GITHUB_WORKSPACE:/code" \
-          ghcr.io/fossid-ab/workbench-agent-ce:edge \
+          -v "$RUNNER_TEMP/changed-files.zip:/changed-files.zip:ro" \
+          "$AGENT_IMAGE" \
           scan \
           --project-name "$GITHUB_REPOSITORY" \
-          --scan-name "PR-HEAD-DIFF-$GITHUB_HEAD_REF" \
-          --path /code/diff-archive.zip \
-          --incremental-upload \
-          --delta-scan \
+          --scan-name "$SCAN_NAME" \
+          --path /changed-files.zip \
+          --reuse-project-ids "$GITHUB_REPOSITORY" \
           --autoid-file-licenses \
           --autoid-file-copyrights
 
-      - name: No changes to scan
-        if: steps.create-diff-archive.outputs.has_changes == 'false'
-        run: echo "No file changes detected in this pull request. Skipping scan."
-
-  evaluate_gates:
-    needs: run_differential_scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Evaluate Gates for Diff Scan
+      # --annotate needs GITHUB_ACTIONS to detect GitHub, and the summary file
+      # to write the job summary.
+      - name: Evaluate Gates
+        if: steps.changes.outputs.found == 'true'
         env:
           WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
           WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
           WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
         run: |
-          docker run --rm \
+          exec docker run --rm \
           -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
-          ghcr.io/fossid-ab/workbench-agent-ce:edge \
+          -e GITHUB_ACTIONS -e GITHUB_STEP_SUMMARY \
+          -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
+          "$AGENT_IMAGE" \
           evaluate-gates \
           --project-name "$GITHUB_REPOSITORY" \
-          --scan-name "PR-HEAD-DIFF-$GITHUB_HEAD_REF" \
+          --scan-name "$SCAN_NAME" \
           --fail-on-pending \
           --fail-on-policy \
-          --fail-on-vuln-severity high
+          --fail-on-vuln-severity high \
+          --annotate
