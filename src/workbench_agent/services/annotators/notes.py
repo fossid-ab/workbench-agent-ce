@@ -15,12 +15,13 @@ fingerprint.
 """
 
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Union
 
-from workbench_agent.services.gate_results import rules
+from workbench_agent.services.gate_results import rules, text
 from workbench_agent.services.gate_results.model import (
     GATE_LABELS,
     STATUS_FAILED,
+    Finding,
     GateEntry,
     GateResults,
     Link,
@@ -48,11 +49,6 @@ class Note:
     #: Plain text: one sentence on what to do.
     action: str = ""
     links: List[Link] = field(default_factory=list)
-
-    @property
-    def text(self) -> str:
-        """What was found and what to do, as plain text without the link."""
-        return " ".join(part for part in (self.summary, self.action) if part)
 
 
 def _title(gate: str, entry: GateEntry) -> str:
@@ -98,19 +94,14 @@ def gate_notes(results: GateResults) -> List[Note]:
     return [note for gate, entry in results.gates.items() for note in _entry_notes(gate, entry)]
 
 
-def plain_text(note: Note) -> str:
-    """A note for SCMs that show plain text: what was found, what to do, and the page's URL."""
-    return " ".join([note.text, *(link.url for link in note.links[:1])])
+def plain_text(item: Union[Note, Finding]) -> str:
+    """For SCMs that show plain text: what was found, what to do, and the page's URL."""
+    return text.plain_text(item.summary, item.action, item.links)
 
 
-def markdown(note: Note) -> str:
-    """A note for SCMs that render markdown: the action is the link when it is in Workbench."""
-    if not note.links:
-        return note.text
-    url = note.links[0].url
-    if note.action.rstrip(".").endswith("in Workbench"):
-        return f"{note.summary} [{note.action.rstrip('.')}]({url})."
-    return f"{note.text} [View in Workbench]({url})"
+def markdown(item: Union[Note, Finding]) -> str:
+    """For SCMs that render markdown: the action is the link when it is in Workbench."""
+    return text.markdown_text(item.summary, item.action, item.links)
 
 
 __all__ = [

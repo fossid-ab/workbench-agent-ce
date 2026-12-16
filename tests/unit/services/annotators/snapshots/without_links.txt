@@ -42,16 +42,16 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
 
 ### What fails the job (8)
 
-| Risk | Finding | Location | Workbench |
-|---|---|---|---|
-| critical | **Components with Critical Severity Vulnerabilities**<br>1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX. | Whole scan |  |
-| high | **Pending identification: src/gpl.c**<br>src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only). | `src/gpl.c` line 1 |  |
-| high | **Components rejected in Workbench are found in this scan**<br>1 component is rejected in Workbench: openssl 1.0. | Whole scan |  |
-| medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2. | Whole scan |  |
-| medium | **Policy warning: src/editor.js**<br>This file has a policy warning for strong copyleft licenses. | `src/editor.js` line 1 |  |
-| low | **Pending identification: src/none.c**<br>src/none.c needs identification. | `src/none.c` line 1 |  |
-| low | **Pending identification: src/snippet.c**<br>src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8. | `src/snippet.c` line 2–3 |  |
-| low | **Components without an approval request in Workbench**<br>1 component has no approval request: curl 1.0. | Whole scan |  |
+| Risk | Finding | Location |
+|---|---|---|
+| critical | **Components with critical vulnerabilities**<br>1 component has critical vulnerabilities: lib 1.0. Review it in Workbench. | Whole scan |
+| high | **Matches to review: src/gpl.c**<br>This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench. | `src/gpl.c` line 1 |
+| high | **Rejected component: openssl 1.0**<br>openssl 1.0 is rejected for use in this project: "No GPL". Remove or replace it. | Whole scan |
+| medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench. | Whole scan |
+| medium | **Policy warning: src/editor.js**<br>This file has a policy warning for strong copyleft licenses. Review it in Workbench. | `src/editor.js` line 1 |
+| low | **Matches to review: src/none.c**<br>This file has matches. Review it in Workbench. | `src/none.c` line 1 |
+| low | **Matches to review: src/snippet.c**<br>Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench. | `src/snippet.c` line 2–3 |
+| low | **Components without an approval request**<br>1 component has no approval request: curl 1.0. Request approval in Workbench. | Whole scan |
 
 ===== github detailed: file =====
 {
@@ -67,15 +67,15 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
           "rules": [
             {
               "id": "pending-identification/file",
-              "name": "Pending identification",
+              "name": "File with matches to review",
               "shortDescription": {
-                "text": "Pending identification"
+                "text": "File with matches to review"
               },
               "fullDescription": {
-                "text": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+                "text": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
               },
               "help": {
-                "text": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+                "text": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
               },
               "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
               "properties": {
@@ -87,15 +87,15 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
             },
             {
               "id": "pending-identification/snippet",
-              "name": "Pending snippet identification",
+              "name": "Part of a file with matches to review",
               "shortDescription": {
-                "text": "Pending snippet identification"
+                "text": "Part of a file with matches to review"
               },
               "fullDescription": {
-                "text": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+                "text": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
               },
               "help": {
-                "text": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code."
+                "text": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code."
               },
               "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
               "properties": {
@@ -112,10 +112,10 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
                 "text": "Identified files with policy warnings"
               },
               "fullDescription": {
-                "text": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers."
+                "text": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench."
               },
               "help": {
-                "text": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers."
+                "text": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench."
               },
               "helpUri": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates",
               "properties": {
@@ -134,8 +134,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only).",
-            "markdown": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6\n\n**What to do**: confirm which component this file comes from, or mark it as your own code."
+            "text": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.",
+            "markdown": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6"
           },
           "locations": [
             {
@@ -165,8 +165,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
           "ruleIndex": 2,
           "level": "error",
           "message": {
-            "text": "This file has a policy warning for strong copyleft licenses.",
-            "markdown": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench."
+            "text": "This file has a policy warning for strong copyleft licenses. Review it in Workbench.",
+            "markdown": "This file has a policy warning for strong copyleft licenses. Review it in Workbench."
           },
           "locations": [
             {
@@ -196,8 +196,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "src/none.c needs identification.",
-            "markdown": "FossID found a file that needs identification: `src/none.c`.\n\n**What to do**: confirm which component this file comes from, or mark it as your own code."
+            "text": "This file has matches. Review it in Workbench.",
+            "markdown": "This file has matches. Review it in Workbench."
           },
           "locations": [
             {
@@ -227,8 +227,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
           "ruleIndex": 1,
           "level": "error",
           "message": {
-            "text": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8.",
-            "markdown": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8\n\n**What to do**: confirm which component this file comes from, or mark it as your own code."
+            "text": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.",
+            "markdown": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8"
           },
           "locations": [
             {
@@ -464,9 +464,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-vulnerability",
-    "description": "1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX.",
+    "description": "1 component has critical vulnerabilities: lib 1.0. Review it in Workbench.",
     "content": {
-      "body": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX."
+      "body": "1 component has critical vulnerabilities: lib 1.0. Review it in Workbench.\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX."
     },
     "categories": [
       "Security"
@@ -483,9 +483,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-pending_identification",
-    "description": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only).",
+    "description": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.",
     "content": {
-      "body": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6\n\n**What to do**: confirm which component this file comes from, or mark it as your own code."
+      "body": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6"
     },
     "categories": [
       "Compatibility"
@@ -502,9 +502,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-component_approval",
-    "description": "1 component is rejected in Workbench: openssl 1.0.",
+    "description": "openssl 1.0 is rejected for use in this project: \"No GPL\". Remove or replace it.",
     "content": {
-      "body": "1 component is rejected in Workbench:\n\n- openssl 1.0 (by jdoe, “No GPL”)\n\n**What to do**: please review them in Workbench."
+      "body": "openssl 1.0 is rejected for use in this project: \"No GPL\". Remove or replace it."
     },
     "categories": [
       "Compatibility"
@@ -521,9 +521,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-policy_warning",
-    "description": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.",
+    "description": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench.",
     "content": {
-      "body": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses\n\n**What to do**: review them in Workbench."
+      "body": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses"
     },
     "categories": [
       "Compatibility"
@@ -540,9 +540,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-policy_warning",
-    "description": "This file has a policy warning for strong copyleft licenses.",
+    "description": "This file has a policy warning for strong copyleft licenses. Review it in Workbench.",
     "content": {
-      "body": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench."
+      "body": "This file has a policy warning for strong copyleft licenses. Review it in Workbench."
     },
     "categories": [
       "Compatibility"
@@ -559,9 +559,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-pending_identification",
-    "description": "src/none.c needs identification.",
+    "description": "This file has matches. Review it in Workbench.",
     "content": {
-      "body": "FossID found a file that needs identification: `src/none.c`.\n\n**What to do**: confirm which component this file comes from, or mark it as your own code."
+      "body": "This file has matches. Review it in Workbench."
     },
     "categories": [
       "Compatibility"
@@ -578,9 +578,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-pending_identification",
-    "description": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8.",
+    "description": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.",
     "content": {
-      "body": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8\n\n**What to do**: confirm which component this file comes from, or mark it as your own code."
+      "body": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8"
     },
     "categories": [
       "Compatibility"
@@ -598,9 +598,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-component_approval",
-    "description": "1 component has no approval request: curl 1.0.",
+    "description": "1 component has no approval request: curl 1.0. Request approval in Workbench.",
     "content": {
-      "body": "1 component has no approval request:\n\n- curl 1.0\n\n**What to do**: please review them in Workbench."
+      "body": "1 component has no approval request: curl 1.0. Request approval in Workbench.\n\n- curl 1.0"
     },
     "categories": [
       "Compatibility"
@@ -858,9 +858,10 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "rule_id": "vulnerability/critical",
       "risk": "critical",
       "blocking": true,
-      "title": "Components with Critical Severity Vulnerabilities",
-      "summary": "1 component has critical severity vulnerabilities: lib 1.0; 1 Critical CVE is suppressed by VEX.",
-      "message": "1 component has critical severity vulnerabilities (2 counted CVEs in all):\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.",
+      "title": "Components with critical vulnerabilities",
+      "summary": "1 component has critical vulnerabilities: lib 1.0.",
+      "action": "Review it in Workbench.",
+      "message": "1 component has critical vulnerabilities: lib 1.0. Review it in Workbench.\n\n- lib 1.0: 1 critical, 1 medium\n\n1 Critical CVE is suppressed by VEX.",
       "location": null,
       "component": null,
       "license": null,
@@ -923,9 +924,10 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "rule_id": "pending-identification/file",
       "risk": "high",
       "blocking": true,
-      "title": "Pending identification: src/gpl.c",
-      "summary": "src/gpl.c needs identification; top match op6 1.0 (full match, GPL-2.0-only).",
-      "message": "FossID found a file that needs identification: `src/gpl.c`.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.",
+      "title": "Matches to review: src/gpl.c",
+      "summary": "This file matches op6 1.0, licensed as GPL-2.0-only.",
+      "action": "Review it in Workbench.",
+      "message": "This file matches op6 1.0, licensed as GPL-2.0-only. Review it in Workbench.\n\n**Top match**: op6 1.0 by someone (full match, all)\n\n**License**: GPL-2.0-only (STRONG_COPYLEFT), GPL-2.0-or-later (STRONG_COPYLEFT)\n\n**Matched file**: `drivers/vsf.c`\n\n**Source**: https://github.com/x/op6",
       "location": {
         "path": "src/gpl.c",
         "begin_line": 1,
@@ -963,11 +965,15 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "rule_id": "component-approval/rejected",
       "risk": "high",
       "blocking": true,
-      "title": "Components rejected in Workbench are found in this scan",
-      "summary": "1 component is rejected in Workbench: openssl 1.0.",
-      "message": "1 component is rejected in Workbench:\n\n- openssl 1.0 (by jdoe, “No GPL”)\n\n**What to do**: please review them in Workbench.",
+      "title": "Rejected component: openssl 1.0",
+      "summary": "openssl 1.0 is rejected for use in this project: \"No GPL\".",
+      "action": "Remove or replace it.",
+      "message": "openssl 1.0 is rejected for use in this project: \"No GPL\". Remove or replace it.",
       "location": null,
-      "component": null,
+      "component": {
+        "name": "openssl",
+        "version": "1.0"
+      },
       "license": null,
       "links": [],
       "details": {
@@ -990,8 +996,9 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.",
-      "message": "2 dependencies have policy warnings: ghostscript 10.0.0, readline 8.2.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses\n\n**What to do**: review them in Workbench.",
+      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2.",
+      "action": "Review them in Workbench.",
+      "message": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench.\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses",
       "location": null,
       "component": null,
       "license": null,
@@ -1038,7 +1045,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "blocking": true,
       "title": "Policy warning: src/editor.js",
       "summary": "This file has a policy warning for strong copyleft licenses.",
-      "message": "This file has a policy warning for strong copyleft licenses.\n\n**What to do**: review it in Workbench.",
+      "action": "Review it in Workbench.",
+      "message": "This file has a policy warning for strong copyleft licenses. Review it in Workbench.",
       "location": {
         "path": "src/editor.js",
         "begin_line": 1,
@@ -1064,9 +1072,10 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "rule_id": "pending-identification/file",
       "risk": "low",
       "blocking": true,
-      "title": "Pending identification: src/none.c",
-      "summary": "src/none.c needs identification.",
-      "message": "FossID found a file that needs identification: `src/none.c`.\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.",
+      "title": "Matches to review: src/none.c",
+      "summary": "This file has matches.",
+      "action": "Review it in Workbench.",
+      "message": "This file has matches. Review it in Workbench.",
       "location": {
         "path": "src/none.c",
         "begin_line": 1,
@@ -1084,9 +1093,10 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "rule_id": "pending-identification/snippet",
       "risk": "low",
       "blocking": true,
-      "title": "Pending identification: src/snippet.c",
-      "summary": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3, 8.",
-      "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8\n\n**What to do**: confirm which component this file comes from, or mark it as your own code.",
+      "title": "Matches to review: src/snippet.c",
+      "summary": "Part of this file matches zlib 1.3, licensed as Zlib.",
+      "action": "Review it in Workbench.",
+      "message": "Part of this file matches zlib 1.3, licensed as Zlib. Review it in Workbench.\n\n**Top match**: zlib 1.3 (partial match, 12 (40%))\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3, 8",
       "location": {
         "path": "src/snippet.c",
         "begin_line": 2,
@@ -1135,9 +1145,10 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "rule_id": "component-approval/not-requested",
       "risk": "low",
       "blocking": true,
-      "title": "Components without an approval request in Workbench",
+      "title": "Components without an approval request",
       "summary": "1 component has no approval request: curl 1.0.",
-      "message": "1 component has no approval request:\n\n- curl 1.0\n\n**What to do**: please review them in Workbench.",
+      "action": "Request approval in Workbench.",
+      "message": "1 component has no approval request: curl 1.0. Request approval in Workbench.\n\n- curl 1.0",
       "location": null,
       "component": null,
       "license": null,
@@ -1157,38 +1168,38 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
   ],
   "rules": {
     "component-approval/not-requested": {
-      "name": "Components without an approval request in Workbench",
-      "description": "Components of this scan have no approval request in Workbench.",
+      "name": "Components without an approval request",
+      "description": "Nobody has requested approval for these components. Request approval in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "component-approval/rejected": {
-      "name": "Components rejected in Workbench are found in this scan",
-      "description": "Components rejected for this project in Workbench are part of this scan.",
+      "name": "Component rejected for use in this project",
+      "description": "The scan has a component that is rejected for use in this project. Remove or replace it.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "pending-identification/file": {
-      "name": "Pending identification",
-      "description": "A file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "name": "File with matches to review",
+      "description": "A file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "pending-identification/snippet": {
-      "name": "Pending snippet identification",
-      "description": "Part of a file matches code in the FossID knowledge base and needs identification. Confirm which component it comes from in Workbench, or mark it as your own code.",
+      "name": "Part of a file with matches to review",
+      "description": "Part of a file matches code in the FossID knowledge base. Review the matches in Workbench: confirm which component it comes from, or mark it as your own code.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "policy-warning/dependencies": {
       "name": "Dependencies with policy warnings",
-      "description": "Dependencies found by dependency analysis trigger a license policy rule. Review them in Workbench's Dependencies tab, which shows the rule each one triggers.",
+      "description": "The licenses of dependencies trigger policy rules of the project. Review them in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "policy-warning/files": {
       "name": "Identified files with policy warnings",
-      "description": "Files identified in Workbench trigger a license policy rule. Review them in Workbench's Identified tab, which shows the rule each one triggers.",
+      "description": "The license of an identified file triggers a policy rule of the project. Review the file in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     },
     "vulnerability/critical": {
-      "name": "Components with Critical Severity Vulnerabilities",
-      "description": "Components in this scan whose highest counted vulnerability (after VEX) is critical severity. Review them in Workbench's security review.",
+      "name": "Components with critical vulnerabilities",
+      "description": "Components whose worst vulnerability is critical, leaving out what VEX rules out. Review them in Workbench.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     }
   }

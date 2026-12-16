@@ -14,6 +14,7 @@ from typing import Any, Dict, List
 from urllib.parse import quote
 
 from workbench_agent.services.gate_results.model import Finding, GateResults
+from workbench_agent.services.gate_results.text import plain_text
 
 SARIF_VERSION = "2.1.0"
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -43,9 +44,7 @@ def _result(finding: Finding, rule_index: int) -> Dict[str, Any]:
     region: Dict[str, int] = {"startLine": location.begin_line}
     if location.end_line:
         region["endLine"] = location.end_line
-    text = finding.summary
-    if finding.links:
-        text += f" Workbench: {finding.links[0].url}"
+    text = plain_text(finding.summary, finding.action, finding.links)
     return {
         "ruleId": finding.rule_id,
         "ruleIndex": rule_index,

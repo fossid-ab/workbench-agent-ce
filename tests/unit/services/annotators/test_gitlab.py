@@ -80,7 +80,7 @@ def _finding(
     blocking=False,
     location=None,
     links=(),
-    summary="1 component is rejected in Workbench: openssl 1.0.2.",
+    summary="openssl 1.0.2 is rejected for use in this project.",
 ):
     return Finding(
         id=id,
@@ -91,6 +91,7 @@ def _finding(
         blocking=blocking,
         title="A finding",
         summary=summary,
+        action="Remove or replace it.",
         message="**markdown**",
         location=location,
         links=list(links),
@@ -200,7 +201,7 @@ def test_detailed_entry_fields():
     assert entry == {
         "type": "issue",
         "check_name": "fossid-vulnerability",
-        "description": f"{finding.summary} https://wb/security",
+        "description": f"{finding.summary} {finding.action} https://wb/security",
         "content": {"body": "**markdown**"},
         "categories": ["Security"],
         "severity": "major",
@@ -209,9 +210,9 @@ def test_detailed_entry_fields():
     }
 
 
-def test_description_without_a_link_is_the_summary():
+def test_description_without_a_link_is_the_summary_and_action():
     entry = gitlab.finding_entry(_finding())
-    assert entry["description"] == _finding().summary
+    assert entry["description"] == f"{_finding().summary} {_finding().action}"
     assert entry["categories"] == ["Compatibility"]
 
 
@@ -239,20 +240,19 @@ def test_detailed_mode_adds_the_findings_to_the_summary_entries():
     results = _example()
     summary = gitlab.report(results)
     entries = gitlab.report(results, "detailed")
-    note_ids = {e["fingerprint"] for e in summary}
 
     assert entries[: len(summary)] == summary
-    assert [e["fingerprint"] for e in entries[len(summary) :]] == [
-        f.id for f in results.findings if f.id not in note_ids
-    ]
+    assert [e["fingerprint"] for e in entries[len(summary) :]] == [f.id for f in results.findings]
+    assert len({e["fingerprint"] for e in entries}) == len(entries)
 
 
-def test_a_finding_with_a_notes_id_is_not_repeated():
-    """A policy source's finding says what its note says; GitLab needs unique fingerprints."""
-    policy = [f.id for f in _example().findings if f.kind == "policy_warning"]
-    ids = [e["fingerprint"] for e in gitlab.report(_example(), "detailed")]
-    assert len(policy) == 2
-    assert [ids.count(i) for i in policy] == [1, 1]
+def test_a_finding_that_says_the_same_as_a_note_is_not_repeated():
+    """A policy source without a list, or a gate that could not be read."""
+    results = _example()
+    note = gate_notes(results)[1]
+    same = _finding(id=note.id, kind="policy_warning", summary=note.summary)
+    results = dataclasses.replace(results, findings=[same])
+    assert gitlab.report(results, "detailed") == gitlab.report(results)
 
 
 def test_detailed_example_is_a_valid_report(tmp_path):

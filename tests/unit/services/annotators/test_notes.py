@@ -61,7 +61,8 @@ def test_a_failing_gate_has_one_note_with_its_summary_action_risk_and_links():
     assert note.title == "Pending files gate failed"
     assert note.blocking is True
     assert note.risk == "high"
-    assert note.text == "2 files have matches to review. Review them in Workbench."
+    assert note.summary == "2 files have matches to review."
+    assert note.action == "Review them in Workbench."
     assert [link.url for link in note.links] == ["https://wb/pending"]
 
 
@@ -139,6 +140,7 @@ def test_findings_do_not_change_the_notes():
         blocking=True,
         title="t",
         summary="s",
+        action="a",
         message="m",
     )
     without = notes.gate_notes(_results(pending_files=_pending(passed=True)))

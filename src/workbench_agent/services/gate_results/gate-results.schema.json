@@ -726,7 +726,7 @@
           "type": "string"
         },
         "components": {
-          "description": "Sorted by name and version.",
+          "description": "Sorted by name and version. One for rejected, which has a finding per component.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -788,6 +788,7 @@
         "blocking",
         "title",
         "summary",
+        "action",
         "message",
         "location",
         "component",
@@ -837,12 +838,17 @@
           "type": "string"
         },
         "summary": {
-          "description": "One sentence, plain text, for SCMs that do not render markdown (GitHub workflow commands, Azure logissue, Bitbucket annotation summary, SARIF message.text, SonarQube, Jenkins).",
+          "description": "What was found: one sentence, plain text.",
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "description": "What to do: one sentence, plain text. When it ends with \"in Workbench\", the first link is where.",
           "type": "string",
           "minLength": 1
         },
         "message": {
-          "description": "Markdown, ending with a Workbench link when there is one.",
+          "description": "Markdown: the summary and the linked action, then what does not fit in them.",
           "type": "string"
         },
         "location": {
@@ -982,9 +988,6 @@
           "then": {
             "properties": {
               "location": {
-                "type": "null"
-              },
-              "component": {
                 "type": "null"
               },
               "details": {

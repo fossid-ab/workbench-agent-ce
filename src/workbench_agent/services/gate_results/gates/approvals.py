@@ -1,98 +1,34 @@
 # workbench_agent/services/gate_results/gates/approvals.py
 
 """
-The component approvals gate: one finding per status that fails the job.
+The component approvals gate: one finding per rejected component, and one per
+other status that fails the job.
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence, Tuple
 
 from workbench_agent.api.services.component_approval_service import approval_status
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
-    COMPONENT_MESSAGE_LIMIT,
     GateSummary,
+    bullets,
     component_label,
     count_list,
+    message,
     name_list,
     page_links,
     plural,
     review_action,
-    with_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import row_text
-from workbench_agent.services.gate_results.model import GATE_APPROVALS, KIND_APPROVAL, Finding
-
-
-def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
-    """One finding per status that fails the job."""
-    groups: Dict[str, List[Dict[str, Any]]] = {}
-    for row in read.items:
-        status = approval_status(row)
-        if status not in options.approval_fail_on:
-            continue
-        groups.setdefault(status, []).append(
-            {
-                "name": row_text(row, "name") or "unknown component",
-                "version": row_text(row, "version"),
-                "approver": row_text(row, "approver_username"),
-                "comment": row_text(row, "approval_comment"),
-            }
-        )
-    links = page_links(workbench_links, "project_components")
-    findings = []
-    for status, components in groups.items():
-        components.sort(key=lambda c: (c["name"], c["version"]))
-        status_label = status.replace("_", " ")
-        n = len(components)
-        verb = "is" if n == 1 else "are"
-        if status == "not_requested":
-            lines = [f"{plural(n, 'component has', 'components have')} no approval request:"]
-        else:
-            lines = [f"{plural(n, 'component', 'components')} {verb} {status_label} in Workbench:"]
-        shown = components[:COMPONENT_MESSAGE_LIMIT]
-        entries = []
-        for c in shown:
-            entry = f"- {component_label(c['name'], c['version'])}"
-            note = ", ".join(
-                part
-                for part in (
-                    c["approver"] and status == "rejected" and f"by {c['approver']}",
-                    c["comment"] and f"“{c['comment']}”",
-                )
-                if part
-            )
-            entries.append(f"{entry} ({note})" if note else entry)
-        lines.append("\n".join(entries))
-        if n > len(shown):
-            lines.append(f"... and {n - len(shown)} more.")
-        lines.append("**What to do**: please review them in Workbench.")
-        rule_id = f"component-approval/{rules.slug(status)}"
-        if status == "not_requested":
-            summary = f"{plural(n, 'component has', 'components have')} no approval request"
-        else:
-            summary = f"{plural(n, 'component', 'components')} {verb} {status_label} in Workbench"
-        findings.append(
-            Finding(
-                id=rules.fingerprint(
-                    KIND_APPROVAL,
-                    status,
-                    *(f"{c['name']}@{c['version']}" for c in components),
-                ),
-                kind=KIND_APPROVAL,
-                gate=GATE_APPROVALS,
-                rule_id=rule_id,
-                risk=rules.approval_risk(status),
-                blocking=True,
-                title=rules.rule(rule_id).name,
-                summary=f"{summary}: {name_list(components)}.",
-                message=with_link(lines, links),
-                links=links,
-                details={"status": status, "components": components},
-            )
-        )
-    return findings
-
+from workbench_agent.services.gate_results.model import (
+    GATE_APPROVALS,
+    KIND_APPROVAL,
+    Component,
+    Finding,
+    Link,
+)
 
 #: How a summary words each status: alone (one, many), and in a list of several.
 #: Any other status goes by its own name, between these and ``approved``.
@@ -109,6 +45,118 @@ STATUS_WORDS = {
 }
 
 
+#: The longest reject reason shown in a text; the whole reason is in the details.
+REASON_LIMIT = 200
+
+
+def _status_words(status: str, n: int) -> str:
+    """``4 components are pending approval``."""
+    name = status.replace("_", " ")
+    one, many = STATUS_WORDS.get(status, ((f"is {name}", f"are {name}"), ""))[0]
+    return plural(n, f"component {one}", f"components {many}")
+
+
+def _reason(comment: str) -> str:
+    """``: "GPL not allowed"``, on one line; empty without a comment."""
+    text = " ".join(comment.split()).rstrip(".")
+    if len(text) > REASON_LIMIT:
+        text = text[:REASON_LIMIT].rstrip() + "…"
+    return f': "{text}"' if text else ""
+
+
+def _finding(
+    status: str,
+    components: List[Dict[str, Any]],
+    texts: Tuple[str, str],
+    links: List[Link],
+    extra: Sequence[str] = (),
+    **fields: Any,
+) -> Finding:
+    rule_id = f"component-approval/{rules.slug(status)}"
+    summary, action = texts
+    return Finding(
+        id=rules.fingerprint(
+            KIND_APPROVAL, status, *(f"{c['name']}@{c['version']}" for c in components)
+        ),
+        kind=KIND_APPROVAL,
+        gate=GATE_APPROVALS,
+        rule_id=rule_id,
+        risk=rules.approval_risk(status),
+        blocking=True,
+        title=fields.pop("title", rules.rule(rule_id).name),
+        summary=summary,
+        action=action,
+        message=message(summary, action, links, extra),
+        links=links,
+        details={"status": status, "components": components},
+        **fields,
+    )
+
+
+def _rejected_finding(component: Dict[str, Any], links: List[Link]) -> Finding:
+    label = component_label(component["name"], component["version"])
+    summary = f"{label} is rejected for use in this project{_reason(component['comment'])}."
+    return _finding(
+        "rejected",
+        [component],
+        (summary, "Remove or replace it."),
+        links,
+        title=f"Rejected component: {label}",
+        component=Component(component["name"], component["version"]),
+    )
+
+
+def _status_finding(status: str, components: List[Dict[str, Any]], workbench_links: Any) -> Finding:
+    """One finding for every component in a status other than ``rejected``."""
+    n = len(components)
+    links = page_links(workbench_links, "project_components")
+    action = review_action(n)
+    if status == "not_requested":
+        # Approval is requested from the scan list, not from the components.
+        links = page_links(workbench_links, "project_scans") or links
+        action = "Request approval in Workbench."
+    labels = [component_label(c["name"], c["version"]) for c in components]
+    notes = [_reason(c["comment"]) for c in components]
+    return _finding(
+        status,
+        components,
+        (f"{_status_words(status, n)}: {name_list(components)}.", action),
+        links,
+        bullets([label + note for label, note in zip(labels, notes)]),
+    )
+
+
+def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
+    """
+    For the statuses that fail the job: one finding per rejected component, which
+    each need their own fix, and one per other status, listing its components.
+    """
+    groups: Dict[str, Dict[Tuple[str, str], Dict[str, Any]]] = {}
+    for row in read.items:
+        status = approval_status(row)
+        if status not in options.approval_fail_on:
+            continue
+        name, version = row_text(row, "name") or "unknown component", row_text(row, "version")
+        groups.setdefault(status, {}).setdefault(
+            (name, version),
+            {
+                "name": name,
+                "version": version,
+                "approver": row_text(row, "approver_username"),
+                "comment": row_text(row, "approval_comment"),
+            },
+        )
+    findings = []
+    for status, by_name in groups.items():
+        components = [by_name[key] for key in sorted(by_name)]
+        if status == "rejected":
+            links = page_links(workbench_links, "project_components")
+            findings += [_rejected_finding(component, links) for component in components]
+        else:
+            findings.append(_status_finding(status, components, workbench_links))
+    return findings
+
+
 def summarize(read: GateRead, workbench_links: Any) -> GateSummary:
     """How many components have each approval status, the approved ones included."""
     links = page_links(workbench_links, "project_components")
@@ -120,9 +168,7 @@ def summarize(read: GateRead, workbench_links: Any) -> GateSummary:
     waiting = len(found) - counts.get("approved", 0)
     if len(counts) == 1:
         (status,) = counts
-        name = status.replace("_", " ")
-        one, many = STATUS_WORDS.get(status, ((f"is {name}", f"are {name}"), ""))[0]
-        summary = f"{plural(len(found), f'component {one}', f'components {many}')}."
+        summary = f"{_status_words(status, len(found))}."
     else:
         labels = {
             STATUS_WORDS[s][1] if s in STATUS_WORDS else s.replace("_", " "): n

@@ -159,6 +159,7 @@ def test_finding_fields_in_json():
         "blocking",
         "title",
         "summary",
+        "action",
         "message",
         "location",
         "component",
@@ -169,7 +170,11 @@ def test_finding_fields_in_json():
     assert finding["location"] == {"path": "src/a.c", "begin_line": 1, "end_line": None}
     assert finding["links"] == [{"url": "https://wb/file/src/a.c", "label": "Identify"}]
     assert finding["rule_id"] == "pending-identification/file"
-    assert finding["summary"] == "src/a.c needs identification."
+    assert finding["summary"] == "This file has matches."
+    assert finding["action"] == "Review it in Workbench."
+    assert finding["message"] == (
+        "This file has matches. [Review it in Workbench](https://wb/file/src/a.c)."
+    )
 
 
 def test_scan_and_project_urls_come_from_workbench_links():
@@ -197,7 +202,7 @@ def test_rules_list_exactly_the_rules_findings_use():
         }
     )
     assert data["rules"]["vulnerability/critical"]["name"] == (
-        "Components with Critical Severity Vulnerabilities"
+        "Components with critical vulnerabilities"
     )
 
 
@@ -230,9 +235,8 @@ def test_snippet_summary_names_match_license_and_lines(tmp_path):
     )
     (finding,) = results.findings
     assert finding.rule_id == "pending-identification/snippet"
-    assert finding.summary == (
-        "src/a.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3."
-    )
+    assert finding.summary == "Part of this file matches zlib 1.3, licensed as Zlib."
+    assert "**Matched lines**: 2–3" in finding.message
 
 
 # ------------------------------------------------------------ pending files
@@ -348,10 +352,9 @@ def test_policy_findings_one_per_source():
     assert set(by_rule) == {"policy-warning/files", "policy-warning/dependencies"}
     files = by_rule["policy-warning/files"]
     assert files.title == "Identified files with policy warnings"
-    assert files.summary == "51 identified files have policy warnings."
+    assert files.summary == "51 files have policy warnings."
     assert files.details == {"source": "files", "count": 51}
     assert [link.url for link in files.links] == ["https://wb/identified"]
-    assert "shows the policy rule each one triggers" in files.message
     dependencies = by_rule["policy-warning/dependencies"]
     assert dependencies.title == "Dependencies with policy warnings"
     assert dependencies.summary == "522 dependencies have policy warnings."
@@ -362,7 +365,7 @@ def test_policy_findings_one_per_source():
 def test_one_source_one_finding():
     reads = _reads(**{GATE_POLICY: _read(count=1, by_source={"files": 1, "dependencies": 0})})
     (finding,) = _build(reads, links=_links()).findings
-    assert finding.summary == "1 identified file has policy warnings."
+    assert finding.summary == "1 file has policy warnings."
 
 
 def test_policy_total_without_a_split():
@@ -390,13 +393,14 @@ def test_one_finding_per_severity_with_each_component_under_its_highest():
 
     assert set(by_severity) == {"critical"}  # low is under the threshold
     critical = by_severity["critical"]
-    assert critical.title == "Components with Critical Severity Vulnerabilities"
+    assert critical.title == "Components with critical vulnerabilities"
     assert critical.risk == "critical"
     assert critical.blocking is True
     assert critical.location is None
     assert [c["name"] for c in critical.details["components"]] == ["lib", "third"]
     assert "- lib 1.0: 1 critical, 1 medium" in critical.message
-    assert "2 components have critical severity vulnerabilities" in critical.message
+    assert critical.summary == "2 components have critical vulnerabilities: lib 1.0 and third 3."
+    assert critical.action == "Review them in Workbench."
     assert critical.links[0].url == "https://wb/vulns"
     assert [c["cve"] for c in critical.details["components"][0]["cves"]] == ["CVE-2", "CVE-1"]
 
@@ -460,9 +464,9 @@ def test_cve_scores_and_group_summary():
     assert unscored["max_base_score"] is None and unscored["kev"] is False
     assert finding.rule_id == "vulnerability/critical"
     assert finding.summary == (
-        "4 components have critical severity vulnerabilities: b 1.0, c 1.0, d 1.0 and 1 more; "
-        "1 Critical CVE is suppressed by VEX."
+        "4 components have critical vulnerabilities: b 1.0, c 1.0, d 1.0 and 1 more."
     )
+    assert "1 Critical CVE is suppressed by VEX." in finding.message
 
 
 def test_vulnerability_fingerprint_changes_with_its_components_only():
@@ -503,31 +507,108 @@ APPROVAL_ROWS = [
 ]  # fmt: skip
 
 
-def test_one_finding_per_failing_approval_status():
+def test_a_rejected_component_says_why_and_what_to_do():
     reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
-    findings = _build(reads, GateOptions(approval_fail_on=["rejected"]), links=_links()).findings
-    by_status = {f.details["status"]: f for f in findings}
+    (rejected,) = _build(reads, GateOptions(approval_fail_on=["rejected"]), links=_links()).findings
 
-    assert set(by_status) == {"rejected"}
-    rejected = by_status["rejected"]
-    assert rejected.title == "Components rejected in Workbench are found in this scan"
+    assert rejected.title == "Rejected component: openssl 1.1.1"
+    assert rejected.summary == (
+        'openssl 1.1.1 is rejected for use in this project: "GPL not allowed".'
+    )
+    assert rejected.action == "Remove or replace it."
+    assert rejected.message == (
+        f"{rejected.summary} Remove or replace it. [View in Workbench](https://wb/components)"
+    )
     assert rejected.risk == "high" and rejected.blocking is True
-    assert rejected.component is None
-    assert "1 component is rejected in Workbench:" in rejected.message
-    assert "- openssl 1.1.1 (by jdoe, “GPL not allowed”)" in rejected.message
-    assert "please review them in Workbench" in rejected.message
-    assert rejected.details["components"] == [
-        {"name": "openssl", "version": "1.1.1", "approver": "jdoe", "comment": "GPL not allowed"}
-    ]
-    assert rejected.links[0].url == "https://wb/components"
+    assert (rejected.component.name, rejected.component.version) == ("openssl", "1.1.1")
     assert rejected.rule_id == "component-approval/rejected"
-    assert rejected.summary == "1 component is rejected in Workbench: openssl 1.1.1."
+    assert rejected.details == {
+        "status": "rejected",
+        "components": [
+            {
+                "name": "openssl",
+                "version": "1.1.1",
+                "approver": "jdoe",
+                "comment": "GPL not allowed",
+            }
+        ],
+    }
+
+
+def _approval_findings(*rows, fail_on=("rejected", "pending")):
+    rows = [{"name": n, "version": "1", **row} for n, row in rows]
+    reads = _reads(**{GATE_APPROVALS: _read(count=len(rows), items=rows)})
+    return _build(reads, GateOptions(approval_fail_on=list(fail_on)), links=_links()).findings
+
+
+def test_each_rejected_component_has_a_finding_and_other_statuses_share_one():
+    rejected, pending = {"approval_status": "rejected"}, {"approval_status": "pending"}
+    findings = _approval_findings(
+        ("b", rejected), ("a", rejected), *((f"p{i}", pending) for i in range(4))
+    )
+    assert [f.summary for f in findings] == [
+        "a 1 is rejected for use in this project.",
+        "b 1 is rejected for use in this project.",
+        "4 components are pending approval: p0 1, p1 1, p2 1 and 1 more.",
+    ]
+    assert len({f.id for f in findings}) == 3
+    assert "- p3 1" in findings[-1].message
+
+
+def test_an_unknown_version_is_left_out_of_the_text():
+    (finding,) = _approval_findings(("a", {"approval_status": "rejected", "version": "N/A"}))
+    assert finding.summary == "a is rejected for use in this project."
+    assert finding.component.version == "N/A"
+
+
+@pytest.mark.parametrize(
+    "match, summary",
+    [
+        ({"artifact": "zlib", "version": "1.3"}, "This file matches zlib 1.3."),
+        ({"artifact": "zlib", "file_license": "N/A"}, "This file matches zlib."),
+        ({"artifact": "a", "artifact_license": "MIT"}, "This file matches a, licensed as MIT."),
+        ({"artifact": "", "file_license": "MIT"}, "This file has matches."),
+    ],
+)
+def test_a_pending_files_text_leaves_out_what_is_not_known(match, summary):
+    client = MagicMock()
+    client.identification.get_matches.return_value = {"1": match}
+    (finding,) = _build(
+        _reads(**{GATE_PENDING: _read(count=1, items=["a.c"])}), client=client
+    ).findings
+    assert finding.summary == summary
+
+
+def test_a_component_listed_twice_has_one_finding():
+    """GitLab needs each fingerprint to be unique."""
+    row = ("a", {"approval_status": "rejected"})
+    assert len(_approval_findings(row, row)) == 1
+
+
+def test_a_long_reason_is_one_short_line_and_names_no_approver():
+    row = {
+        "approval_status": "rejected",
+        "approval_comment": "Not allowed.\nSee " + "x" * 500,
+        "approver_username": "jdoe",
+    }
+    (finding,) = _approval_findings(("a", row))
+    assert 'project: "Not allowed. See xxx' in finding.summary
+    assert finding.summary.endswith('x…".') and len(finding.summary) < 260
+    assert "jdoe" not in finding.summary + finding.message + finding.title
+    assert finding.details["components"][0]["comment"] == row["approval_comment"]
+
+
+def test_unrequested_approvals_link_the_scan_list_where_they_are_requested():
+    (finding,) = _approval_findings(
+        ("a", {"approval_status": "not_requested"}), fail_on=["not_requested"]
+    )
+    assert finding.links[0].url == "https://wb/projects"
 
 
 def test_pending_approvals_are_low_risk():
     reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
     (pending,) = _build(reads, GateOptions(approval_fail_on=["pending"])).findings
-    assert pending.title == "Components pending approval in Workbench"
+    assert pending.title == "Components pending approval"
     assert pending.risk == "low"
 
 
@@ -537,9 +618,10 @@ def test_not_requested_components_when_gated():
     by_status = {f.details["status"]: f for f in _build(reads, options).findings}
 
     finding = by_status["not_requested"]
-    assert finding.title == "Components without an approval request in Workbench"
+    assert finding.title == "Components without an approval request"
     assert finding.blocking is True
-    assert "1 component has no approval request:" in finding.message
+    assert finding.summary.startswith("1 component has no approval request: ")
+    assert finding.action == "Request approval in Workbench."
 
 
 def test_unsupported_approvals_gate_has_no_finding():
@@ -681,7 +763,7 @@ def test_blind_scan_paths_are_made_repository_relative(tmp_path):
     (finding,) = results.findings
 
     assert finding.location.path == "src/a.c"
-    assert finding.title == "Pending identification: src/a.c"
+    assert finding.title == "Matches to review: src/a.c"
     assert finding.details["workbench_path"] == stored
     assert finding.links[0].url == f"https://wb/file/{stored}"  # Workbench keeps its own path
 

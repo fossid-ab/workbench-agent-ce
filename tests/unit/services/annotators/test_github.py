@@ -25,11 +25,11 @@ from workbench_agent.services.gate_results.model import (
 
 
 def _finding(
-    title="Pending identification: src/a.c",
+    title="Matches to review: src/a.c",
     blocking=False,
     risk="low",
     location=None,
-    summary="src/a.c needs identification.",
+    summary="This file has matches.",
     links=None,
     kind="pending_identification",
     details=None,
@@ -44,6 +44,7 @@ def _finding(
         blocking=blocking,
         title=title,
         summary=summary,
+        action="Review it in Workbench.",
         message="**markdown**",
         location=location,
         links=links or [],
@@ -111,8 +112,8 @@ def test_detects_github_actions(value, detected):
 
 def _pending(path, blocking=False):
     return _finding(
-        title=f"Pending identification: {path}",
-        summary=f"{path} needs identification.",
+        title=f"Matches to review: {path}",
+        summary="This file has matches.",
         location=Location(path),
         links=[Link(f"https://wb/file?{path}", "Identify")],
         blocking=blocking,
@@ -121,8 +122,8 @@ def _pending(path, blocking=False):
 
 def _vulns(severity, blocking):
     return _finding(
-        title=f"Components with {severity} Severity Vulnerabilities",
-        summary=f"2 components have {severity.lower()} severity vulnerabilities: a 1, b 2.",
+        title=f"Components with {severity.lower()} vulnerabilities",
+        summary=f"2 components have {severity.lower()} vulnerabilities: a 1 and b 2.",
         kind="vulnerability",
         gate="vulnerabilities",
         risk=severity.lower(),
@@ -234,7 +235,7 @@ def test_step_summary_lists_result_gates_and_findings(tmp_path):
             location=Location("src/a.c", begin_line=2, end_line=3),
             links=[Link("https://wb/file", "Identify this file in Workbench")],
         ),
-        _finding(title="Components with High Severity Vulnerabilities", risk="high"),
+        _finding(title="Components with high vulnerabilities", risk="high"),
     ]
     failed = GateEntry(status="failed", enabled=True, passed=True, count=0)
     text = github.step_summary(_results(findings, passed=False, vulnerabilities=failed), "detailed")
@@ -245,10 +246,10 @@ def test_step_summary_lists_result_gates_and_findings(tmp_path):
     assert "| Component approvals | Not supported | 0 | No |" in text
     assert "### What fails the job (2)" in text
     assert (
-        "| low | **Pending \\| identification**<br>src/a.c needs identification. "
-        "| `src/a.c` line 2–3 | [Identify this file in Workbench](https://wb/file) |"
+        "| low | **Pending \\| identification**<br>This file has matches. "
+        "[Review it in Workbench](https://wb/file). | `src/a.c` line 2–3 |"
     ) in text
-    assert "| high | **Components with High Severity Vulnerabilities**" in text
+    assert "| high | **Components with high vulnerabilities**" in text
     assert "| Whole scan |" in text
 
 

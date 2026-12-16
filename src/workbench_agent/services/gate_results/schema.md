@@ -71,10 +71,11 @@ An empty `findings` list does not mean a clean scan: it is also empty in `summar
 | `risk` | enum | `critical`, `high`, `medium`, `low`, `info`. From the finding's content, never from options |
 | `blocking` | `true` | Every finding fails its gate under the `--fail-on-*` options given. Anything else the gates found is in their summaries |
 | `title` | string | One line, plain text |
-| `summary` | string | One sentence, plain text, with the facts that matter: the component, license, lines or names. For SCMs that don't render markdown: GitHub workflow commands, Azure `task.logissue`, Bitbucket annotation `summary`, SARIF `message.text`, SonarQube, Jenkins |
-| `message` | string | Markdown. Ends with a `**Workbench**: [label](url)` line when there is a link. For SCMs that render it: GitHub check run output, job summaries, GitLab, Azure PR threads, Gerrit checks |
-| `location` | object \| null | `{path, begin_line, end_line}`. `null` means the whole scan: everything except pending files |
-| `component` | object \| null | `{name, version}`, a pending file's top match. `null` for grouped findings |
+| `summary` | string | What was found: one sentence, plain text |
+| `action` | string | What to do about it: one sentence, plain text. When it ends with "in Workbench", the first of `links` is where. For SCMs that don't render markdown, such as Azure `task.logissue`, SARIF `message.text`, SonarQube and Jenkins, show `summary`, `action` and that link's URL |
+| `message` | string | Markdown: the summary and the linked action, then what does not fit in them, such as the matched lines or every component. For SCMs that render it: GitHub check run output, job summaries, GitLab, Azure PR threads, Gerrit checks |
+| `location` | object \| null | `{path, begin_line, end_line}`. `null` means the whole scan: everything except pending files and identified files with policy warnings |
+| `component` | object \| null | `{name, version}`: a pending file's top match, or a rejected component. `null` for the others |
 | `license` | object \| null | `{identifier, category}`: the license behind the risk |
 | `links` | array | `{url, label}`: the Workbench page where the finding is resolved |
 | `details` | object | Depends on `kind` (see below) |
@@ -106,7 +107,7 @@ For SCMs that describe each rule once and point findings at it: SARIF `tool.driv
 | `pending-identification/snippet` | Pending file whose top match is `partial` |
 | `policy-warning/files`, `policy-warning/dependencies` | Identified files, or dependencies, with policy warnings; `policy-warning` for the total when Workbench does not split it |
 | `vulnerability/critical`, `/high`, `/medium`, `/low` | Severity groups |
-| `component-approval/<status>` | Approval groups, status with dashes: `rejected`, `pending`, `not-requested`, … |
+| `component-approval/<status>` | A rejected component, or the components with another status, status with dashes: `rejected`, `pending`, `not-requested`, … |
 | `check-error` | A gate that could not be read |
 
 For SARIF `security-severity`, use `details.max_base_score` of a vulnerability group.
@@ -150,8 +151,8 @@ A file's fingerprint covers its path. The dependencies' covers the list, as for 
 
 ### `vulnerability`: one per severity that fails the job
 
-Whole scan. Each finding is a group, titled "Components with Critical Severity Vulnerabilities" (or
-High, Medium, Low), for each severity at or above `--fail-on-vuln-severity`. It lists the components
+Whole scan. Each finding is a group, titled "Components with critical vulnerabilities" (or high,
+medium, low), for each severity at or above `--fail-on-vuln-severity`. It lists the components
 whose highest counted CVE has that severity, so a component is in one group at most. Risk is the
 severity. Components whose CVEs have no severity score never fail the job.
 
@@ -171,18 +172,19 @@ The fingerprint covers the severity and the sorted component list. A merge reque
 vulnerable component therefore shows as a new finding. Any change to the list, including a CVE
 published between two runs, shows as one finding resolved and one new.
 
-### `component_approval`: one per approval status that fails the job
+### `component_approval`: one per rejected component, and one per other status that fails the job
 
-Whole scan. One finding for each status that `--fail-on-approval-status` names, such as `rejected`
-("Components rejected in Workbench are found in this scan", risk `high`) or `pending` ("Components
-pending approval in Workbench", risk `low`).
+Whole scan, and only for the statuses that `--fail-on-approval-status` names. Each `rejected`
+component has its own finding (risk `high`), as each needs its own fix; the summary gives the reason
+from Workbench, up to 200 characters. Any other status, such as `pending` or `not_requested` (risk
+`low`), has one finding for all its components. No text names the approver.
 
 | Field | Meaning |
 |---|---|
 | `status` | The approval status |
-| `components[]` | `{name, version, approver, comment}`, sorted by name and version |
+| `components[]` | `{name, version, approver, comment}`, sorted by name and version. One for `rejected` |
 
-The fingerprint covers the status and the component list, as for vulnerabilities.
+The fingerprint covers the status and the components, as for vulnerabilities.
 
 ### `check_error`: one per failing gate whose read failed
 
@@ -200,9 +202,10 @@ A pending snippet, abridged from [`gate-results.example.json`](gate-results.exam
   "rule_id": "pending-identification/snippet",
   "risk": "low",
   "blocking": true,
-  "title": "Pending identification: src/snippet.c",
-  "summary": "src/snippet.c needs identification; top match zlib 1.3 (partial match, Zlib) at lines 2–3.",
-  "message": "FossID found a file that needs identification: `src/snippet.c`.\n\n**Top match**: zlib 1.3 (partial match)\n\n…\n\n**Matched lines**: 2–3\n\n…",
+  "title": "Matches to review: src/snippet.c",
+  "summary": "Part of this file matches zlib 1.3, licensed as Zlib.",
+  "action": "Review it in Workbench.",
+  "message": "Part of this file matches zlib 1.3, licensed as Zlib. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL3NuaXBwZXQuYw%3D%3D).\n\n**Top match**: zlib 1.3 (partial match)\n\n**License**: Zlib (PERMISSIVE)\n\n**Matched lines**: 2–3",
   "location": { "path": "src/snippet.c", "begin_line": 2, "end_line": 3 },
   "component": { "name": "zlib", "version": "1.3" },
   "license": { "identifier": "Zlib", "category": "PERMISSIVE" },

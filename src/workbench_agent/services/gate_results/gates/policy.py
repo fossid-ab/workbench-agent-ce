@@ -4,19 +4,20 @@
 The policy warnings gate: one finding per identified file, and one for the dependencies.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
-    COMPONENT_MESSAGE_LIMIT,
     GateSummary,
+    and_list,
+    bullets,
     component_label,
     file_link,
+    message,
     name_list,
     page_links,
     plural,
     review_action,
-    with_link,
     workbench_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
@@ -36,18 +37,16 @@ from workbench_agent.services.gate_results.model import (
 )
 from workbench_agent.services.gate_results.paths import repository_path
 
-#: Policy findings by source: rule id, what the count is of (one, many), and the
+#: Policy findings by source: rule id, and the
 #: Workbench tab where they are reviewed, with its label.
 POLICY_SOURCES = {
     "files": (
         rules.POLICY_FILES_RULE,
-        ("identified file has", "identified files have"),
         "identified",
         "Review policy warnings in identified files",
     ),
     "dependencies": (
         "policy-warning/dependencies",
-        ("dependency has", "dependencies have"),
         "dependencies",
         "Review policy warnings in dependencies",
     ),
@@ -57,7 +56,7 @@ POLICY_SOURCES = {
 def _source_links(read: GateRead, workbench_links: Any) -> Dict[str, Link]:
     """The Identified or Dependencies tab, by source, for the sources with warnings."""
     links = {}
-    for source, (_, _, name, label) in POLICY_SOURCES.items():
+    for source, (_, name, label) in POLICY_SOURCES.items():
         link = workbench_link(workbench_links, name) if read.by_source.get(source) else None
         if link:
             links[source] = Link(url=link.url, label=label)
@@ -80,26 +79,38 @@ def _rule_label(rule: PolicyRule) -> str:
 
 
 def _rule_labels(policy_rules: List[PolicyRule]) -> str:
-    labels = [_rule_label(rule) for rule in policy_rules]
-    return " and ".join(part for part in (", ".join(labels[:-1]), labels[-1]) if part)
+    return and_list([_rule_label(rule) for rule in policy_rules])
 
 
-def _finding(source: str, links: List[Link], lines: List[str], **fields: Any) -> Finding:
+def _finding(
+    source: str,
+    summary: str,
+    n: int,
+    links: List[Link],
+    details: Dict[str, Any],
+    extra: Sequence[str] = (),
+    **fields: Any,
+) -> Finding:
+    """A policy finding about ``n`` things; ``fields`` replace what it has by default."""
     rule_id = POLICY_SOURCES[source][0] if source in POLICY_SOURCES else "policy-warning"
+    action = review_action(n)
+    values: Dict[str, Any] = {
+        "id": rules.fingerprint(KIND_POLICY, source),
+        "title": rules.rule(rule_id).name,
+        **fields,
+    }
     return Finding(
-        **{
-            "id": rules.fingerprint(KIND_POLICY, source),
-            "kind": KIND_POLICY,
-            "gate": GATE_POLICY,
-            "rule_id": rule_id,
-            "risk": rules.POLICY_RISK,
-            "blocking": True,
-            "title": rules.rule(rule_id).name,
-            "summary": lines[0],
-            "message": with_link(lines, links),
-            "links": links,
-            **fields,
-        }
+        kind=KIND_POLICY,
+        gate=GATE_POLICY,
+        rule_id=rule_id,
+        risk=rules.POLICY_RISK,
+        blocking=True,
+        summary=summary,
+        action=action,
+        message=message(summary, action, links, extra),
+        links=links,
+        details=details,
+        **values,
     )
 
 
@@ -119,59 +130,40 @@ def _file_finding(
     details: Dict[str, Any] = {"source": "files", "rules": file.rules}
     if path != file.path:
         details["workbench_path"] = file.path
-    one = len(file.rules) == 1
+    warnings = "a policy warning" if len(file.rules) == 1 else "policy warnings"
     return _finding(
         "files",
+        f"This file has {warnings} for {_rule_labels(file.rules)}.",
+        1,
         [link] if link else [],
-        [
-            f"This file has {'a policy warning' if one else 'policy warnings'} "
-            f"for {_rule_labels(file.rules)}.",
-            "**What to do**: review it in Workbench.",
-        ],
+        details,
         id=rules.fingerprint(KIND_POLICY, "file", path),
         title=f"Policy warning: {path}",
         location=Location(path=path),
-        details=details,
     )
 
 
 def _dependencies_finding(dependencies: List[PolicyDependency], links: List[Link]) -> Finding:
     """One finding for them all: they have no file to show a finding at."""
-    names = [{"name": d.name, "version": d.version} for d in dependencies]
     n = len(dependencies)
-    shown = [
-        f"- {component_label(d.name, d.version)}"
-        + (f" ({d.license})" if d.license else "")
-        + f": policy warning for {_rule_labels(d.rules)}"
-        for d in dependencies[:COMPONENT_MESSAGE_LIMIT]
-    ]
-    summary = f"{plural(n, 'dependency has', 'dependencies have')} policy warnings: "
-    lines = [f"{summary}{name_list(names)}.", "\n".join(shown)]
-    if n > len(shown):
-        lines.append(f"... and {n - len(shown)} more.")
-    lines.append(f"**What to do**: {review_action(n)[0].lower()}{review_action(n)[1:]}")
+    names = name_list([{"name": d.name, "version": d.version} for d in dependencies])
     return _finding(
         "dependencies",
+        f"{plural(n, 'dependency has', 'dependencies have')} policy warnings: {names}.",
+        n,
         links,
-        lines,
+        {"source": "dependencies", "count": n, "dependencies": dependencies},
+        bullets(
+            [
+                component_label(d.name, d.version)
+                + (f" ({d.license})" if d.license else "")
+                + f": policy warning for {_rule_labels(d.rules)}"
+                for d in dependencies
+            ]
+        ),
         id=rules.fingerprint(
             KIND_POLICY, "dependencies", *sorted(f"{d.name}@{d.version}" for d in dependencies)
         ),
-        details={"source": "dependencies", "count": n, "dependencies": dependencies},
-    )
-
-
-def _count_finding(source: str, summary: str, links: List[Link], count: int) -> Finding:
-    """What is known without a list: how many."""
-    return _finding(
-        source,
-        links,
-        [
-            summary,
-            "**What to do**: review them in Workbench, which shows the policy rule each one "
-            "triggers.",
-        ],
-        details={"source": source, "count": count},
     )
 
 
@@ -194,9 +186,9 @@ def build_findings(
     links = _source_links(read, workbench_links)
     counts = {s: n for s, n in read.by_source.items() if n > 0 and s in POLICY_SOURCES}
     if not counts:
-        return [
-            _count_finding("all", _scan_total(read), _all_links(read, workbench_links), read.count)
-        ]
+        total_links = _all_links(read, workbench_links)
+        details = {"source": "all", "count": read.count}
+        return [_finding("all", _scan_total(read), read.count, total_links, details)]
     findings = []
     for source, count in counts.items():
         source_links = [links[source]] if source in links else []
@@ -208,9 +200,9 @@ def build_findings(
         elif source == "dependencies" and lists.dependencies:
             findings.append(_dependencies_finding(lists.dependencies, source_links))
         else:
-            _, (one, many), _, _ = POLICY_SOURCES[source]
-            summary = f"{plural(count, one, many)} policy warnings."
-            findings.append(_count_finding(source, summary, source_links, count))
+            summary = _have_warnings({source: count})
+            details = {"source": source, "count": count}
+            findings.append(_finding(source, summary, count, source_links, details))
     return findings
 
 

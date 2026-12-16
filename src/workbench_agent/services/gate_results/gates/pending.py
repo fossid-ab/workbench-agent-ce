@@ -11,10 +11,10 @@ from workbench_agent.services.gate_results.gates.common import (
     GateSummary,
     component_label,
     file_link,
+    message,
     page_links,
     plural,
     review_action,
-    with_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import TopMatches
@@ -80,6 +80,18 @@ def _match_license(match: Optional[TopMatch]) -> Optional[License]:
     return License(identifier=identifier, category=category)
 
 
+def _summary(match: Optional[TopMatch], license_: Optional[License]) -> str:
+    """``This file matches zlib 1.3, licensed as Zlib.``, with what is known of it."""
+    if not match or not match.component:
+        return "This file has matches."
+    subject = "Part of this file" if match.match_type == "partial" else "This file"
+    text = f"{subject} matches {component_label(match.component, match.version)}"
+    identifier = license_.identifier if license_ else ""
+    if identifier and identifier != "N/A":
+        text += f", licensed as {', '.join(p.strip() for p in identifier.split(','))}"
+    return text + "."
+
+
 def _range_label(begin: int, end: int) -> str:
     return f"{begin}" if begin == end else f"{begin}–{end}"
 
@@ -100,36 +112,15 @@ def build_findings(
         match = found.top_match if found else None
         links = [link for link in (file_link(workbench_links, workbench_path),) if link]
         path = repository_path(workbench_path, source_root)
-        title = f"Pending identification: {path}"
-        summary = f"{path} needs identification"
-        lines = [f"FossID found a file that needs identification: `{path}`."]
-        component = None
-        location = Location(path=path)
         license_ = _match_license(match)
-        if match:
-            lines += _match_lines(match)
-            if match.component:
-                component = Component(match.component, match.version)
-                extra = ", ".join(
-                    v
-                    for v in (
-                        match.match_type and f"{match.match_type} match",
-                        license_.identifier if license_ else "",
-                    )
-                    if v
-                )
-                summary += f"; top match {component_label(match.component, match.version)}"
-                summary += f" ({extra})" if extra else ""
+        summary, action = _summary(match, license_), review_action(1)
+        location = Location(path=path)
+        extra = _match_lines(match) if match else []
         if found and found.ranges:
             begin, end = found.ranges[0]
             location = Location(path=path, begin_line=begin, end_line=end)
             labels = ", ".join(_range_label(b, e) for b, e in found.ranges)
-            lines.append(f"**Matched lines**: {labels}")
-            summary += f" at line{'s' if labels != str(begin) else ''} {labels}"
-        lines.append(
-            "**What to do**: confirm which component this file comes from, "
-            "or mark it as your own code."
-        )
+            extra.append(f"**Matched lines**: {labels}")
         details: Dict[str, Any] = {}
         if path != workbench_path:
             details["workbench_path"] = workbench_path
@@ -150,11 +141,14 @@ def build_findings(
                 ),
                 risk=rules.pending_risk(match),
                 blocking=True,
-                title=title,
-                summary=summary + ".",
-                message=with_link(lines, links),
+                title=f"Matches to review: {path}",
+                summary=summary,
+                action=action,
+                message=message(summary, action, links, extra),
                 location=location,
-                component=component,
+                component=(
+                    Component(match.component, match.version) if match and match.component else None
+                ),
                 license=license_,
                 links=links,
                 details=details,

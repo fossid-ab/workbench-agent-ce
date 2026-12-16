@@ -31,7 +31,6 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Finding,
     GateResults,
-    Link,
 )
 from workbench_agent.services.json_output import write_json
 
@@ -55,11 +54,6 @@ def severity(blocking: bool, risk: str) -> str:
     if blocking:
         return "blocker"
     return SEVERITY_BY_RISK.get(risk, "info")
-
-
-def _description(summary: str, links: List[Link]) -> str:
-    """The plain-text summary, then the first Workbench link's URL."""
-    return f"{summary} {links[0].url}" if links else summary
 
 
 def _root() -> Dict[str, Any]:
@@ -98,8 +92,7 @@ def _entry(
 
 def finding_entry(finding: Finding) -> Dict[str, Any]:
     """The ``detailed`` entry for one finding."""
-    description = _description(finding.summary, finding.links)
-    return _entry(finding, finding.kind, description, finding.message, _location(finding))
+    return _entry(finding, finding.kind, plain_text(finding), finding.message, _location(finding))
 
 
 def note_entry(note: Note) -> Dict[str, Any]:
@@ -111,14 +104,14 @@ def report(results: GateResults, mode: str = MODE_SUMMARY) -> List[Dict[str, Any
     """
     The Code Quality entries: one per note, then in ``detailed`` mode one per finding.
 
-    A finding with a note's id (a policy source's) says the same as that note, and
-    GitLab needs each fingerprint to be unique, so it has no entry of its own.
+    A finding that says no more than a note, such as a gate that could not be read or
+    a policy source without a list, has no entry of its own.
     """
     notes = gate_notes(results)
     entries = [note_entry(note) for note in notes]
     if mode == MODE_DETAILED:
-        shown = {note.id for note in notes}
-        entries += [finding_entry(f) for f in results.findings if f.id not in shown]
+        shown = {note.summary for note in notes}
+        entries += [finding_entry(f) for f in results.findings if f.summary not in shown]
     return entries
 
 

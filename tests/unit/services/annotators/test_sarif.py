@@ -24,6 +24,7 @@ def _finding(rule_id, location=None, blocking=False, risk="low", gate="pending_f
         blocking=blocking,
         title="Title",
         summary="One sentence.",
+        action="Review it in Workbench.",
         message="**Markdown**",
         location=location,
         links=[Link("https://wb/file", "Identify")],
@@ -76,7 +77,7 @@ def test_only_located_findings_become_results():
     assert result["ruleIndex"] == 0
     assert result["level"] == "error"
     assert result["message"] == {
-        "text": "One sentence. Workbench: https://wb/file",
+        "text": "One sentence. Review it in Workbench. https://wb/file",
         "markdown": "**Markdown**",
     }
     location = result["locations"][0]["physicalLocation"]

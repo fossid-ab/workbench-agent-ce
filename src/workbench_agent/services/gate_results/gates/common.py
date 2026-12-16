@@ -6,7 +6,7 @@ What the gate modules share: Workbench links, wording helpers and read errors.
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.inputs import GateRead
@@ -21,6 +21,7 @@ from workbench_agent.services.gate_results.model import (
     GatePart,
     Link,
 )
+from workbench_agent.services.gate_results.text import markdown_text
 
 logger = logging.getLogger("workbench-agent")
 
@@ -114,23 +115,36 @@ def file_link(workbench_links: Any, path: str) -> Optional[Link]:
     return workbench_link(workbench_links, "pending")
 
 
-def with_link(lines: List[str], links: List[Link]) -> str:
-    if links:
-        link = links[0]
-        lines.append(f"**Workbench**: [{link.label or link.url}]({link.url})")
-    return "\n\n".join(lines)
+def message(summary: str, action: str, links: List[Link], extra: Sequence[str] = ()) -> str:
+    """A finding's markdown: its summary and action, then the ``extra`` paragraphs."""
+    return "\n\n".join([markdown_text(summary, action, links), *(e for e in extra if e)])
+
+
+def bullets(entries: List[str]) -> List[str]:
+    """A markdown list of at most ``COMPONENT_MESSAGE_LIMIT`` entries, and how many are left."""
+    shown = entries[:COMPONENT_MESSAGE_LIMIT]
+    rest = len(entries) - len(shown)
+    return ["\n".join(f"- {entry}" for entry in shown)] + (
+        [f"... and {rest} more."] if rest else []
+    )
 
 
 def component_label(name: str, version: str) -> str:
-    return " ".join(part for part in (name, version) if part) or "unknown component"
+    """``zlib 1.3``, or just the name when Workbench has no version (``N/A``)."""
+    known = "" if version.upper() == "N/A" else version
+    return " ".join(part for part in (name, known) if part) or "unknown component"
 
 
 def name_list(components: List[Dict[str, Any]]) -> str:
-    """``a 1.0, b 2.0, c 3.0 and 4 more``."""
-    labels = [component_label(c["name"], c["version"]) for c in components]
-    shown = labels[:SUMMARY_NAME_LIMIT]
-    rest = len(labels) - len(shown)
-    return ", ".join(shown) + (f" and {rest} more" if rest else "")
+    """``a 1.0 and b 2.0``, or ``a 1.0, b 2.0, c 3.0 and 4 more``."""
+    names = [component_label(c["name"], c["version"]) for c in components]
+    rest = len(names) - SUMMARY_NAME_LIMIT
+    return and_list(names[:SUMMARY_NAME_LIMIT] + [f"{rest} more"] if rest > 0 else names)
+
+
+def and_list(items: List[str]) -> str:
+    """``a``, ``a and b``, ``a, b and c``."""
+    return " and ".join(part for part in (", ".join(items[:-1]), *items[-1:]) if part)
 
 
 def plural(n: int, one: str, many: str) -> str:
@@ -145,23 +159,18 @@ def count_list(counts: Dict[str, int]) -> str:
 
 def check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Finding:
     """The read error of a gate that can fail the job: it fails because of it."""
-    label = GATE_LABELS[gate].lower()
-    links = page_links(workbench_links, "scan")
-    lines = [
-        f"FossID could not read the scan's {label}, so they are not in this report.",
-        f"**Error**: {read.error}" if read.error else "",
-    ]
+    found = failed_summary(gate, read, workbench_links)
     return Finding(
         id=rules.fingerprint(KIND_CHECK_ERROR, gate),
         kind=KIND_CHECK_ERROR,
         gate=gate,
         rule_id="check-error",
-        risk=rules.CHECK_ERROR_RISK,
+        risk=found.risk,
         blocking=True,
-        title=f"Could not read {label}",
-        summary=f"FossID could not read the scan's {label}"
-        + (f": {read.error.rstrip('.')}." if read.error else "."),
-        message=with_link([line for line in lines if line], links),
-        links=links,
+        title=f"Could not check {GATE_LABELS[gate].lower()}",
+        summary=found.summary,
+        action=found.action,
+        message=message(found.summary, found.action, found.links),
+        links=found.links,
         details={"gate": gate, "error": read.error},
     )

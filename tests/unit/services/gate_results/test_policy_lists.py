@@ -206,7 +206,7 @@ def test_dependencies_are_one_finding_naming_them():
     )
     assert "- lib00 1.0 (MPL-2.0): policy warning for weak copyleft licenses" in finding.message
     assert "... and 7 more." in finding.message
-    assert "**What to do**: review them in Workbench." in finding.message
+    assert finding.action == "Review them in Workbench."
     assert finding.location is None
     assert finding.details["count"] == len(finding.details["dependencies"]) == 27
 

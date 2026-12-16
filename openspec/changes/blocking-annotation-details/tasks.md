@@ -34,17 +34,17 @@
 
 ## 5. Messages
 
-- [ ] 5.1 `action` on findings (gate entries: done with 2.1), in the model, schema, reference and example
-- [ ] 5.2 Finding texts (gate texts: done with 2.1) from the `gate-results` spec; table-driven tests for each text, singular and plural, and missing license, reason and component
-- [ ] 5.3 One finding per rejected component; other statuses grouped
-- [ ] 5.4 Update the rule names and descriptions in `rules.py` to the same words
+- [x] 5.1 `action` on findings (gate entries: done with 2.1), in the model, schema, reference and example
+- [x] 5.2 Finding texts (gate texts: done with 2.1) from the `gate-results` spec; table-driven tests for each text, singular and plural, and missing license, reason and component
+- [x] 5.3 One finding per rejected component; other statuses grouped
+- [x] 5.4 Update the rule names and descriptions in `rules.py` to the same words
 - [ ] 5.5 Test a linked `message.text` in code scanning on a pull request, in the review comment and the check annotation; keep the plain URL if either shows it raw
 
 ## 6. Annotators
 
 - [x] 6.1 GitHub: gate table always, findings table in `detailed`
 - [ ] 6.2 GitLab: notes plus findings in `detailed` (done with 3.2); details graded by risk. Agree with JT first
-- [ ] 6.3 Annotators show `summary` and `action`, linked where the SCM renders links
+- [x] 6.3 Annotators show `summary` and `action`, linked where the SCM renders links
 - [ ] 6.4 Handler tests for each target and mode
 
 ## 7. Validation and docs

@@ -147,9 +147,11 @@ class Finding:
     blocking: bool
     #: One line, plain text.
     title: str
-    #: One sentence, plain text, for SCMs that do not render markdown.
+    #: What was found: one sentence, plain text.
     summary: str
-    #: Markdown.
+    #: What to do: one sentence, plain text.
+    action: str
+    #: Markdown: the summary and action, then what does not fit in them.
     message: str
     #: ``None`` when it applies to the whole scan.
     location: Optional[Location] = None

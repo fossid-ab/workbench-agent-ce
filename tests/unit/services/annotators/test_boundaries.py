@@ -39,8 +39,8 @@ SCM_MAY_IMPORT = {
 #: What the modules SCMs share may import. ``__init__`` is the registry.
 SHARED_MAY_IMPORT = {
     "base": {MODEL},
-    "notes": {MODEL, f"{PACKAGE}.gate_results.rules"},
-    "sarif": {MODEL},
+    "notes": {MODEL, f"{PACKAGE}.gate_results.rules", f"{PACKAGE}.gate_results.text"},
+    "sarif": {MODEL, f"{PACKAGE}.gate_results.text"},
 }
 
 

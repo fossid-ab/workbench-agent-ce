@@ -28,7 +28,7 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.annotators.notes import Note, gate_notes, plain_text
+from workbench_agent.services.annotators.notes import Note, gate_notes, markdown, plain_text
 from workbench_agent.services.gate_results.model import (
     GATE_LABELS,
     STATUS_FAILED,
@@ -94,11 +94,9 @@ def _found(entry: GateEntry) -> str:
 
 
 def _finding_row(finding: Finding) -> str:
-    link = finding.links[0] if finding.links else None
-    workbench = f"[{_cell(link.label or 'Open')}]({link.url})" if link else ""
     return (
         f"| {finding.risk} | **{_cell(finding.title)}**<br>"
-        f"{_cell(finding.summary)} | {_location(finding)} | {workbench} |"
+        f"{_cell(markdown(finding))} | {_location(finding)} |"
     )
 
 
@@ -130,7 +128,7 @@ def step_summary(results: GateResults, mode: str = MODE_SUMMARY) -> str:
     if mode != MODE_DETAILED or not findings:
         return "\n".join(lines) + "\n"
     lines += ["", f"### What fails the job ({len(findings):,})", ""]
-    lines += ["| Risk | Finding | Location | Workbench |", "|---|---|---|---|"]
+    lines += ["| Risk | Finding | Location |", "|---|---|---|"]
     size = len("\n".join(lines).encode("utf-8"))
     for index, finding in enumerate(findings):
         row = _finding_row(finding)

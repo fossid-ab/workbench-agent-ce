@@ -8,14 +8,15 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
-    COMPONENT_MESSAGE_LIMIT,
     GateSummary,
+    bullets,
     component_label,
     count_list,
+    message,
     name_list,
     page_links,
     plural,
-    with_link,
+    review_action,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import row_text
@@ -115,26 +116,16 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
             continue
         group_rows.sort(key=lambda c: (-c["counted"], c["name"], c["version"]))
         n = len(group_rows)
-        total = sum(c["counted"] for c in group_rows)
-        lines = [
-            f"{plural(n, 'component has', 'components have')} {severity} severity "
-            f"vulnerabilities ({plural(total, 'counted CVE', 'counted CVEs')} in all):"
-        ]
-        shown = group_rows[:COMPONENT_MESSAGE_LIMIT]
-        lines.append(
-            "\n".join(
-                f"- {component_label(c['name'], c['version'])}: {c['breakdown']}" for c in shown
-            )
-        )
-        if n > len(shown):
-            lines.append(f"... and {n - len(shown)} more.")
         summary = (
-            f"{plural(n, 'component has', 'components have')} {severity} severity "
-            f"vulnerabilities: {name_list(group_rows)}"
+            f"{plural(n, 'component has', 'components have')} {severity} vulnerabilities: "
+            f"{name_list(group_rows)}."
+        )
+        action = review_action(n)
+        extra = bullets(
+            [f"{component_label(c['name'], c['version'])}: {c['breakdown']}" for c in group_rows]
         )
         if vex_counts[severity]:
-            lines.append(_vex_line(severity, vex_counts[severity]))
-            summary += f"; {_vex_line(severity, vex_counts[severity])[:-1]}"
+            extra.append(_vex_line(severity, vex_counts[severity]))
         rule_id = f"vulnerability/{severity}"
         findings.append(
             Finding(
@@ -149,8 +140,9 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
                 risk=rules.vulnerability_risk(severity),
                 blocking=True,
                 title=rules.rule(rule_id).name,
-                summary=summary + ".",
-                message=with_link(lines, links),
+                summary=summary,
+                action=action,
+                message=message(summary, action, links, extra),
                 links=links,
                 details={
                     "severity": severity,
