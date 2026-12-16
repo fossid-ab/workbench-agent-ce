@@ -86,4 +86,5 @@ jobs:
           --fail-on-pending \
           --fail-on-policy \
           --fail-on-vuln-severity high \
-          --annotate
+          --annotate \
+          --annotation-mode detailed

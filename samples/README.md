@@ -14,3 +14,12 @@ packages so that a FossID scan finds something to review:
 
 One existing source file also has a copied snippet, to check that only those
 lines are reported.
+
+To check policy warnings, which need a license that the scan identifies by itself:
+
+| File | What | License |
+|---|---|---|
+| `licensed/shift_planner.py` | Own sample code with an SPDX tag | GPL-3.0-or-later |
+| `licensed/tide_table.c` | Own sample code with the classic header | GPL-2.0-or-later |
+| `licensed/paletteMixer.js` | Own sample code with an SPDX tag | LGPL-2.1-only |
+| `requirements.txt` | Packages that are never installed | GPL and LGPL |
