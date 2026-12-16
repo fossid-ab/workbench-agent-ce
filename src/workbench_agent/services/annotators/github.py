@@ -15,8 +15,7 @@ In ``detailed`` mode the step summary also lists the findings, which are what
 fails the job, and those with a file are written to a SARIF file for
 ``github/codeql-action/upload-sarif`` to put into code scanning.
 
-Annotation messages are plain text, so they use ``summary`` texts, not
-markdown ``message`` ones.
+Annotation messages are plain text: the summary, what to do, and the page's URL.
 """
 
 from typing import List, Mapping, Optional

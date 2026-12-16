@@ -45,11 +45,11 @@
 - [x] 6.1 GitHub: gate table always, findings table in `detailed`
 - [ ] 6.2 GitLab: notes plus findings in `detailed` (done with 3.2); details graded by risk. Agree with JT first
 - [x] 6.3 Annotators show `summary` and `action`, linked where the SCM renders links
-- [ ] 6.4 Handler tests for each target and mode
+- [x] 6.4 Handler tests for each target and mode
 
 ## 7. Validation and docs
 
-- [ ] 7.1 Linters, unit, integration and API tests, `npx openspec validate blocking-annotation-details --type change --strict`
-- [ ] 7.2 Live: a scan with pending files, policy warnings in files and dependencies, and vulnerabilities
+- [x] 7.1 Linters, unit, integration and API tests, `npx openspec validate blocking-annotation-details --type change --strict`
+- [x] 7.2 Live: a scan with pending files, policy warnings in files and dependencies, and vulnerabilities
 - [ ] 7.3 A GitHub pull request and a GitLab merge request in `detailed` mode
-- [ ] 7.4 Wiki: what each mode shows, and to use the same `--fail-on-*` options on the default branch
+- [ ] 7.4 (written, not published: publish once this change is merged) Wiki: what each mode shows, and to use the same `--fail-on-*` options on the default branch

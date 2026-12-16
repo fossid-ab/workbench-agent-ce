@@ -11,7 +11,12 @@ from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.cli.validators import validate_parsed_args
 from workbench_agent.exceptions import ValidationError
 from workbench_agent.handlers.evaluate_gates import handle_evaluate_gates
-from workbench_agent.services.annotators import GitHubAnnotator, GitLabAnnotator
+from workbench_agent.services.annotators import (
+    GitHubAnnotator,
+    GitLabAnnotator,
+    annotator_names,
+    get_annotator,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -484,3 +489,54 @@ def test_annotating_writes_no_json_next_to_it(tmp_path, monkeypatch, no_ci):
     monkeypatch.chdir(tmp_path)
     handle_evaluate_gates(_client(), _annotate_params("github", annotation_mode="detailed"))
     assert [p.name for p in tmp_path.iterdir()] == ["fossid-gate-results.sarif"]
+
+
+# ------------------------------------------------------ every target and mode
+
+#: What each target writes in each mode: the file, and whether it has the details.
+OUTPUTS = {
+    ("github", "summary"): (None, False),
+    ("github", "detailed"): ("fossid-gate-results.sarif", True),
+    ("gitlab", "summary"): ("fossid-code-quality.json", False),
+    ("gitlab", "detailed"): ("fossid-code-quality.json", True),
+    ("json", "summary"): ("fossid-gate-results.json", False),
+    ("json", "detailed"): ("fossid-gate-results.json", True),
+    ("sarif", "detailed"): ("fossid-gate-results.sarif", True),
+}
+
+
+def test_every_target_and_mode_is_covered():
+    assert set(OUTPUTS) == {(n, m) for n in annotator_names() for m in get_annotator(n).modes}
+
+
+@pytest.mark.parametrize("fails", [True, False], ids=["failing", "only warning"])
+@pytest.mark.parametrize("target, mode", OUTPUTS)
+def test_output_says_what_was_found_and_what_to_do(
+    tmp_path, monkeypatch, no_ci, capsys, target, mode, fails
+):
+    """The summary always tells of the pending file; the details only when it fails the job."""
+    monkeypatch.chdir(tmp_path)
+    summary = tmp_path.parent / f"{tmp_path.name}-summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    client = _client()
+    client.identification.get_matches.return_value = MATCH
+    file_name, detailed = OUTPUTS[(target, mode)]
+
+    passed = handle_evaluate_gates(
+        client, _annotate_params(target, annotation_mode=mode, fail_on_pending=fails)
+    )
+
+    assert passed is not fails
+    assert [p.name for p in tmp_path.iterdir()] == ([file_name] if file_name else [])
+    written = (tmp_path / file_name).read_text() if file_name else ""
+    commands = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::")]
+    shown = written + "\n".join(commands) + (summary.read_text() if summary.exists() else "")
+
+    finding = "This file matches zlib 1.3."
+    assert (finding in shown) is (detailed and fails)
+    assert client.identification.get_matches.called is (detailed and fails)
+    if target != "sarif":  # SARIF holds only what has a file
+        assert "1 file has matches to review." in shown
+    if target != "sarif" or fails:
+        assert "Review it in Workbench" in shown
+    assert bool(commands) is summary.exists() is (target == "github")
