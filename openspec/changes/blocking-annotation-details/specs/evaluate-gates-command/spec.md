@@ -46,7 +46,7 @@ When details are asked for, by `--annotation-mode detailed` or a target that has
 - **THEN** the command prints the notice and the report holds the gate notes only
 
 ### Requirement: Details never cost the summary
-When building or fetching details fails, the command MUST print a warning, MUST annotate with the gate summaries, and MUST NOT change its return value.
+When building or fetching details fails, the command MUST print a warning, MUST annotate as in `summary` mode, and MUST NOT change its return value. It MUST NOT write a SARIF file then, since code scanning would take one without results to mean that everything is fixed.
 
 #### Scenario: Unexpected error in a finding
 - **WHEN** building a vulnerability finding raises an error in `detailed` mode

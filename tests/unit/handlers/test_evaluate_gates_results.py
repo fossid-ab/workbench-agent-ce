@@ -76,7 +76,7 @@ def _resolved():
 def test_results_written_when_a_gate_fails(tmp_path, capsys):
     path = tmp_path / "results.json"
 
-    passed = handle_evaluate_gates(_client(), _params(str(path)))
+    passed = handle_evaluate_gates(_client(), _params(str(path), annotation_mode="detailed"))
 
     assert passed is False
     data = json.loads(path.read_text())
@@ -93,7 +93,7 @@ def test_results_written_when_a_gate_fails(tmp_path, capsys):
     (finding,) = data["findings"]
     assert finding["location"]["path"] == "src/a.c"
     assert finding["blocking"] is True
-    assert "Annotations (json): 1 annotation, written to" in capsys.readouterr().out
+    assert "Annotations (json): 2 annotations, written to" in capsys.readouterr().out
 
 
 def test_pre_flight_failure_writes_nothing(tmp_path):
@@ -140,7 +140,7 @@ def test_unwritable_path_warns_and_keeps_the_result(tmp_path, capsys):
 
 def test_builder_error_warns_and_keeps_the_result(tmp_path, capsys):
     with patch(
-        "workbench_agent.handlers.evaluate_gates.build_gate_results",
+        "workbench_agent.handlers.evaluate_gates.build_summary",
         side_effect=RuntimeError("bug"),
     ):
         passed = handle_evaluate_gates(_client(), _params(str(tmp_path / "r.json")))
@@ -153,7 +153,9 @@ def test_failed_read_reported_as_check_error(tmp_path):
     client = _client()
     client.policy.get_policy_warnings.side_effect = ApiError("down")
 
-    handle_evaluate_gates(client, _params(str(path), fail_on_policy=True))
+    handle_evaluate_gates(
+        client, _params(str(path), fail_on_policy=True, annotation_mode="detailed")
+    )
 
     data = json.loads(path.read_text())
     assert data["gates"]["policy_warnings"]["status"] == "failed"

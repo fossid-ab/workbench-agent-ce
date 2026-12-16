@@ -75,7 +75,7 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
     linking to its Workbench tab; which rule each one triggers is listed there.
     Without Workbench's split, one finding for the total.
     """
-    if read.count <= 0:
+    if not options.fail_on_policy or read.count <= 0:
         return []
     links = _source_links(read, workbench_links)
     counts = [(s, n) for s, n in read.by_source.items() if n > 0 and s in POLICY_SOURCES]
@@ -103,7 +103,7 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
                 gate=GATE_POLICY,
                 rule_id=rule_id,
                 risk=rules.POLICY_RISK,
-                blocking=options.fail_on_policy,
+                blocking=True,
                 title=rules.rule(rule_id).name,
                 summary=summary,
                 message=with_link(lines, source_links),

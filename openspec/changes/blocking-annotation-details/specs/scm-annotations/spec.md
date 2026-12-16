@@ -39,7 +39,7 @@ In `detailed` mode, the GitHub annotator SHALL also write SARIF 2.1.0 to `--anno
 - **THEN** the SARIF has one result, for the snippet's file and lines, and both gates get a workflow command
 
 ### Requirement: GitLab detailed report
-In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotation-file-path`, defaulting to `fossid-code-quality.json`: the entries of `summary` mode, then one entry per finding with `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. With no notes and no findings it MUST be an empty array.
+In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotation-file-path`, defaulting to `fossid-code-quality.json`: the entries of `summary` mode, then one entry per finding with `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. A finding whose `id` is a note's id MUST NOT get a second entry. With no notes and no findings it MUST be an empty array.
 
 #### Scenario: Advisory and failing gates
 - **WHEN** two files are pending with `--fail-on-pending`, and dependencies have policy warnings without `--fail-on-policy`

@@ -12,7 +12,6 @@ from workbench_agent.api.exceptions import ApiError
 from workbench_agent.services.gate_results import lookups
 from workbench_agent.services.gate_results.builder import (
     add_details,
-    build_gate_results,
     build_summary,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
@@ -23,6 +22,16 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Location,
     Target,
+)
+
+from ..helpers import build_gate_results
+
+#: Everything fails the job.
+ALL = GateOptions(
+    fail_on_pending=True,
+    fail_on_policy=True,
+    vuln_threshold="low",
+    approval_fail_on=["rejected", "pending", "not_requested"],
 )
 
 GPL_MATCH = {
@@ -45,7 +54,7 @@ GPL_MATCH = {
 
 def _read(
     status="ok",
-    enabled=False,
+    enabled=True,
     passed=True,
     count=0,
     items=(),
@@ -93,11 +102,11 @@ def _matches(client, reads, scan_code="SCAN", source_root=None):
     return lookups.look_up_top_matches(client, scan_code, reads[GATE_PENDING].items, source_root)
 
 
-def _build(reads=None, options=None, client=None, links=None, overall_passed=True):
+def _build(reads=None, options=ALL, client=None, links=None, overall_passed=True):
     reads = reads or _reads()
     return build_gate_results(
         reads=reads,
-        options=options or GateOptions(),
+        options=options,
         project=Target(name="Proj", code="PROJ"),
         scan=Target(name="Scan", code="SCAN", id=1),
         overall_passed=overall_passed,
@@ -212,7 +221,7 @@ def test_snippet_summary_names_match_license_and_lines(tmp_path):
     reads = _reads(**{GATE_PENDING: _read(count=1, items=["src/a.c"])})
     results = build_gate_results(
         reads=reads,
-        options=GateOptions(),
+        options=ALL,
         project=Target(name="Proj", code="PROJ"),
         scan=Target(name="Scan", code="SCAN", id=1),
         overall_passed=True,
@@ -239,13 +248,37 @@ def test_pending_file_finding_at_line_one_blocking_with_option():
     assert finding.risk == "low"  # no lookups without a client
 
 
-def test_fingerprint_does_not_depend_on_options():
-    reads = _reads(**{GATE_PENDING: _read(count=1, items=["src/a.c"])})
-    enforced = _build(reads, GateOptions(fail_on_pending=True)).findings[0]
-    advisory = _build(reads, GateOptions()).findings[0]
+@pytest.mark.parametrize(
+    "options, gates",
+    [
+        (GateOptions(), set()),
+        (GateOptions(fail_on_pending=True), {GATE_PENDING}),
+        (GateOptions(fail_on_policy=True), {GATE_POLICY}),
+        (GateOptions(vuln_threshold="high"), {GATE_VULNERABILITIES}),
+        (GateOptions(vuln_threshold="critical"), set()),
+        (GateOptions(approval_fail_on=["rejected"]), {GATE_APPROVALS}),
+        (ALL, {GATE_PENDING, GATE_POLICY, GATE_VULNERABILITIES, GATE_APPROVALS}),
+    ],
+)
+def test_findings_are_only_what_fails_the_job(options, gates):
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=1, items=["src/a.c"]),
+            GATE_POLICY: _read(count=1, by_source={"files": 1}),
+            GATE_VULNERABILITIES: _read(count=1, items=[_vuln("CVE-1", "high")]),
+            GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS),
+        }
+    )
+    findings = _build(reads, options).findings
+    assert {f.gate for f in findings} == gates
+    assert all(f.blocking for f in findings)
+    assert options.can_fail is (options != GateOptions())
 
-    assert enforced.blocking != advisory.blocking
-    assert enforced.id == advisory.id
+
+def test_ids_do_not_depend_on_options():
+    reads = _reads(**{GATE_PENDING: _read(count=1, items=["src/a.c"])})
+    alone = _build(reads, GateOptions(fail_on_pending=True)).findings[0]
+    assert alone.id == _build(reads, ALL).findings[0].id
 
 
 def test_copyleft_top_match_is_high_risk_and_named():
@@ -330,7 +363,6 @@ def test_one_source_one_finding():
     reads = _reads(**{GATE_POLICY: _read(count=1, by_source={"files": 1, "dependencies": 0})})
     (finding,) = _build(reads, links=_links()).findings
     assert finding.summary == "1 identified file has policy warnings."
-    assert finding.blocking is False
 
 
 def test_policy_total_without_a_split():
@@ -356,7 +388,7 @@ def test_one_finding_per_severity_with_each_component_under_its_highest():
     findings = _build(reads, GateOptions(vuln_threshold="high"), links=_links()).findings
     by_severity = {f.details["severity"]: f for f in findings}
 
-    assert set(by_severity) == {"critical", "low"}
+    assert set(by_severity) == {"critical"}  # low is under the threshold
     critical = by_severity["critical"]
     assert critical.title == "Components with Critical Severity Vulnerabilities"
     assert critical.risk == "critical"
@@ -367,7 +399,6 @@ def test_one_finding_per_severity_with_each_component_under_its_highest():
     assert "2 components have critical severity vulnerabilities" in critical.message
     assert critical.links[0].url == "https://wb/vulns"
     assert [c["cve"] for c in critical.details["components"][0]["cves"]] == ["CVE-2", "CVE-1"]
-    assert by_severity["low"].blocking is False
 
 
 def test_vex_suppressed_cves_counted_in_their_severity_group():
@@ -382,7 +413,7 @@ def test_vex_suppressed_cves_counted_in_their_severity_group():
     assert [c["name"] for c in finding.details["components"]] == ["lib"]
 
 
-def test_suppressed_severities_without_components_get_one_vex_finding():
+def test_a_severity_that_vex_emptied_has_no_finding():
     counted = [_vuln("CVE-1", "low")]
     suppressed = [
         _vuln("CVE-2", "critical", vex="not_affected"),
@@ -390,16 +421,13 @@ def test_suppressed_severities_without_components_get_one_vex_finding():
         _vuln("CVE-4", "low", component="y", vex="not_affected"),
     ]
     reads = _reads(**{GATE_VULNERABILITIES: _read(count=1, items=counted, suppressed=suppressed)})
-    findings = _build(reads, GateOptions(vuln_threshold="high")).findings
-    low, vex = sorted(findings, key=lambda f: f.title)
+    results = _build(reads)
+    (low,) = results.findings
 
-    assert low.risk == "low" and low.blocking is False
+    assert low.risk == "low"
     assert "1 Low CVE is suppressed by VEX." in low.message
     assert low.details["components"][0]["cves"][-1]["suppressed"] is True
-    assert vex.title == "Vulnerabilities suppressed by VEX"
-    assert vex.risk == "info" and vex.blocking is False
-    assert vex.details["suppressed_by_vex"] == {"critical": 1, "high": 1}
-    assert "1 Critical CVE is suppressed by VEX." in vex.message
+    assert results.gates[GATE_VULNERABILITIES].suppressed_by_vex == 3
 
 
 def test_cve_scores_and_group_summary():
@@ -441,7 +469,7 @@ def test_vulnerability_fingerprint_changes_with_its_components_only():
     one = [_vuln("CVE-1", "high")]
     two = one + [_vuln("CVE-2", "high", component="new")]
 
-    def finding(rows, threshold=None):
+    def finding(rows, threshold="low"):
         reads = _reads(**{GATE_VULNERABILITIES: _read(count=len(rows), items=rows)})
         return _build(reads, GateOptions(vuln_threshold=threshold)).findings[0]
 
@@ -449,12 +477,11 @@ def test_vulnerability_fingerprint_changes_with_its_components_only():
     assert finding(one).id != finding(two).id
 
 
-def test_unscored_vulnerability_is_info():
+def test_unscored_vulnerabilities_never_fail_the_job():
     reads = _reads(**{GATE_VULNERABILITIES: _read(count=1, items=[_vuln("CVE-1", None)])})
-    (finding,) = _build(reads, GateOptions(vuln_threshold="low")).findings
-    assert finding.title == "Components with Unscored Vulnerabilities"
-    assert finding.risk == "info"
-    assert finding.blocking is False
+    results = _build(reads, GateOptions(vuln_threshold="low"))
+    assert results.findings == []
+    assert results.gates[GATE_VULNERABILITIES].breakdown == {"unscored": 1}
 
 
 def test_component_message_is_capped():
@@ -476,12 +503,12 @@ APPROVAL_ROWS = [
 ]  # fmt: skip
 
 
-def test_one_finding_per_reported_approval_status():
+def test_one_finding_per_failing_approval_status():
     reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
     findings = _build(reads, GateOptions(approval_fail_on=["rejected"]), links=_links()).findings
     by_status = {f.details["status"]: f for f in findings}
 
-    assert set(by_status) == {"rejected", "pending"}  # not requested is not gated
+    assert set(by_status) == {"rejected"}
     rejected = by_status["rejected"]
     assert rejected.title == "Components rejected in Workbench are found in this scan"
     assert rejected.risk == "high" and rejected.blocking is True
@@ -493,14 +520,18 @@ def test_one_finding_per_reported_approval_status():
         {"name": "openssl", "version": "1.1.1", "approver": "jdoe", "comment": "GPL not allowed"}
     ]
     assert rejected.links[0].url == "https://wb/components"
-    pending = by_status["pending"]
-    assert pending.title == "Components pending approval in Workbench"
     assert rejected.rule_id == "component-approval/rejected"
     assert rejected.summary == "1 component is rejected in Workbench: openssl 1.1.1."
-    assert pending.risk == "low" and pending.blocking is False
 
 
-def test_not_requested_reported_only_when_gated():
+def test_pending_approvals_are_low_risk():
+    reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
+    (pending,) = _build(reads, GateOptions(approval_fail_on=["pending"])).findings
+    assert pending.title == "Components pending approval in Workbench"
+    assert pending.risk == "low"
+
+
+def test_not_requested_components_when_gated():
     reads = _reads(**{GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS)})
     options = GateOptions(approval_fail_on=["rejected", "not_requested"])
     by_status = {f.details["status"]: f for f in _build(reads, options).findings}
@@ -521,24 +552,21 @@ def test_unsupported_approvals_gate_has_no_finding():
 # ------------------------------------------------------------ read errors
 
 
-def test_failed_read_is_a_check_error_blocking_when_enforced():
+def test_failed_read_is_a_check_error_when_enforced():
     reads = _reads(
         **{
-            GATE_POLICY: _read(
-                status="failed", enabled=True, passed=False, error="Unable to verify"
-            ),
-            GATE_PENDING: _read(status="failed", error="Pending files check failed"),
+            GATE_POLICY: _read(status="failed", passed=False, error="Unable to verify"),
+            GATE_PENDING: _read(status="failed", enabled=False, error="down"),
         }
     )
     results = _build(reads, GateOptions(fail_on_policy=True), links=_links())
-    by_gate = {f.details["gate"]: f for f in results.findings}
+    (error,) = results.findings
 
-    assert results.gates[GATE_POLICY].status == "failed"
-    assert by_gate[GATE_POLICY].kind == "check_error"
-    assert by_gate[GATE_POLICY].blocking is True
-    assert by_gate[GATE_POLICY].location is None
-    assert by_gate[GATE_PENDING].blocking is False
-    assert results.findings[0].details["gate"] == GATE_POLICY  # blocking sorts first
+    assert results.gates[GATE_PENDING].status == results.gates[GATE_POLICY].status == "failed"
+    assert error.kind == "check_error"
+    assert error.details["gate"] == GATE_POLICY
+    assert error.blocking is True
+    assert error.location is None
 
 
 # ------------------------------------------------------------ snippet lines
@@ -573,7 +601,7 @@ def _build_from(client, root):
     reads = _pending_reads()
     return build_gate_results(
         reads=reads,
-        options=GateOptions(),
+        options=ALL,
         project=Target(name="P", code="P"),
         scan=Target(name="S", code="S"),
         overall_passed=True,
@@ -643,7 +671,7 @@ def test_blind_scan_paths_are_made_repository_relative(tmp_path):
     reads = _reads(**{GATE_PENDING: _read(count=1, items=[stored])})
     results = build_gate_results(
         reads=reads,
-        options=GateOptions(),
+        options=ALL,
         project=Target(name="Proj", code="PROJ"),
         scan=Target(name="Scan", code="SCAN", id=1),
         overall_passed=True,
@@ -792,7 +820,7 @@ def test_summaries_need_no_findings():
     summary = build_summary(reads=reads, project=target, scan=target, overall_passed=True)
     assert summary.findings == [] and summary.rules == {}
 
-    detailed = add_details(summary, reads=reads, options=GateOptions())
+    detailed = add_details(summary, reads=reads, options=ALL)
     assert detailed.findings and detailed.gates == summary.gates
     assert summary.findings == []
 

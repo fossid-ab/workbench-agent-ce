@@ -37,5 +37,15 @@ class GateOptions:
     vuln_threshold: Optional[str] = None
     approval_fail_on: Sequence[str] = ()
 
+    @property
+    def can_fail(self) -> bool:
+        """Whether any gate can fail the job, so whether there can be findings at all."""
+        return bool(
+            self.fail_on_pending
+            or self.fail_on_policy
+            or self.vuln_threshold
+            or self.approval_fail_on
+        )
+
 
 __all__ = ["GateOptions", "GateRead"]

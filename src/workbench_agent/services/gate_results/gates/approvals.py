@@ -1,7 +1,7 @@
 # workbench_agent/services/gate_results/gates/approvals.py
 
 """
-The component approvals gate: one finding per unapproved status.
+The component approvals gate: one finding per status that fails the job.
 """
 
 from typing import Any, Dict, List
@@ -23,18 +23,13 @@ from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import row_text
 from workbench_agent.services.gate_results.model import GATE_APPROVALS, KIND_APPROVAL, Finding
 
-#: Approval statuses reported even when not gated; others only when gated.
-REPORTED_APPROVAL_STATUSES = ("rejected", "pending")
-
 
 def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
-    """One finding per unapproved status: rejected, pending, and any other status gated."""
+    """One finding per status that fails the job."""
     groups: Dict[str, List[Dict[str, Any]]] = {}
     for row in read.items:
         status = approval_status(row)
-        if status == "approved":
-            continue
-        if status not in REPORTED_APPROVAL_STATUSES and status not in options.approval_fail_on:
+        if status not in options.approval_fail_on:
             continue
         groups.setdefault(status, []).append(
             {
@@ -88,7 +83,7 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
                 gate=GATE_APPROVALS,
                 rule_id=rule_id,
                 risk=rules.approval_risk(status),
-                blocking=status in options.approval_fail_on,
+                blocking=True,
                 title=rules.rule(rule_id).name,
                 summary=f"{summary}: {name_list(components)}.",
                 message=with_link(lines, links),

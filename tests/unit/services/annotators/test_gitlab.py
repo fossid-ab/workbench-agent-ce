@@ -228,33 +228,38 @@ def test_snippet_keeps_its_lines_and_a_file_its_first_line():
     }
 
 
-def test_whole_scan_findings_go_at_the_root_including_both_policy_sources():
-    results = _example()
-    entries = gitlab.report(results, "detailed")
-    whole_scan = [e for e, f in zip(entries, results.findings) if f.location is None]
-    policy = [e for e in entries if e["check_name"] == "fossid-policy_warning"]
+def test_whole_scan_findings_go_at_the_root():
+    findings = [f for f in _example().findings if f.location is None]
+    assert findings
+    for finding in findings:
+        assert gitlab.finding_entry(finding)["location"] == {"path": ".", "lines": {"begin": 1}}
 
+
+def test_detailed_mode_adds_the_findings_to_the_summary_entries():
+    results = _example()
+    summary = gitlab.report(results)
+    entries = gitlab.report(results, "detailed")
+    note_ids = {e["fingerprint"] for e in summary}
+
+    assert entries[: len(summary)] == summary
+    assert [e["fingerprint"] for e in entries[len(summary) :]] == [
+        f.id for f in results.findings if f.id not in note_ids
+    ]
+
+
+def test_a_finding_with_a_notes_id_is_not_repeated():
+    """A policy source's finding says what its note says; GitLab needs unique fingerprints."""
+    policy = [f.id for f in _example().findings if f.kind == "policy_warning"]
+    ids = [e["fingerprint"] for e in gitlab.report(_example(), "detailed")]
     assert len(policy) == 2
-    assert {e["description"].rsplit(" ", 1)[1] for e in policy} == {
-        "https://workbench.example.com/nui/scans/42/audit/identified",
-        "https://workbench.example.com/nui/scans/42/audit/dependencies",
-    }
-    assert whole_scan and all(
-        e["location"] == {"path": ".", "lines": {"begin": 1}} for e in whole_scan + policy
-    )
-
-
-def test_detailed_fingerprints_are_the_finding_ids():
-    results = _example()
-    entries = gitlab.report(results, "detailed")
-    assert [e["fingerprint"] for e in entries] == [f.id for f in results.findings]
+    assert [ids.count(i) for i in policy] == [1, 1]
 
 
 def test_detailed_example_is_a_valid_report(tmp_path):
     path = tmp_path / "cq.json"
     outcome = GitLabAnnotator().write(_example(), str(path), {}, "detailed")
     entries = _assert_code_quality(path)
-    assert outcome.annotated == len(entries) == len(_example().findings)
+    assert outcome.annotated == len(entries) > len(gitlab.report(_example()))
     assert outcome.path == str(path)
 
 
@@ -351,5 +356,5 @@ def test_unreadable_vulnerabilities_are_security_in_both_modes():
     )
     results = _results([error], gates={"vulnerabilities": gate})
     for mode in ("summary", "detailed"):
-        (entry,) = gitlab.report(results, mode)
-        assert entry["categories"] == ["Security"]
+        entries = gitlab.report(results, mode)
+        assert entries and all(entry["categories"] == ["Security"] for entry in entries)

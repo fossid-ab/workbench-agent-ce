@@ -171,16 +171,16 @@ def test_one_annotation_per_gate_however_many_findings(capsys, tmp_path):
         _results(
             findings, pending_files=FILES, vulnerabilities=_found("2 components.", passed=True)
         ),
-        None,
+        str(tmp_path / "results.sarif"),
         {"GITHUB_STEP_SUMMARY": str(summary)},
+        "detailed",
     )
 
     lines = capsys.readouterr().out.splitlines()
     assert [line.split(" ")[0] for line in lines] == ["::error", "::warning"]
     assert outcome.annotated == 2
-    assert outcome.path == str(summary)
-    assert outcome.note == ""
-    assert summary.read_text().count("| ❌ Yes |") == 300
+    assert outcome.path == str(tmp_path / "results.sarif")
+    assert "### What fails the job (301)" in summary.read_text()
 
 
 def test_without_a_step_summary_only_commands_are_printed(capsys):
@@ -237,18 +237,18 @@ def test_step_summary_lists_result_gates_and_findings(tmp_path):
         _finding(title="Components with High Severity Vulnerabilities", risk="high"),
     ]
     failed = GateEntry(status="failed", enabled=True, passed=True, count=0)
-    text = github.step_summary(_results(findings, passed=False, vulnerabilities=failed))
+    text = github.step_summary(_results(findings, passed=False, vulnerabilities=failed), "detailed")
 
     assert "**❌ Failed** · Scan [Scan](https://wb/scan)" in text
     assert "| Pending files | ❌ Failed | 0 | Yes |" in text
     assert "| Vulnerabilities | ⚠️ Not read | 0 | Yes |" in text
     assert "| Component approvals | Not supported | 0 | No |" in text
-    assert "### Findings (2)" in text
+    assert "### What fails the job (2)" in text
     assert (
-        "| ❌ Yes | low | **Pending \\| identification**<br>src/a.c needs identification. "
+        "| low | **Pending \\| identification**<br>src/a.c needs identification. "
         "| `src/a.c` line 2–3 | [Identify this file in Workbench](https://wb/file) |"
     ) in text
-    assert "| No | high | **Components with High Severity Vulnerabilities**" in text
+    assert "| high | **Components with High Severity Vulnerabilities**" in text
     assert "| Whole scan |" in text
 
 
@@ -258,15 +258,19 @@ def test_step_summary_is_appended(tmp_path):
     GitHubAnnotator().write(_results(), None, {"GITHUB_STEP_SUMMARY": str(summary)})
     text = summary.read_text()
     assert text.startswith("earlier step\n## FossID gate results")
-    assert "No findings." in text
 
 
 def test_step_summary_stays_under_githubs_limit(monkeypatch):
     monkeypatch.setattr(github, "SUMMARY_MAX_BYTES", 2000)
     findings = [_finding(title=f"finding {i}", summary="x" * 100) for i in range(50)]
-    text = github.step_summary(_results(findings))
+    text = github.step_summary(_results(findings), "detailed")
     assert len(text.encode("utf-8")) <= 2000 + 100
     assert "more findings: see them in Workbench." in text
+
+
+def test_step_summary_lists_no_findings_in_summary_mode():
+    text = github.step_summary(_results([_pending("src/a.c", blocking=True)]))
+    assert "What fails the job" not in text and "src/a.c" not in text
 
 
 def test_gate_table_shows_summaries_and_links():

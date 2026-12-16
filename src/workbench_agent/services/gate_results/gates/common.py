@@ -131,6 +131,7 @@ def count_list(counts: Dict[str, int]) -> str:
 
 
 def check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Finding:
+    """The read error of a gate that can fail the job: it fails because of it."""
     label = GATE_LABELS[gate].lower()
     links = page_links(workbench_links, "scan")
     lines = [
@@ -143,7 +144,7 @@ def check_error_finding(gate: str, read: GateRead, workbench_links: Any) -> Find
         gate=gate,
         rule_id="check-error",
         risk=rules.CHECK_ERROR_RISK,
-        blocking=read.enabled,
+        blocking=True,
         title=f"Could not read {label}",
         summary=f"FossID could not read the scan's {label}"
         + (f": {read.error.rstrip('.')}." if read.error else "."),

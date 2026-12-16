@@ -120,15 +120,6 @@ RULE_CATALOGUE: Dict[str, Tuple[str, str]] = {
         )
         for label in ("Critical", "High", "Medium", "Low")
     },
-    "vulnerability/unscored": (
-        "Components with Unscored Vulnerabilities",
-        "Components in this scan whose counted vulnerabilities have no severity score.",
-    ),
-    "vulnerability/vex-suppressed": (
-        "Vulnerabilities suppressed by VEX",
-        "Vulnerabilities whose VEX state takes them out of the gate, of severities no component "
-        "has counted vulnerabilities in. Informational.",
-    ),
     "component-approval/rejected": (
         APPROVAL_TITLES["rejected"],
         "Components rejected for this project in Workbench are part of this scan.",

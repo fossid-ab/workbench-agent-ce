@@ -13,7 +13,7 @@ from workbench_agent.services.annotators import (
     SarifAnnotator,
     run_annotator,
 )
-from workbench_agent.services.gate_results import GateOptions, GateRead, build_gate_results
+from workbench_agent.services.gate_results import GateOptions, GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -21,6 +21,8 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Target,
 )
+
+from ..helpers import build_gate_results
 
 PACKAGE = "workbench_agent.services"
 SERVICES = Path(workbench_agent.__file__).parent / "services"
@@ -98,7 +100,12 @@ def _results(failed=False):
         }
     return build_gate_results(
         reads=reads,
-        options=GateOptions(fail_on_pending=True, vuln_threshold="high"),
+        options=GateOptions(
+            fail_on_pending=True,
+            fail_on_policy=failed,
+            vuln_threshold="high",
+            approval_fail_on=["rejected"] if failed else [],
+        ),
         project=Target(name="P", code="P"),
         scan=Target(name="S", code="S"),
         overall_passed=False,

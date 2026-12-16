@@ -22,9 +22,9 @@
 
 ## 3. Blocking details
 
-- [ ] 3.1 `add_details`: only blocking findings, only in `detailed` mode; no lookups for a gate that does not fail
-- [ ] 3.2 An error in `add_details` warns and keeps the summary annotations; test with a malformed row
-- [ ] 3.3 Notice when `detailed` is used and no `--fail-on-*` option is given
+- [x] 3.1 `add_details`: only blocking findings, only in `detailed` mode; no lookups for a gate that does not fail
+- [x] 3.2 An error in `add_details` warns and keeps the summary annotations; test with a gate module that raises
+- [x] 3.3 Notice when `detailed` is used and no `--fail-on-*` option is given
 
 ## 4. Policy details
 
@@ -42,8 +42,8 @@
 
 ## 6. Annotators
 
-- [ ] 6.1 GitHub: gate table always, findings table in `detailed`
-- [ ] 6.2 GitLab: notes plus findings in `detailed`; details graded by risk. Agree with JT first
+- [x] 6.1 GitHub: gate table always, findings table in `detailed`
+- [ ] 6.2 GitLab: notes plus findings in `detailed` (done with 3.2); details graded by risk. Agree with JT first
 - [ ] 6.3 Annotators show `summary` and `action`, linked where the SCM renders links
 - [ ] 6.4 Handler tests for each target and mode
 

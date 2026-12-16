@@ -7,7 +7,8 @@ Gate results: an SCM-neutral model of what ``evaluate-gates`` found.
 - ``rules``: risk, blocking, fingerprints and order.
 - ``inputs``: what the handler hands over: each gate's read and the options.
 - ``gates``: one module per gate, with its findings and its words.
-- ``builder``: builds ``GateResults`` from the gates' reads, with ``gates``.
+- ``builder``: ``build_summary`` describes every gate from its read, and
+  ``add_details`` adds the findings that fail the job.
 - ``lookups``: the top KB match lookups, the only extra Workbench calls; the
   handler makes them, the builder only takes their result.
 
@@ -15,7 +16,7 @@ Annotators (``workbench_agent.services.annotators``) render ``GateResults``
 for an SCM's review UI.
 """
 
-from workbench_agent.services.gate_results.builder import build_gate_results
+from workbench_agent.services.gate_results.builder import add_details, build_summary
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import TopMatches, look_up_top_matches
 from workbench_agent.services.gate_results.model import (
@@ -32,7 +33,8 @@ __all__ = [
     "GateRead",
     "GateResults",
     "TopMatches",
-    "build_gate_results",
+    "add_details",
+    "build_summary",
     "load_schema",
     "look_up_top_matches",
 ]

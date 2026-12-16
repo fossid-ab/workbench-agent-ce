@@ -1,7 +1,7 @@
 # workbench_agent/services/gate_results/gates/vulnerabilities.py
 
 """
-The vulnerabilities gate: one finding per severity, and what VEX took out.
+The vulnerabilities gate: one finding per severity that fails the job.
 """
 
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -72,11 +72,11 @@ def _vex_line(severity: str, n: int) -> str:
 
 def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
     """
-    One finding per severity: the components whose highest counted CVE has it.
+    One finding per severity that fails the job: the components whose highest
+    counted CVE has it.
 
     Each component appears once, under its highest severity. CVEs that VEX took
-    out of the gate are counted by their own severity, in the group of that
-    severity or, when it has no components, in one non-blocking VEX finding.
+    out of the gate are counted by their own severity, in the group of that severity.
     """
     counted, suppressed = read.items, read.suppressed
     components: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
@@ -109,19 +109,15 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
     links = page_links(workbench_links, "vulnerabilities")
 
     findings = []
-    leftover_vex = {}
-    for severity in rules.SEVERITIES:
+    for severity in rules.VULN_SEVERITIES:
         group_rows = by_severity[severity]
-        if not group_rows:
-            if vex_counts[severity]:
-                leftover_vex[severity] = vex_counts[severity]
+        if not group_rows or not rules.vulnerability_blocking(severity, options.vuln_threshold):
             continue
         group_rows.sort(key=lambda c: (-c["counted"], c["name"], c["version"]))
         n = len(group_rows)
         total = sum(c["counted"] for c in group_rows)
-        kind_label = severity if severity == rules.UNSCORED else f"{severity} severity"
         lines = [
-            f"{plural(n, 'component has', 'components have')} {kind_label} "
+            f"{plural(n, 'component has', 'components have')} {severity} severity "
             f"vulnerabilities ({plural(total, 'counted CVE', 'counted CVEs')} in all):"
         ]
         shown = group_rows[:COMPONENT_MESSAGE_LIMIT]
@@ -133,7 +129,7 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
         if n > len(shown):
             lines.append(f"... and {n - len(shown)} more.")
         summary = (
-            f"{plural(n, 'component has', 'components have')} {kind_label} "
+            f"{plural(n, 'component has', 'components have')} {severity} severity "
             f"vulnerabilities: {name_list(group_rows)}"
         )
         if vex_counts[severity]:
@@ -151,7 +147,7 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
                 gate=GATE_VULNERABILITIES,
                 rule_id=rule_id,
                 risk=rules.vulnerability_risk(severity),
-                blocking=rules.vulnerability_blocking(severity, options.vuln_threshold),
+                blocking=True,
                 title=rules.rule(rule_id).name,
                 summary=summary + ".",
                 message=with_link(lines, links),
@@ -164,24 +160,6 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
                     ),
                     "components": group_rows,
                 },
-            )
-        )
-    if leftover_vex:
-        lines = [_vex_line(s, n) for s, n in leftover_vex.items()]
-        lines.append("No component has a counted vulnerability of these severities.")
-        findings.append(
-            Finding(
-                id=rules.fingerprint(KIND_VULNERABILITY, "vex", *sorted(leftover_vex)),
-                kind=KIND_VULNERABILITY,
-                gate=GATE_VULNERABILITIES,
-                rule_id="vulnerability/vex-suppressed",
-                risk="info",
-                blocking=False,
-                title=rules.rule("vulnerability/vex-suppressed").name,
-                summary=" ".join(lines[:-1]),
-                message=with_link(lines, links),
-                links=links,
-                details={"suppressed_by_vex": leftover_vex},
             )
         )
     return findings

@@ -109,6 +109,8 @@ def build_findings(
     source_root: Optional[str] = None,
 ) -> List[Finding]:
     """One finding per pending file, with its best KB match when it was looked up."""
+    if not options.fail_on_pending:
+        return []
     findings = []
     for workbench_path in sorted({p for p in read.items if p}):
         found = top_matches.by_path.get(workbench_path)
@@ -164,7 +166,7 @@ def build_findings(
                     else "pending-identification/file"
                 ),
                 risk=rules.pending_risk(match),
-                blocking=options.fail_on_pending,
+                blocking=True,
                 title=title,
                 summary=summary + ".",
                 message=with_link(lines, links),

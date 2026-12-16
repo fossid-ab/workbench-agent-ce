@@ -377,31 +377,6 @@
           }
         ]
       }
-    },
-    {
-      "id": "df3be72a324f3005fb3cd7f9fa053b9bb3417009afeb76b63ddcce060bf83f56",
-      "kind": "vulnerability",
-      "gate": "vulnerabilities",
-      "rule_id": "vulnerability/vex-suppressed",
-      "risk": "info",
-      "blocking": false,
-      "title": "Vulnerabilities suppressed by VEX",
-      "summary": "1 Low CVE is suppressed by VEX.",
-      "message": "1 Low CVE is suppressed by VEX.\n\nNo component has a counted vulnerability of these severities.\n\n**Workbench**: [Review Vulnerable Components in Workbench](https://workbench.example.com/nui/scans/42/risk-review/security-review)",
-      "location": null,
-      "component": null,
-      "license": null,
-      "links": [
-        {
-          "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
-          "label": "Review Vulnerable Components in Workbench"
-        }
-      ],
-      "details": {
-        "suppressed_by_vex": {
-          "low": 1
-        }
-      }
     }
   ],
   "rules": {
@@ -443,16 +418,6 @@
     "vulnerability/critical": {
       "name": "Components with Critical Severity Vulnerabilities",
       "description": "Components in this scan whose highest counted vulnerability (after VEX) is critical severity. Review them in Workbench's security review.",
-      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
-    },
-    "vulnerability/unscored": {
-      "name": "Components with Unscored Vulnerabilities",
-      "description": "Components in this scan whose counted vulnerabilities have no severity score.",
-      "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
-    },
-    "vulnerability/vex-suppressed": {
-      "name": "Vulnerabilities suppressed by VEX",
-      "description": "Vulnerabilities whose VEX state takes them out of the gate, of severities no component has counted vulnerabilities in. Informational.",
       "help_url": "https://github.com/fossid-ab/workbench-agent-ce/wiki/evaluate-gates"
     }
   }

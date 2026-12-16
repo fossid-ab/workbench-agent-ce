@@ -15,11 +15,12 @@ from types import SimpleNamespace
 import pytest
 
 from workbench_agent.services.annotators import ANNOTATORS, run_annotator
+from workbench_agent.services.annotators.base import MODE_DETAILED
 from workbench_agent.services.gate_results import (
     GateOptions,
     GateRead,
     TopMatches,
-    build_gate_results,
+    build_summary,
 )
 from workbench_agent.services.gate_results.lookups import MatchLookup
 from workbench_agent.services.gate_results.model import (
@@ -31,6 +32,8 @@ from workbench_agent.services.gate_results.model import (
     Target,
     TopMatch,
 )
+
+from ..helpers import build_gate_results
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 
@@ -107,8 +110,8 @@ def _component(name, status, **extra):
     return {"name": name, "version": "1.0", "approval_status": status, **extra}
 
 
-def _every_finding(gated):
-    """Every kind of finding; ``gated`` decides whether the gates fail."""
+def _something_everywhere(gated):
+    """Something in every gate; ``gated`` decides whether the gates fail."""
     approvals = [
         _component("openssl", "rejected", approver_username="jdoe", approval_comment="No GPL"),
         _component("jq", "pending"),
@@ -158,29 +161,29 @@ def _unreadable():
 
 
 CASES = {
-    "failing_gates": (_every_finding(gated=True), GATED, LINKS),
-    "advisory_gates": (_every_finding(gated=False), GateOptions(), LINKS),
+    "failing_gates": (_something_everywhere(gated=True), GATED, LINKS),
+    "advisory_gates": (_something_everywhere(gated=False), GateOptions(), LINKS),
     "long_lists": (_long_lists(), GATED, LINKS),
     "unreadable_gates": (_unreadable(), GATED, LINKS),
-    "without_links": (_every_finding(gated=True), GATED, None),
+    "without_links": (_something_everywhere(gated=True), GATED, None),
     "clean_scan": ({gate: GateRead("ok", True, True, 0) for gate in GATES}, GATED, LINKS),
 }
 
 
-def _results(case):
+def _results(case, mode):
     reads, options, links = CASES[case]
-    results = build_gate_results(
+    build = build_gate_results if mode == MODE_DETAILED else build_summary
+    details = {"options": options, "top_matches": MATCHES, "source_root": "/repo"}
+    results = build(
         reads=reads,
-        options=options,
         project=Target(name="Proj", code="PROJ", id=7),
         scan=Target(name="Scan", code="SCAN", id=42),
         overall_passed=all(read.passed for read in reads.values()),
-        top_matches=MATCHES,
         workbench_links=links,
         workbench_url="https://wb.example.com",
         workbench_version="2026.3.1",
-        source_root="/repo",
         now=datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc),
+        **(details if mode == MODE_DETAILED else {}),
     )
     results.generator["version"] = "0.0.0"  # not a difference worth a new copy
     return results
@@ -188,13 +191,13 @@ def _results(case):
 
 def _render(case, folder, capsys):
     """What every annotator prints and writes for one case, as one text."""
-    results = _results(case)
     sections, seen = [], {}
     for annotator in ANNOTATORS:
         for mode in annotator.modes:
             out = folder / f"{annotator.name}-{mode}"
             job_summary = folder / f"{annotator.name}-{mode}.md"
             env = {"GITHUB_STEP_SUMMARY": str(job_summary)}
+            results = _results(case, mode)
             assert run_annotator(results, annotator, mode, str(out), env)
             parts = {"console": capsys.readouterr().out.replace(str(folder), "<folder>")}
             for name, path in (("job summary", job_summary), ("file", out)):

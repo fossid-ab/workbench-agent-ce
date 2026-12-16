@@ -80,7 +80,9 @@ Checked read-only on Workbench 2026.3.1, on all three scans there with warnings:
 | `json` | Gate entries, empty `findings` | `findings` and `rules` |
 | `sarif` | Not supported | Findings with a file |
 
-GitLab's detailed report has only findings today. Without the summary entries, a gate that warns but does not fail would vanish from it.
+GitLab's detailed report has only findings today. Without the summary entries, a gate that warns but does not fail would vanish from it. A whole-source policy finding has its note's id and says the same, so GitLab gets only the note: its fingerprints must be unique.
+
+If the details cannot be built, the annotator runs as in `summary` mode, and `sarif` writes nothing: code scanning takes a SARIF without results to mean that everything is fixed.
 
 With no `--fail-on-*` option there are no details. The command says so and runs as usual, rather than writing the same report as `summary` without explanation.
 

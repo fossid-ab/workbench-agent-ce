@@ -97,7 +97,7 @@
       "type": "boolean"
     },
     "findings": {
-      "description": "Sorted blocking first, then by risk (critical to info), kind (in the order of the kind enum), location path and title.",
+      "description": "What fails the job, only with --annotation-mode detailed. Sorted by risk (critical to info), kind (in the order of the kind enum), location path and title.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/finding"
@@ -551,104 +551,85 @@
       }
     },
     "details_vulnerability": {
-      "oneOf": [
-        {
-          "description": "A severity group: the components whose highest counted CVE has this severity.",
-          "type": "object",
-          "required": [
-            "severity",
-            "suppressed_by_vex",
-            "max_base_score",
-            "components"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "severity": {
-              "$ref": "#/$defs/vuln_severity"
-            },
-            "suppressed_by_vex": {
-              "description": "CVEs of this severity, in any component, that VEX took out of the gate.",
-              "type": "integer",
-              "minimum": 0
-            },
-            "max_base_score": {
-              "description": "Highest CVSS base score among the group's counted CVEs; null when none is scored.",
-              "$ref": "#/$defs/cvss_score"
-            },
-            "components": {
-              "description": "Most counted CVEs first.",
-              "type": "array",
-              "minItems": 1,
-              "items": {
-                "type": "object",
-                "required": [
-                  "name",
-                  "version",
-                  "counted",
-                  "breakdown",
-                  "max_base_score",
-                  "kev",
-                  "cves"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "version": {
-                    "type": "string"
-                  },
-                  "counted": {
-                    "description": "Its counted CVEs, all severities.",
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "breakdown": {
-                    "description": "e.g. \"1 critical, 2 high\".",
-                    "type": "string"
-                  },
-                  "max_base_score": {
-                    "description": "Highest CVSS base score among its counted CVEs; null when none is scored.",
-                    "$ref": "#/$defs/cvss_score"
-                  },
-                  "kev": {
-                    "description": "Whether any of its counted CVEs is in CISA's KEV catalog.",
-                    "type": "boolean"
-                  },
-                  "cves": {
-                    "description": "Counted CVEs first, then suppressed ones, each by severity.",
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/cve"
-                    }
-                  }
+      "description": "A severity group: the components whose highest counted CVE has this severity.",
+      "type": "object",
+      "required": [
+        "severity",
+        "suppressed_by_vex",
+        "max_base_score",
+        "components"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "severity": {
+          "description": "At or above --fail-on-vuln-severity; unscored never is.",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "suppressed_by_vex": {
+          "description": "CVEs of this severity, in any component, that VEX took out of the gate.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_base_score": {
+          "description": "Highest CVSS base score among the group's counted CVEs; null when none is scored.",
+          "$ref": "#/$defs/cvss_score"
+        },
+        "components": {
+          "description": "Most counted CVEs first.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "version",
+              "counted",
+              "breakdown",
+              "max_base_score",
+              "kev",
+              "cves"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "counted": {
+                "description": "Its counted CVEs, all severities.",
+                "type": "integer",
+                "minimum": 1
+              },
+              "breakdown": {
+                "description": "e.g. \"1 critical, 2 high\".",
+                "type": "string"
+              },
+              "max_base_score": {
+                "description": "Highest CVSS base score among its counted CVEs; null when none is scored.",
+                "$ref": "#/$defs/cvss_score"
+              },
+              "kev": {
+                "description": "Whether any of its counted CVEs is in CISA's KEV catalog.",
+                "type": "boolean"
+              },
+              "cves": {
+                "description": "Counted CVEs first, then suppressed ones, each by severity.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/cve"
                 }
               }
             }
           }
-        },
-        {
-          "description": "Suppressed severities that have no severity group (title \"Vulnerabilities suppressed by VEX\"; risk info, never blocking).",
-          "type": "object",
-          "required": [
-            "suppressed_by_vex"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "suppressed_by_vex": {
-              "type": "object",
-              "minProperties": 1,
-              "propertyNames": {
-                "$ref": "#/$defs/vuln_severity"
-              },
-              "additionalProperties": {
-                "type": "integer",
-                "minimum": 1
-              }
-            }
-          }
         }
-      ]
+      }
     },
     "details_approval": {
       "type": "object",
@@ -659,7 +640,7 @@
       "additionalProperties": false,
       "properties": {
         "status": {
-          "description": "rejected and pending are always reported; any other status (such as not_requested) only when --fail-on-approval-status names it.",
+          "description": "One that --fail-on-approval-status names.",
           "type": "string"
         },
         "components": {
@@ -758,7 +739,7 @@
           ]
         },
         "rule_id": {
-          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning/files or /dependencies (policy-warning without a split), vulnerability/critical|high|medium|low|unscored|vex-suppressed, component-approval/<status with dashes>, check-error.",
+          "description": "Key of the top-level rules: the kind, refined. pending-identification/file or /snippet, policy-warning/files or /dependencies (policy-warning without a split), vulnerability/critical|high|medium|low, component-approval/<status with dashes>, check-error.",
           "type": "string",
           "pattern": "^[a-z]+(-[a-z]+)*(/[a-z]+(-[a-z]+)*)?$"
         },
@@ -766,8 +747,8 @@
           "$ref": "#/$defs/risk"
         },
         "blocking": {
-          "description": "Whether it fails its gate under the --fail-on-* options given.",
-          "type": "boolean"
+          "description": "Always true: only what fails its gate under the --fail-on-* options is reported.",
+          "const": true
         },
         "title": {
           "description": "One line, plain text.",

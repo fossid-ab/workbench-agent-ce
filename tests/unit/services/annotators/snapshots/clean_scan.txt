@@ -13,10 +13,6 @@ Annotations (github): 0 annotations, written to <folder>/github-summary.md
 | Vulnerabilities | ✅ Passed | 0 | Yes | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
 | Component approvals | ✅ Passed | 0 | Yes | [Review component approvals in Workbench](https://wb.example.com/components) |
 
-### Findings (0)
-
-No findings.
-
 ===== github detailed: console =====
 Annotations (github): 0 annotations, written to <folder>/github-detailed; 0 findings with a file in the SARIF
 
@@ -58,6 +54,116 @@ Annotations (gitlab): 0 annotations, written to <folder>/gitlab-detailed
 Annotations (json): 0 annotations, written to <folder>/json-summary
 
 ===== json summary: file =====
+{
+  "schema_version": "1",
+  "generator": {
+    "name": "workbench-agent",
+    "version": "0.0.0"
+  },
+  "generated_at": "2026-12-14T12:00:00Z",
+  "workbench": {
+    "url": "https://wb.example.com",
+    "version": "2026.3.1"
+  },
+  "project": {
+    "name": "Proj",
+    "code": "PROJ",
+    "id": 7,
+    "url": "https://wb.example.com/project"
+  },
+  "scan": {
+    "name": "Scan",
+    "code": "SCAN",
+    "id": 42,
+    "url": "https://wb.example.com/scan"
+  },
+  "gates": {
+    "pending_files": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/pending",
+          "label": "Review Pending IDs in Workbench"
+        }
+      ],
+      "top_matches_looked_up": 0,
+      "suppressed_by_vex": null
+    },
+    "policy_warnings": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/policy",
+          "label": "Review policy warnings in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    },
+    "vulnerabilities": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/vulnerabilities",
+          "label": "Review Vulnerable Components in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
+    },
+    "component_approvals": {
+      "status": "ok",
+      "enabled": true,
+      "passed": true,
+      "count": 0,
+      "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
+      "links": [
+        {
+          "url": "https://wb.example.com/components",
+          "label": "Review component approvals in Workbench"
+        }
+      ],
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
+    }
+  },
+  "overall_passed": true,
+  "findings": [],
+  "rules": {}
+}
+
+===== json detailed: console =====
+Annotations (json): 0 annotations, written to <folder>/json-detailed
+
+===== json detailed: file =====
 {
   "schema_version": "1",
   "generator": {
@@ -163,12 +269,6 @@ Annotations (json): 0 annotations, written to <folder>/json-summary
   "findings": [],
   "rules": {}
 }
-
-===== json detailed: console =====
-Annotations (json): 0 annotations, written to <folder>/json-detailed
-
-===== json detailed: file =====
-(same as json summary: file)
 
 ===== sarif detailed: console =====
 Annotations (sarif): 0 annotations, written to <folder>/sarif-detailed

@@ -31,8 +31,8 @@ with the code.
 | `project`, `scan` | `{name, code, id, url}` | What was checked. `code` is Workbench's internal code; `id` is the numeric id or `null`. `url` is its page in Workbench (the scan's audit view, the project's scan list), empty when unknown: use `scan.url` as the report-level link, e.g. a Bitbucket report `link`, a GitHub check run `details_url` or a Gerrit check result link |
 | `gates` | object | One entry per gate, always all four (see below) |
 | `overall_passed` | boolean | The command's result: `false` exactly when `evaluate-gates` failed its gates |
-| `findings` | array | See below. Sorted blocking first, then by risk, kind, location path and title |
-| `rules` | object | The rules the findings use, keyed by `finding.rule_id` (see below). Empty when there are no findings |
+| `findings` | array | What fails the job under the `--fail-on-*` options, with `--annotation-mode detailed` only (see below). Sorted by risk, kind, location path and title |
+| `rules` | object | The rules the findings use, keyed by `finding.rule_id` (see below). Empty without findings |
 
 ### `gates`
 
@@ -40,7 +40,7 @@ Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approval
 
 | Field | Type | Meaning |
 |---|---|---|
-| `status` | `ok` \| `failed` \| `not_supported` | `failed`: the read failed, and a `check_error` finding says why. `not_supported`: this Workbench version has no such check (approvals before 2026.3.0) |
+| `status` | `ok` \| `failed` \| `not_supported` | `failed`: the read failed, and `summary` says why. `not_supported`: this Workbench version has no such check (approvals before 2026.3.0) |
 | `enabled` | boolean | Whether the gate's `--fail-on-*` option was given |
 | `passed` | boolean | |
 | `count` | integer | Pending files, policy warnings, counted vulnerabilities (after VEX), or scan components |
@@ -50,15 +50,15 @@ Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approval
 | `breakdown` | object | What `summary` counts, only those present: policy warnings by source (`files`, `dependencies`), components by highest counted severity, or components by approval status (`approved` included) |
 | `parts` | array | `policy_warnings` only: one `{id, name, title, summary, action, links}` per source with warnings, for one annotation each. `name` is its key in `breakdown`. Empty when Workbench does not count the sources apart |
 | `links` | array | `{url, label}`: where the gate's findings are handled in Workbench: the pending list; for policy warnings the Identified tab and/or the Dependencies tab, by where the warnings are (license review when Workbench does not say); the security review; project components; the scan for a failed read |
-| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 unless `--annotation-mode detailed`, since `summary` skips lookups). Files without one have no `top_match` and are rated `low` |
+| `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 unless pending files fail the job and the mode is `detailed`). Files without one have no `top_match` and are rated `low` |
 | `suppressed_by_vex` | integer \| null | `vulnerabilities` only: CVEs that VEX took out of `count` |
 
 For one annotation per gate, as `--annotation-mode summary` makes, show each gate that has `passed`
 false or an `action`: its `summary`, its `action` and its first link, at `risk`, or as failing when
 `passed` is false. If it has `parts`, show those instead.
 
-An empty `findings` list with every gate `ok` is a clean scan. Check `status` before you show "no
-findings": a gate that could not be read is not a clean one.
+An empty `findings` list does not mean a clean scan: it is also empty in `summary` mode, without
+`--fail-on-*` options, and for gates that only warn. Use the gates for what was found.
 
 ## Findings
 
@@ -69,7 +69,7 @@ findings": a gate that could not be read is not a clean one.
 | `gate` | enum | The key in `gates` it belongs to; a `check_error`'s is the gate that could not be read |
 | `rule_id` | string | The kind, refined: a key of the top-level `rules` (see below) |
 | `risk` | enum | `critical`, `high`, `medium`, `low`, `info`. From the finding's content, never from options |
-| `blocking` | boolean | Whether it fails its gate under the `--fail-on-*` options given |
+| `blocking` | `true` | Every finding fails its gate under the `--fail-on-*` options given. Anything else the gates found is in their summaries |
 | `title` | string | One line, plain text |
 | `summary` | string | One sentence, plain text, with the facts that matter: the component, license, lines or names. For SCMs that don't render markdown: GitHub workflow commands, Azure `task.logissue`, Bitbucket annotation `summary`, SARIF `message.text`, SonarQube, Jenkins |
 | `message` | string | Markdown. Ends with a `**Workbench**: [label](url)` line when there is a link. For SCMs that render it: GitHub check run output, job summaries, GitLab, Azure PR threads, Gerrit checks |
@@ -86,20 +86,10 @@ is known. For blind scans the path is made repository-relative, and Workbench's 
 
 ### Rendering risk and blocking
 
-Show `blocking` findings at the platform's top level, then map `risk` below it. The agent's own
-annotators use this mapping for per-finding output (specified in the `gitlab-annotations` and
-`github-annotations` OpenSpec changes):
-
-| | GitLab Code Quality `severity` | SARIF `level` |
-|---|---|---|
-| `blocking: true` | `blocker` | `error` |
-| `critical` | `critical` | `warning` |
-| `high` | `major` | `warning` |
-| `medium` | `minor` | `note` |
-| `low`, `info` | `info` | `note` |
-
-For one annotation per gate, the level comes from the gate: the platform's error level when any of
-its findings is `blocking`, else its warning level (GitHub workflow commands: `error`, `warning`).
+Show what fails the job, so every finding and each gate with `passed` false, at the platform's top
+level: `blocker` in GitLab Code Quality, `error` in SARIF and GitHub workflow commands. For a gate
+that passed, use a warning level, or its `risk` where there are more: the agent's GitLab report maps
+`critical`, `high`, `medium`, `low` and `info` to `critical`, `major`, `minor`, `info` and `info`.
 
 Findings with a `null` location belong at the platform's whole-report place, for example GitLab's
 repository root or a GitHub job summary.
@@ -115,8 +105,7 @@ For SCMs that describe each rule once and point findings at it: SARIF `tool.driv
 | `pending-identification/file` | Pending file without a partial top match |
 | `pending-identification/snippet` | Pending file whose top match is `partial` |
 | `policy-warning/files`, `policy-warning/dependencies` | Identified files, or dependencies, with policy warnings; `policy-warning` for the total when Workbench does not split it |
-| `vulnerability/critical`, `/high`, `/medium`, `/low`, `/unscored` | Severity groups |
-| `vulnerability/vex-suppressed` | The VEX-only finding |
+| `vulnerability/critical`, `/high`, `/medium`, `/low` | Severity groups |
 | `component-approval/<status>` | Approval groups, status with dashes: `rejected`, `pending`, `not-requested`, … |
 | `check-error` | A gate that could not be read |
 
@@ -151,24 +140,20 @@ Whole scan, risk `medium`. `details` is `{source, count}`:
 
 Which policy rule each file or dependency triggers is shown in Workbench, not here.
 
-### `vulnerability`: one per severity
+### `vulnerability`: one per severity that fails the job
 
 Whole scan. Each finding is a group, titled "Components with Critical Severity Vulnerabilities" (or
-High, Medium, Low, Unscored). It lists the components whose highest counted CVE has that severity,
-and each component appears in exactly one group. Risk is the severity, with Unscored as `info`.
-Blocking when the severity is at or above `--fail-on-vuln-severity`.
+High, Medium, Low), for each severity at or above `--fail-on-vuln-severity`. It lists the components
+whose highest counted CVE has that severity, so a component is in one group at most. Risk is the
+severity. Components whose CVEs have no severity score never fail the job.
 
 | Field | Meaning |
 |---|---|
-| `severity` | `critical`, `high`, `medium`, `low` or `unscored` |
+| `severity` | `critical`, `high`, `medium` or `low` |
 | `suppressed_by_vex` | CVEs of this severity, in any component, that VEX took out of the gate. The message says e.g. "54 Critical CVEs are suppressed by VEX." |
 | `max_base_score` | Highest CVSS base score among the group's counted CVEs, or `null` |
 | `components[]` | `{name, version, counted, breakdown, max_base_score, kev, cves[]}`, most counted CVEs first. `breakdown` reads like "1 critical, 2 high". `kev`: any counted CVE is in CISA's Known Exploited Vulnerabilities catalog |
 | `components[].cves[]` | `{cve, severity, base_score, cvss_version, vector, epss_score, kev, vex_state, suppressed}`, counted CVEs first, then the suppressed ones. `base_score` is 0–10 and `epss_score` 0–1, or `null` when unknown |
-
-When VEX suppressed CVEs of a severity that has no group, they are reported in one extra finding,
-"Vulnerabilities suppressed by VEX". It has risk `info`, is never blocking, and its
-`details.suppressed_by_vex` maps severity to count, e.g. `{"low": 1}`.
 
 A CVE is suppressed when its VEX state is `not_affected`, `false_positive`, `resolved`,
 `resolved_with_pedigree` or `fixed`, unless `--ignore-vex` was given. `exploitable` and `in_triage`
@@ -178,12 +163,11 @@ The fingerprint covers the severity and the sorted component list. A merge reque
 vulnerable component therefore shows as a new finding. Any change to the list, including a CVE
 published between two runs, shows as one finding resolved and one new.
 
-### `component_approval`: one per approval status
+### `component_approval`: one per approval status that fails the job
 
-Whole scan. One finding for `rejected` ("Components rejected in Workbench are found in this scan",
-risk `high`) and one for `pending` ("Components pending approval in Workbench", risk `low`). Any
-other status, such as `not_requested`, gets a finding only when `--fail-on-approval-status` names
-it. Blocking when the status is gated.
+Whole scan. One finding for each status that `--fail-on-approval-status` names, such as `rejected`
+("Components rejected in Workbench are found in this scan", risk `high`) or `pending` ("Components
+pending approval in Workbench", risk `low`).
 
 | Field | Meaning |
 |---|---|
@@ -192,9 +176,9 @@ it. Blocking when the status is gated.
 
 The fingerprint covers the status and the component list, as for vulnerabilities.
 
-### `check_error`: one per gate whose read failed
+### `check_error`: one per failing gate whose read failed
 
-Whole scan, risk `medium`. Blocking when that gate's `--fail-on-*` option was given, because the gate
+Whole scan, risk `medium`. Only when that gate's `--fail-on-*` option was given, because the gate
 fails on read errors then. `details` is `{gate, error}`.
 
 ## Example

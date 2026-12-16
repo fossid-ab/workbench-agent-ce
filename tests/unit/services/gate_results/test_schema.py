@@ -12,7 +12,6 @@ from workbench_agent.services.gate_results import (
     SCHEMA_VERSION,
     GateOptions,
     GateRead,
-    build_gate_results,
     load_schema,
     look_up_top_matches,
 )
@@ -25,6 +24,8 @@ from workbench_agent.services.gate_results.model import (
     RISKS,
     Target,
 )
+
+from ..helpers import build_gate_results
 
 jsonschema = pytest.importorskip("jsonschema")
 
@@ -183,20 +184,19 @@ def test_every_kind_and_details_variant_matches_the_schema(tmp_path, validator):
     assert any(d.get("line_source") == "highlighting" for d in details)
     assert any("workbench_path" in d and "top_match" in d for d in details)
     assert any(d == {} for d in details)  # a pending file without a match
-    assert any(isinstance(d.get("suppressed_by_vex"), dict) for d in details)
-    assert any(d.get("severity") == "unscored" for d in details)
-    assert {d.get("status") for d in details} >= {"rejected", "pending", "not_requested"}
+    assert {d["severity"] for d in details if "severity" in d} == {"critical"}
+    assert {d["status"] for d in details if "status" in d} == {"rejected", "not_requested"}
 
 
 def test_read_errors_and_policy_total_match_the_schema(validator):
     client = MagicMock()
     reads = {
         GATE_PENDING: GateRead("failed", True, False, 0, error="Pending files check failed"),
-        GATE_POLICY: GateRead("ok", False, True, 3),
+        GATE_POLICY: GateRead("ok", True, False, 3),
         GATE_VULNERABILITIES: GateRead("failed", False, True, 0, error="timeout"),
         GATE_APPROVALS: GateRead("not_supported", False, True, 0),
     }
-    data = _build(reads, GateOptions(), client=client)
+    data = _build(reads, GateOptions(fail_on_pending=True, fail_on_policy=True), client=client)
     assert _errors(validator, data) == []
     assert {f["kind"] for f in data["findings"]} == {"check_error", "policy_warning"}
 
@@ -224,6 +224,7 @@ def test_example_file_matches_the_schema(validator):
             id="unknown line source",
         ),
         pytest.param(lambda d: d["findings"][0].update(location=None), id="pending at no file"),
+        pytest.param(lambda d: d["findings"][0].update(blocking=False), id="not blocking"),
         pytest.param(lambda d: d["gates"].pop(GATE_POLICY), id="missing gate"),
     ],
 )

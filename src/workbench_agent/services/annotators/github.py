@@ -9,10 +9,11 @@ pull request, with no token, on any workflow trigger. One annotation is printed
 per gate note (see ``notes``: one per gate, policy warnings per source), so at
 most five: GitHub's limit of 10 errors and 10 warnings per step is never reached.
 Each is an ``error`` when it fails the job, else a ``warning``.
-Every finding goes into the step summary (``GITHUB_STEP_SUMMARY``) as a table.
+The step summary (``GITHUB_STEP_SUMMARY``) has a table of the gates.
 
-In ``detailed`` mode it also writes a SARIF file of every finding with a file,
-for ``github/codeql-action/upload-sarif`` to put into code scanning.
+In ``detailed`` mode the step summary also lists the findings, which are what
+fails the job, and those with a file are written to a SARIF file for
+``github/codeql-action/upload-sarif`` to put into code scanning.
 
 Annotation messages are plain text, so they use ``summary`` texts, not
 markdown ``message`` ones.
@@ -93,17 +94,16 @@ def _found(entry: GateEntry) -> str:
 
 
 def _finding_row(finding: Finding) -> str:
-    blocking = "❌ Yes" if finding.blocking else "No"
     link = finding.links[0] if finding.links else None
     workbench = f"[{_cell(link.label or 'Open')}]({link.url})" if link else ""
     return (
-        f"| {blocking} | {finding.risk} | **{_cell(finding.title)}**<br>"
+        f"| {finding.risk} | **{_cell(finding.title)}**<br>"
         f"{_cell(finding.summary)} | {_location(finding)} | {workbench} |"
     )
 
 
-def step_summary(results: GateResults) -> str:
-    """Markdown for the step summary: the result, each gate, and every finding."""
+def step_summary(results: GateResults, mode: str = MODE_SUMMARY) -> str:
+    """Markdown for the step summary: the result, each gate and, in ``detailed`` mode, findings."""
     scan = results.scan
     scan_label = scan.name or scan.code
     if scan.url:
@@ -127,11 +127,10 @@ def step_summary(results: GateResults) -> str:
         label = GATE_LABELS.get(gate, gate)
         lines.append(f"| {label} | {outcome} | {_found(entry)} | {enabled} | {review} |")
     findings = results.findings
-    lines += ["", f"### Findings ({len(findings)})", ""]
-    if not findings:
-        lines.append("No findings.")
+    if mode != MODE_DETAILED or not findings:
         return "\n".join(lines) + "\n"
-    lines += ["| Fails the job | Risk | Finding | Location | Workbench |", "|---|---|---|---|---|"]
+    lines += ["", f"### What fails the job ({len(findings):,})", ""]
+    lines += ["| Risk | Finding | Location | Workbench |", "|---|---|---|---|"]
     size = len("\n".join(lines).encode("utf-8"))
     for index, finding in enumerate(findings):
         row = _finding_row(finding)
@@ -145,7 +144,7 @@ def step_summary(results: GateResults) -> str:
 
 
 class GitHubAnnotator(Annotator):
-    """A workflow command per gate, a findings table, and SARIF in ``detailed`` mode."""
+    """A workflow command and table row per gate; findings and SARIF in ``detailed`` mode."""
 
     name = "github"
     modes = (MODE_SUMMARY, MODE_DETAILED)
@@ -168,7 +167,7 @@ class GitHubAnnotator(Annotator):
             print(line)
         if summary_path:
             with open(summary_path, "a", encoding="utf-8") as handle:
-                handle.write(step_summary(results))
+                handle.write(step_summary(results, mode))
         note = ""
         written = summary_path
         if mode == MODE_DETAILED and path:

@@ -5,7 +5,7 @@ Build ``GateResults`` from what the ``evaluate-gates`` gates read.
 
 The gates' own reads come in as ``GateRead`` values and the top KB matches, when
 looked up, as ``TopMatches``. There are two steps: ``build_summary`` describes every
-gate from its read, and ``add_details`` adds the findings. Each gate's words and
+gate from its read, and ``add_details`` adds the findings that fail the job. Each gate's words and
 findings come from its module in ``gates``. Nothing here calls Workbench.
 """
 
@@ -56,9 +56,9 @@ def _gate_findings(
     workbench_links: Any,
     source_root: Optional[str],
 ) -> List[Finding]:
-    """A gate's findings: its check error when the read failed, none when not supported."""
+    """What makes a gate fail the job; nothing for a gate that is not supported."""
     if read.status == STATUS_FAILED:
-        return [check_error_finding(gate, read, workbench_links)]
+        return [check_error_finding(gate, read, workbench_links)] if read.enabled else []
     if read.status != STATUS_OK:
         return []
     if gate == GATE_PENDING:
@@ -130,7 +130,8 @@ def add_details(
     source_root: Optional[str] = None,
 ) -> GateResults:
     """
-    A copy of ``results`` with the gates' findings; the summaries stay as they are.
+    A copy of ``results`` with the findings: what fails the job under ``options``,
+    and nothing else. The summaries stay as they are.
 
     ``top_matches`` (see ``lookups``) adds each pending file's best KB match;
     without it, the gates' own reads are all that is used.
@@ -154,41 +155,6 @@ def add_details(
     )
 
 
-def build_gate_results(
-    *,
-    reads: Dict[str, GateRead],
-    options: GateOptions,
-    project: Target,
-    scan: Target,
-    overall_passed: bool,
-    top_matches: Optional[TopMatches] = None,
-    workbench_links: Any = None,
-    workbench_url: str = "",
-    workbench_version: str = "",
-    source_root: Optional[str] = None,
-    now: Optional[datetime] = None,
-) -> GateResults:
-    """``build_summary``, then ``add_details``."""
-    results = build_summary(
-        reads=reads,
-        project=project,
-        scan=scan,
-        overall_passed=overall_passed,
-        workbench_links=workbench_links,
-        workbench_url=workbench_url,
-        workbench_version=workbench_version,
-        now=now,
-    )
-    return add_details(
-        results,
-        reads=reads,
-        options=options,
-        top_matches=top_matches,
-        workbench_links=workbench_links,
-        source_root=source_root,
-    )
-
-
 def _with_url(target: Target, workbench_links: Any, link_name: str) -> Target:
     """``target`` with its Workbench page, unless it already has one."""
     if target.url:
@@ -197,4 +163,4 @@ def _with_url(target: Target, workbench_links: Any, link_name: str) -> Target:
     return replace(target, url=link.url) if link else target
 
 
-__all__ = ["GATE_MODULES", "add_details", "build_gate_results", "build_summary"]
+__all__ = ["GATE_MODULES", "add_details", "build_summary"]

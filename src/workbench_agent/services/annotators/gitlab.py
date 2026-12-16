@@ -10,8 +10,8 @@ target branch's report, matched by ``fingerprint``.
 
 - ``summary`` mode: one entry per gate note (see ``notes``: one per gate, policy
   warnings per source), so at most five, at the repository root.
-- ``detailed`` mode: one entry per finding, at its file and lines; whole-scan
-  findings at the repository root.
+- ``detailed`` mode: also one entry per finding, which is what fails the job, at
+  its file and lines; whole-scan findings at the repository root.
 
 GitLab links an entry only to a repository file, so the Workbench page where it
 is resolved goes into its text. The widget shows ``description`` as plain text,
@@ -108,14 +108,22 @@ def note_entry(note: Note) -> Dict[str, Any]:
 
 
 def report(results: GateResults, mode: str = MODE_SUMMARY) -> List[Dict[str, Any]]:
-    """The Code Quality entries: one per finding in ``detailed`` mode, else one per note."""
+    """
+    The Code Quality entries: one per note, then in ``detailed`` mode one per finding.
+
+    A finding with a note's id (a policy source's) says the same as that note, and
+    GitLab needs each fingerprint to be unique, so it has no entry of its own.
+    """
+    notes = gate_notes(results)
+    entries = [note_entry(note) for note in notes]
     if mode == MODE_DETAILED:
-        return [finding_entry(finding) for finding in results.findings]
-    return [note_entry(note) for note in gate_notes(results)]
+        shown = {note.id for note in notes}
+        entries += [finding_entry(f) for f in results.findings if f.id not in shown]
+    return entries
 
 
 class GitLabAnnotator(Annotator):
-    """A Code Quality report: one entry per gate, or per finding in ``detailed`` mode."""
+    """A Code Quality report: one entry per gate, plus one per finding in ``detailed`` mode."""
 
     name = "gitlab"
     modes = (MODE_SUMMARY, MODE_DETAILED)
