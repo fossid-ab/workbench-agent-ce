@@ -21,7 +21,7 @@ The GitHub annotator SHALL print one workflow command per policy note, identifie
 - **THEN** two `error` commands are printed, `FossID: Identified files with policy warnings` first, each linking to its Workbench tab
 
 ### Requirement: GitHub step summary
-When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that file the overall result and each gate's result and summary. In `detailed` mode it SHALL add a table of the findings with their risk, title, summary, location and Workbench link, stopping before 1,000,000 bytes with a line pointing to Workbench.
+When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that file the overall result and each gate's result and summary, with the vulnerabilities gate's counted and VEX-suppressed CVEs. In `detailed` mode it SHALL add a table of the findings with their risk, title, summary, location and Workbench link, stopping before 1,000,000 bytes with a line pointing to Workbench.
 
 #### Scenario: Summary mode
 - **WHEN** the vulnerability gate fails in `summary` mode
@@ -30,6 +30,13 @@ When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that fil
 #### Scenario: Detailed mode
 - **WHEN** the vulnerability gate fails in `detailed` mode
 - **THEN** the step summary also lists the severity groups that fail it
+
+### Requirement: GitHub SARIF
+In `detailed` mode, the GitHub annotator SHALL also write SARIF 2.1.0 to `--annotation-file-path`, default `fossid-gate-results.sarif`: one result per finding with a location, with its rule, level `error`, risk as a property, file relative to `%SRCROOT%`, lines, and the finding's `id` as a partial fingerprint. Whole-scan findings MUST NOT be written to it.
+
+#### Scenario: Detailed run
+- **WHEN** `--annotate github --annotation-mode detailed` is given with a pending snippet and a vulnerability group that both fail the job
+- **THEN** the SARIF has one result, for the snippet's file and lines, and both gates get a workflow command
 
 ### Requirement: GitLab detailed report
 In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotation-file-path`, defaulting to `fossid-code-quality.json`: the entries of `summary` mode, then one entry per finding with `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. With no notes and no findings it MUST be an empty array.
@@ -48,3 +55,20 @@ A gate note's GitLab severity MUST be `blocker` when it fails the job, and other
 #### Scenario: Failing gate and its findings
 - **WHEN** `--fail-on-vuln-severity high` is set and components have critical and high vulnerabilities
 - **THEN** the gate's note is `blocker`, and the two findings are `critical` and `major`
+
+## ADDED Requirements
+
+### Requirement: Message and link
+Annotators SHALL show a note's or finding's `summary` and then its `action`, without texts of their own for what was found or what to do. Where the SCM renders links, an action that names Workbench SHALL be the link to its Workbench page; any other action SHALL be followed by a `View in Workbench` link. In plain text, the URL SHALL follow the action. Without a link, the text MUST stand alone.
+
+#### Scenario: Linked action
+- **WHEN** a pending file is written where links are rendered
+- **THEN** `Review it in Workbench` links to that file in Workbench and the URL is not shown
+
+#### Scenario: Plain text
+- **WHEN** the pending files note is printed as a GitHub workflow command
+- **THEN** its message is `4 files have matches to review. Review them in Workbench.` followed by the URL
+
+#### Scenario: Action outside Workbench
+- **WHEN** a rejected component is written where links are rendered
+- **THEN** the text ends with `Remove or replace it.` and a `View in Workbench` link

@@ -12,16 +12,21 @@ See proposal.md, the `gate-results` spec, and the `github-annotations` and `gitl
 |---|---|---|---|
 | Pending files | Number of files | Each file, its top match and lines | Top matches, first 100 files (as today) |
 | Policy warnings | Files and dependencies with warnings | Each file; one list of dependencies; the rules broken | See decision 4 |
-| Vulnerabilities | Components by worst severity, CVE total, number suppressed by VEX | One group per severity at or above the threshold | None |
-| Component approvals | Components in each of the four statuses | One group per status in `--fail-on-approval-status` | None |
+| Vulnerabilities | Components by worst severity; CVE total and number suppressed by VEX in the entry | One finding per severity at or above the threshold | None |
+| Component approvals | Components in each of the four statuses | For gated statuses: one finding per rejected component, one for each other status | None |
 | Any gate that could not be read | That it could not be read | The error, when the gate can fail the job | None |
 
 Approved components are never listed. Unrequested ones are listed only when their status is gated.
 
-Summary texts, for example:
+Details are grouped by what fails the job and split only where each item needs its own fix:
 
-- `5 components have vulnerabilities: 1 critical, 4 high (12 CVEs). 3 CVEs are suppressed by VEX.`
-- `13 components: 8 approved, 4 pending, 1 not requested.`
+| Details | One finding per | Why |
+|---|---|---|
+| Pending files, policy files | File | It sits on the file |
+| Policy dependencies | All together | They have no file to sit on |
+| Vulnerabilities | Severity | The severity fails the job |
+| Pending approval, no request | Status | The next step is the same for all of them |
+| Rejected | Component | Each has its own reason and needs replacing |
 
 A component counts once, under its worst counted severity, as the detail groups already do. The gate still counts CVEs against the threshold, so its `count` and result do not change.
 
@@ -84,13 +89,26 @@ Every detail fails the job, so mapping blocking to the top level would make them
 
 ### 7. JSON contract
 
-`schema_version` stays `"1"`, because no release has written this file. Gate entries gain `breakdown`, a map of label to number: policy by source, vulnerabilities as components by severity, approvals by status. `blocking` stays on findings, always true, so annotators outside this repository keep working. The `vulnerability/vex-suppressed` finding goes away; the summary has the number.
+`schema_version` stays `"1"`, because no release has written this file. Gate entries gain `action` and `breakdown`, a map of label to number: policy by source, vulnerabilities as components by severity, approvals by status. The vulnerabilities entry also gains `cves` and `suppressed_by_vex`. Findings gain `action`. `blocking` stays on findings, always true, so annotators outside this repository keep working. The `vulnerability/vex-suppressed` finding goes away; the gate entry has the number.
+
+### 8. Messages
+
+The texts are in the `gate-results` spec ("Message texts" and the requirement for each gate). They are written for someone who opened a pull request and may never have used Workbench: what was found, then what to do.
+
+- **One text everywhere.** Today GitHub shows only `summary`, so the "What to do" line and the reject reason, which are only in `message`, never reach it. `summary` and the new `action` now carry both, and every annotator shows them.
+- **`action` is its own field**, so an annotator can turn it into the link instead of printing a long URL. Gate entries and findings both have it.
+- **No path or lines in the text.** Every SCM shows the location itself, and a finding's `title` still has the path.
+- **"Policy warnings", not "violations"**, to match what people see in Workbench.
+- **Approver names stay in the JSON details**, not in texts, since annotations on a public repository are public. The reject reason is shown, because it says what to do.
+
+Code scanning shows each SARIF result twice on a pull request: as a review comment and as a check annotation. Seen on PR #59, both with `message.text`, and the check annotation as plain text. SARIF allows `[label](url)` in `message.text`, but the check annotation may show it raw. If it does, SARIF keeps the plain form with the URL.
 
 ## Risks / Trade-offs
 
 - [Dropping a `--fail-on-*` option makes its entries look resolved in GitLab and code scanning] → Documented: use the same options on the default branch and on merge requests.
 - [Policy entries get new fingerprints] → In GitLab's `detailed` mode they show once as resolved and new. Only edge builds have these modes.
 - [Unrequested components now cause a summary annotation on projects that do not use approvals] → They are what the summary is for; it is one annotation per run. See the open question.
+- [A grouped finding gets a new fingerprint when its list changes] → GitLab shows one resolved and one new entry, as today. It also means a merge request that adds a vulnerable component shows it as new.
 - [A whole-scan finding and its gate's note both sit at `.` in GitLab] → The note gives the count, the finding names the components.
 
 ## Open Questions

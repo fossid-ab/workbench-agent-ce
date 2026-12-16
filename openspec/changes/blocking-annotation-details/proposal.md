@@ -11,6 +11,7 @@ The rule: **the summary says what is there, the details say what must be fixed.*
 - **Summary, always, every gate:** pending files; files and dependencies with policy warnings; components with vulnerabilities by worst severity, with the CVE total and VEX-suppressed count; components in all four approval statuses. It makes no Workbench calls beyond the gates' own.
 - **Details, in `detailed` mode:** only findings that fail the job under the `--fail-on-*` options. Extra Workbench calls are made only for gates that fail.
 - **Policy details** name each file and dependency, with the rules it breaks.
+- **Messages** say what was found and what to do, in plain words, the same in every SCM. Details are grouped by what fails the job: a file, a severity, an approval status.
 - `detailed` means the summary plus the details in every target except `sarif`, which holds only findings with a file. GitLab's detailed report gains the summary entries.
 - GitLab severity in details follows risk, since every detail fails the job.
 - The GitHub step summary and the JSON follow the same rule: gate counts always, findings in `detailed` mode.
@@ -27,7 +28,7 @@ Annotations and the gate results JSON are in no release yet, so nothing released
 
 ### Modified Capabilities
 
-- `gate-results`: summaries for every gate, blocking-only findings, policy findings per file, the two steps.
+- `gate-results`: summaries for every gate, blocking-only findings and their grouping, policy findings per file, message texts.
 - `scm-annotations`: gate notes from summaries, what `detailed` holds, GitLab severity.
 - `evaluate-gates-command`: what `--annotation-mode` fetches and its notice when no gate can fail.
 

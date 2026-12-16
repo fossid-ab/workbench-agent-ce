@@ -32,15 +32,24 @@
 - [ ] 4.2 Policy files and dependencies in `lookups.py`, checked against the gate's counts, with the fallback
 - [ ] 4.3 Findings per file and for dependencies, listing the rules; tests for a file under two rules, a mismatch and a failed call
 
-## 5. Annotators
+## 5. Messages
 
-- [ ] 5.1 GitHub: gate table always, findings table in `detailed`
-- [ ] 5.2 GitLab: notes plus findings in `detailed`; details graded by risk. Agree with JT first
-- [ ] 5.3 Handler tests for each target and mode
+- [ ] 5.1 `action` on gate entries and findings, in the model, schema, reference and example
+- [ ] 5.2 Gate and finding texts from the `gate-results` spec; table-driven tests for each text, singular and plural, and missing license, reason and component
+- [ ] 5.3 One finding per rejected component; other statuses grouped
+- [ ] 5.4 Update the rule names and descriptions in `rules.py` to the same words
+- [ ] 5.5 Test a linked `message.text` in code scanning on a pull request, in the review comment and the check annotation; keep the plain URL if either shows it raw
 
-## 6. Validation and docs
+## 6. Annotators
 
-- [ ] 6.1 Linters, unit, integration and API tests, `npx openspec validate blocking-annotation-details --type change --strict`
-- [ ] 6.2 Live: a scan with pending files, policy warnings in files and dependencies, and vulnerabilities
-- [ ] 6.3 A GitHub pull request and a GitLab merge request in `detailed` mode
-- [ ] 6.4 Wiki: what each mode shows, and to use the same `--fail-on-*` options on the default branch
+- [ ] 6.1 GitHub: gate table always, findings table in `detailed`
+- [ ] 6.2 GitLab: notes plus findings in `detailed`; details graded by risk. Agree with JT first
+- [ ] 6.3 Annotators show `summary` and `action`, linked where the SCM renders links
+- [ ] 6.4 Handler tests for each target and mode
+
+## 7. Validation and docs
+
+- [ ] 7.1 Linters, unit, integration and API tests, `npx openspec validate blocking-annotation-details --type change --strict`
+- [ ] 7.2 Live: a scan with pending files, policy warnings in files and dependencies, and vulnerabilities
+- [ ] 7.3 A GitHub pull request and a GitLab merge request in `detailed` mode
+- [ ] 7.4 Wiki: what each mode shows, and to use the same `--fail-on-*` options on the default branch
