@@ -52,6 +52,17 @@ When a signal interrupts the start of, or the wait for, a KB scan, dependency an
 - **WHEN** the cancel request raises
 - **THEN** the output says the operation may still be running in Workbench and the process exits with 128 plus the signal number
 
+### Requirement: Request timeouts
+JSON API requests SHALL give up after 10 seconds without a connection. Once connected, they SHALL wait 15 seconds for the start-up version check, 600 seconds when Workbench contacts a Git server before answering, 1800 seconds for actions listed as long-running, and 120 seconds otherwise.
+
+#### Scenario: Workbench hangs at start-up
+- **WHEN** Workbench accepts the connection but does not answer the version check
+- **THEN** the command fails with a network error after 15 seconds
+
+#### Scenario: Create request times out
+- **WHEN** a request that changes something in Workbench gets no answer in time
+- **THEN** the error says Workbench may still complete the request
+
 ### Requirement: Read-only missing-target text
 `format_and_print_error` SHALL treat `show-results`, `evaluate-gates`, and `download-reports` as read-only. Project and scan not-found errors for those commands MUST say the requested target does not exist and MUST NOT suggest that the command could create it.
 

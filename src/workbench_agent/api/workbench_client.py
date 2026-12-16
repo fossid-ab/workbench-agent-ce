@@ -102,6 +102,9 @@ class WorkbenchClient:
         than through runtime version detection.
     """
 
+    # The first request is tiny, so a slow answer means Workbench is in trouble.
+    STARTUP_TIMEOUT_SECONDS = 15
+
     def __init__(
         self,
         api_url: str,
@@ -348,7 +351,8 @@ class WorkbenchClient:
 
         logger.debug("Getting Workbench configuration...")
         response = self._base_api._send_request(
-            {"group": "internal", "action": "getConfig", "data": {}}
+            {"group": "internal", "action": "getConfig", "data": {}},
+            timeout=self.STARTUP_TIMEOUT_SECONDS,
         )
 
         if response.get("status") == "1" and "data" in response:

@@ -853,7 +853,7 @@ class ScansClient:
         return self._api._send_request(payload)
 
     def cancel_run(
-        self, scan_code: str, process_type: str = "SCAN", *, timeout: int = 1800
+        self, scan_code: str, process_type: str = "SCAN", *, timeout: Optional[float] = None
     ) -> Dict[str, Any]:
         """
         Ask Workbench to stop an operation of this scan, queued or running.

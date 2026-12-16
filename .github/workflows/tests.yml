@@ -69,6 +69,7 @@ jobs:
     name: Functional Tests
     runs-on: ubuntu-latest
     needs: [integration_tests]
+    timeout-minutes: 30
     # Functional tests will be skipped by pytest if secrets are not configured
     # This is fine for forks or repos without Workbench access
     steps:

@@ -6,6 +6,9 @@
   ``api.php`` with Basic Auth.
 - Standard uploads use a standalone ``requests.post``; chunked uploads reuse
   ``BaseAPI.session`` for connection pooling.
+- Uploads use one 1800s timeout. With a ``(connect, read)`` pair, ``requests``
+  applies the connect value to sending the body too, so a short one would break
+  large uploads on slow links.
 
 ## Chunked uploads
 

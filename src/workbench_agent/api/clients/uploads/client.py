@@ -40,6 +40,8 @@ class UploadsClient:
     MAX_CHUNK_RETRIES = 3
     PROGRESS_UPDATE_INTERVAL = 20
     SMALL_FILE_CHUNK_THRESHOLD = 5
+    # One value on purpose: a separate connect timeout also limits sending the
+    # body, which would break large uploads on slow links.
     UPLOAD_TIMEOUT_SECONDS = 1800
 
     def __init__(self, base_api):

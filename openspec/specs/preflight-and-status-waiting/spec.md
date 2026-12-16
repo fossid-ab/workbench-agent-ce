@@ -90,3 +90,14 @@ The read-only pre-flight SHALL say how the KB scan and dependency analysis ended
 #### Scenario: Evaluate-gates maps wait failure to false
 - **WHEN** the shared read pre-flight raises during `evaluate-gates`
 - **THEN** the command returns false without running gate checks
+
+### Requirement: Losing contact while waiting
+A status wait SHALL stop with a `NetworkError` once at least 5 checks in a row have failed with network errors over at least 120 seconds. Any check that gets an answer MUST reset that count.
+
+#### Scenario: Workbench goes down during a scan
+- **WHEN** every status check fails with a network error for over two minutes and at least five checks
+- **THEN** the wait fails and says the operation may still be running in Workbench
+
+#### Scenario: Workbench restarts during a scan
+- **WHEN** status checks fail for under two minutes and then succeed
+- **THEN** the wait continues

@@ -6,7 +6,14 @@ from unittest.mock import MagicMock
 import pytest
 import requests  # type: ignore[import-untyped]
 
-from workbench_agent.api.base_api import BaseAPI
+from workbench_agent.api.base_api import (
+    CONNECT_TIMEOUT,
+    DEFAULT_TIMEOUT,
+    GIT_TIMEOUT,
+    LONG_TIMEOUT,
+    BaseAPI,
+    default_timeout,
+)
 from workbench_agent.api.exceptions import (
     ApiError,
     AuthenticationError,
@@ -133,9 +140,50 @@ def test_send_request_network_error(api_base_inst, mock_session):
 
 def test_send_request_timeout(api_base_inst, mock_session):
     mock_session.post.side_effect = requests.exceptions.Timeout("Request timed out")
-    payload = {"group": "test", "action": "timeout"}
-    with pytest.raises(NetworkError, match="Request timeout after"):
+    payload = {"group": "projects", "action": "create"}
+    with pytest.raises(NetworkError, match="did not respond within 120 seconds") as exc_info:
         api_base_inst._send_request(payload)
+    assert "may still complete the request" in str(exc_info.value)
+
+
+def test_send_request_timeout_on_read_only_action(api_base_inst, mock_session):
+    mock_session.post.side_effect = requests.exceptions.ReadTimeout("Request timed out")
+    with pytest.raises(NetworkError, match="within 15 seconds") as exc_info:
+        api_base_inst._send_request({"group": "internal", "action": "getConfig"}, timeout=15)
+    assert "may still complete" not in str(exc_info.value)
+
+
+def test_send_request_connect_timeout(api_base_inst, mock_session):
+    mock_session.post.side_effect = requests.exceptions.ConnectTimeout("no route")
+    with pytest.raises(NetworkError, match="Could not connect to Workbench within 10 seconds"):
+        api_base_inst._send_request({"group": "scans", "action": "run"})
+
+
+@pytest.mark.parametrize(
+    "timeout, expected",
+    [(None, (CONNECT_TIMEOUT, DEFAULT_TIMEOUT)), (5, (5, 5)), (1800, (CONNECT_TIMEOUT, 1800))],
+)
+def test_send_request_timeouts_sent(api_base_inst, mock_session, timeout, expected):
+    mock_session.post.side_effect = requests.exceptions.ReadTimeout()
+    with pytest.raises(NetworkError):
+        api_base_inst._send_request({"group": "scans", "action": "check_status"}, timeout=timeout)
+    assert mock_session.post.call_args.kwargs["timeout"] == expected
+
+
+@pytest.mark.parametrize(
+    "group, action, data, expected",
+    [
+        ("projects", "create", {}, DEFAULT_TIMEOUT),
+        ("scans", "create", {"scan_name": "s"}, DEFAULT_TIMEOUT),
+        ("scans", "create", {"git_repo_url": "https://example.com/r.git"}, GIT_TIMEOUT),
+        ("scans", "update", {"git_repo_url": "https://example.com/r.git"}, GIT_TIMEOUT),
+        ("scans", "download_content_from_git", {}, GIT_TIMEOUT),
+        ("scans", "get_results", {}, LONG_TIMEOUT),
+        ("download", "download_report", {}, LONG_TIMEOUT),
+    ],
+)
+def test_default_timeout(group, action, data, expected):
+    assert default_timeout({"group": group, "action": action, "data": data}) == expected
 
 
 def test_send_request_json_decode_error(api_base_inst, mock_session):

@@ -278,7 +278,9 @@ class ScanOperationsService:
 
     # ===== CANCELLATION =====
 
-    def cancel(self, scan_code: str, process_type: str = "SCAN", *, timeout: int = 1800) -> None:
+    def cancel(
+        self, scan_code: str, process_type: str = "SCAN", *, timeout: Optional[float] = None
+    ) -> None:
         """
         Ask Workbench to stop a running or queued operation of this scan.
 
