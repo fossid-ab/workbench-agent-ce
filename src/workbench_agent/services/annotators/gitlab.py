@@ -26,7 +26,7 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.annotators.notes import Note, gate_notes, link_lines
+from workbench_agent.services.annotators.notes import Note, gate_notes, markdown, plain_text
 from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Finding,
@@ -77,13 +77,17 @@ def _location(finding: Finding) -> Dict[str, Any]:
 
 
 def _entry(
-    source: Union[Finding, Note], check: str, body: str, location: Dict[str, Any]
+    source: Union[Finding, Note],
+    check: str,
+    description: str,
+    body: str,
+    location: Dict[str, Any],
 ) -> Dict[str, Any]:
     """A Code Quality entry: the one place that knows its fields."""
     return {
         "type": "issue",
         "check_name": f"fossid-{check}",
-        "description": _description(source.summary, source.links),
+        "description": description,
         "content": {"body": body},
         "categories": ["Security" if source.gate == GATE_VULNERABILITIES else "Compatibility"],
         "severity": severity(source.blocking, source.risk),
@@ -94,13 +98,13 @@ def _entry(
 
 def finding_entry(finding: Finding) -> Dict[str, Any]:
     """The ``detailed`` entry for one finding."""
-    return _entry(finding, finding.kind, finding.message, _location(finding))
+    description = _description(finding.summary, finding.links)
+    return _entry(finding, finding.kind, description, finding.message, _location(finding))
 
 
 def note_entry(note: Note) -> Dict[str, Any]:
     """The ``summary`` entry for one gate note, at the repository root."""
-    body = "\n\n".join([note.summary, *link_lines(note.links)])
-    return _entry(note, note.gate, body, _root())
+    return _entry(note, note.gate, plain_text(note), markdown(note), _root())
 
 
 def report(results: GateResults, mode: str = MODE_SUMMARY) -> List[Dict[str, Any]]:

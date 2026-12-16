@@ -12,7 +12,7 @@ See proposal.md, the `gate-results` spec, and the `github-annotations` and `gitl
 |---|---|---|---|
 | Pending files | Number of files | Each file, its top match and lines | Top matches, first 100 files (as today) |
 | Policy warnings | Files and dependencies with warnings | Each file; one list of dependencies; the rules broken | See decision 4 |
-| Vulnerabilities | Components by worst severity; CVE total and number suppressed by VEX in the entry | One finding per severity at or above the threshold | None |
+| Vulnerabilities | Components by worst severity; number suppressed by VEX in the entry, whose count is CVEs | One finding per severity at or above the threshold | None |
 | Component approvals | Components in each of the four statuses | For gated statuses: one finding per rejected component, one for each other status | None |
 | Any gate that could not be read | That it could not be read | The error, when the gate can fail the job | None |
 
@@ -37,7 +37,7 @@ A component counts once, under its worst counted severity, as the detail groups 
 | Module | Holds |
 |---|---|
 | `builder.py` | `build_summary(...)` and `add_details(...)`; calls each gate module in gate order |
-| `gates/pending.py`, `policy.py`, `vulnerabilities.py`, `approvals.py` | `gate_summary`, `gate_links` and `build_findings` |
+| `gates/pending.py`, `policy.py`, `vulnerabilities.py`, `approvals.py` | `summarize` and `build_findings` |
 | `gates/common.py` | Links, plurals, check errors and other shared helpers |
 | `inputs.py` | `GateRead` and `GateOptions`, which the handler hands over |
 | `lookups.py` | The only module here that calls Workbench: top matches, and now policy files and dependencies |
@@ -48,7 +48,7 @@ If `add_details` raises, the command warns and annotates with the summary alone.
 
 ### 3. Notes come from summaries
 
-A gate note needs to know whether it fails the job and its risk. A gate fails the job exactly when its entry has `passed: false`, so that is already there. Risk is set by each gate's module and kept off the JSON, because only GitLab's summary severity uses it. Policy keeps one note per source.
+A gate note needs to know whether it fails the job and its risk. A gate fails the job exactly when its entry has `passed: false`, so that is already there. Risk is set by each gate's module. Policy keeps one note per source, from the entry's `parts`.
 
 `notes.py` then reads no findings. Which gates get a note:
 
@@ -56,10 +56,10 @@ A gate note needs to know whether it fails the job and its risk. A gate fails th
 |---|---|
 | Fails the job, for any reason, including an unsupported Workbench version | Yes |
 | Could not be read | Yes |
-| Found something to act on | Yes |
+| Found something to act on (its `action` is not empty) | Yes |
 | Nothing found, or every component approved | No |
 
-Note ids do not change, so GitLab keeps tracking its existing summary entries.
+Note ids do not change, so GitLab keeps tracking its existing summary entries. The one exception is a policy total that Workbench does not split, which now has the gate's id.
 
 ### 4. Policy details
 
@@ -90,7 +90,7 @@ Every detail fails the job, so mapping blocking to the top level would make them
 
 ### 7. JSON contract
 
-`schema_version` stays `"1"`, because no release has written this file. Gate entries gain `action` and `breakdown`, a map of label to number: policy by source, vulnerabilities as components by severity, approvals by status. The vulnerabilities entry also gains `cves` and `suppressed_by_vex`. Findings gain `action`. `blocking` stays on findings, always true, so annotators outside this repository keep working. The `vulnerability/vex-suppressed` finding goes away; the gate entry has the number.
+`schema_version` stays `"1"`, because no release has written this file. Gate entries gain `action`, `risk`, `parts` (policy: one per source) and `breakdown`, a map of label to number: policy by source, vulnerabilities as components by severity, approvals by status. The vulnerabilities entry also gains `suppressed_by_vex`; its `count` is already the counted CVEs. Risk and parts are in the JSON so that an annotator outside this repository can show the same notes. Findings gain `action`. `blocking` stays on findings, always true, so annotators outside this repository keep working. The `vulnerability/vex-suppressed` finding goes away; the gate entry has the number.
 
 ### 8. Messages
 

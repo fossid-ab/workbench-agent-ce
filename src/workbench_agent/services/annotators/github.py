@@ -27,12 +27,13 @@ from workbench_agent.services.annotators.base import (
     AnnotationOutcome,
     Annotator,
 )
-from workbench_agent.services.annotators.notes import Note, gate_notes, link_lines
+from workbench_agent.services.annotators.notes import Note, gate_notes, plain_text
 from workbench_agent.services.gate_results.model import (
     GATE_LABELS,
     STATUS_FAILED,
     STATUS_OK,
     Finding,
+    GateEntry,
     GateResults,
 )
 from workbench_agent.services.json_output import write_json
@@ -52,19 +53,14 @@ def escape_property(value: str) -> str:
 
 
 def level(note: Note) -> str:
-    """``error`` when the note's findings fail the job, else ``warning``."""
+    """``error`` when the note's gate fails the job, else ``warning``."""
     return "error" if note.blocking else "warning"
-
-
-def message(note: Note) -> str:
-    """A note's annotation text: what was found, then each Workbench page to act on it."""
-    return "\n".join([note.summary, *link_lines(note.links)])
 
 
 def command(note: Note) -> str:
     """The workflow command for one note."""
     title = escape_property(f"FossID: {note.title}")
-    return f"::{level(note)} title={title}::{escape_data(message(note))}"
+    return f"::{level(note)} title={title}::{escape_data(plain_text(note))}"
 
 
 def commands(results: GateResults) -> List[str]:
@@ -84,6 +80,16 @@ def _location(finding: Finding) -> str:
     if location.end_line and location.end_line != location.begin_line:
         lines += f"–{location.end_line}"
     return f"`{_cell(location.path)}` line {lines}"
+
+
+def _found(entry: GateEntry) -> str:
+    """What a gate found, for the gates table; with its CVE counts for vulnerabilities."""
+    found = _cell(entry.summary) if entry.summary else str(entry.count)
+    if entry.breakdown and entry.suppressed_by_vex is not None:
+        found += f"<br>CVEs: {entry.count:,}"
+    if entry.suppressed_by_vex:
+        found += f"<br>Suppressed by VEX: {entry.suppressed_by_vex:,}"
+    return found
 
 
 def _finding_row(finding: Finding) -> str:
@@ -117,11 +123,9 @@ def step_summary(results: GateResults) -> str:
         else:
             outcome = "⚠️ Not read" if entry.status == STATUS_FAILED else "Not supported"
         enabled = "Yes" if entry.enabled else "No"
-        found = _cell(entry.summary) if entry.summary else str(entry.count)
         review = "<br>".join(f"[{_cell(link.label or 'Open')}]({link.url})" for link in entry.links)
-        lines.append(
-            f"| {GATE_LABELS.get(gate, gate)} | {outcome} | {found} | {enabled} | {review} |"
-        )
+        label = GATE_LABELS.get(gate, gate)
+        lines.append(f"| {label} | {outcome} | {_found(entry)} | {enabled} | {review} |")
     findings = results.findings
     lines += ["", f"### Findings ({len(findings)})", ""]
     if not findings:
@@ -182,6 +186,5 @@ __all__ = [
     "escape_data",
     "escape_property",
     "level",
-    "message",
     "step_summary",
 ]

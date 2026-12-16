@@ -1,9 +1,9 @@
 ===== github summary: console =====
-::error title=FossID%3A Pending files gate failed::3 files are pending identification.
-::error title=FossID%3A Identified files with policy warnings::1 identified file has policy warnings.
-::error title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings.
-::error title=FossID%3A Vulnerabilities gate failed::4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.
-::error title=FossID%3A Component approvals gate failed::3 components are not approved: 1 rejected, 1 pending, 1 not requested.
+::error title=FossID%3A Pending files gate failed::3 files have matches to review. Review them in Workbench.
+::error title=FossID%3A Identified files with policy warnings::1 file has policy warnings. Review it in Workbench.
+::error title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings. Review them in Workbench.
+::error title=FossID%3A Vulnerabilities gate failed::3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.
+::error title=FossID%3A Component approvals gate failed::4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.
 
 Annotations (github): 5 annotations, written to <folder>/github-summary.md
 
@@ -14,10 +14,10 @@ Annotations (github): 5 annotations, written to <folder>/github-summary.md
 
 | Gate | Result | Found | Fails the job | Workbench |
 |---|---|---|---|---|
-| Pending files | ❌ Failed | 3 files are pending identification. | Yes |  |
-| Policy warnings | ❌ Failed | This scan has 3 policy warnings: 1 in identified files, 2 in dependencies. | Yes |  |
-| Vulnerabilities | ❌ Failed | 4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX. | Yes |  |
-| Component approvals | ❌ Failed | 3 components are not approved: 1 rejected, 1 pending, 1 not requested. | Yes |  |
+| Pending files | ❌ Failed | 3 files have matches to review. | Yes |  |
+| Policy warnings | ❌ Failed | 1 file and 2 dependencies have policy warnings. | Yes |  |
+| Vulnerabilities | ❌ Failed | 3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored.<br>CVEs: 4<br>Suppressed by VEX: 2 | Yes |  |
+| Component approvals | ❌ Failed | 4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. | Yes |  |
 
 ### Findings (12)
 
@@ -37,11 +37,11 @@ Annotations (github): 5 annotations, written to <folder>/github-summary.md
 | No | info | **Vulnerabilities suppressed by VEX**<br>1 Low CVE is suppressed by VEX. | Whole scan |  |
 
 ===== github detailed: console =====
-::error title=FossID%3A Pending files gate failed::3 files are pending identification.
-::error title=FossID%3A Identified files with policy warnings::1 identified file has policy warnings.
-::error title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings.
-::error title=FossID%3A Vulnerabilities gate failed::4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.
-::error title=FossID%3A Component approvals gate failed::3 components are not approved: 1 rejected, 1 pending, 1 not requested.
+::error title=FossID%3A Pending files gate failed::3 files have matches to review. Review them in Workbench.
+::error title=FossID%3A Identified files with policy warnings::1 file has policy warnings. Review it in Workbench.
+::error title=FossID%3A Dependencies with policy warnings::2 dependencies have policy warnings. Review them in Workbench.
+::error title=FossID%3A Vulnerabilities gate failed::3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.
+::error title=FossID%3A Component approvals gate failed::4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.
 
 Annotations (github): 5 annotations, written to <folder>/github-detailed; 3 findings with a file in the SARIF
 
@@ -211,9 +211,9 @@ Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-pending_files",
-    "description": "3 files are pending identification.",
+    "description": "3 files have matches to review. Review them in Workbench.",
     "content": {
-      "body": "3 files are pending identification."
+      "body": "3 files have matches to review. Review them in Workbench."
     },
     "categories": [
       "Compatibility"
@@ -230,9 +230,9 @@ Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-policy_warnings",
-    "description": "1 identified file has policy warnings.",
+    "description": "1 file has policy warnings. Review it in Workbench.",
     "content": {
-      "body": "1 identified file has policy warnings."
+      "body": "1 file has policy warnings. Review it in Workbench."
     },
     "categories": [
       "Compatibility"
@@ -249,9 +249,9 @@ Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-policy_warnings",
-    "description": "2 dependencies have policy warnings.",
+    "description": "2 dependencies have policy warnings. Review them in Workbench.",
     "content": {
-      "body": "2 dependencies have policy warnings."
+      "body": "2 dependencies have policy warnings. Review them in Workbench."
     },
     "categories": [
       "Compatibility"
@@ -268,9 +268,9 @@ Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-vulnerabilities",
-    "description": "4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.",
+    "description": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench.",
     "content": {
-      "body": "4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX."
+      "body": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored. Review them in Workbench."
     },
     "categories": [
       "Security"
@@ -287,9 +287,9 @@ Annotations (gitlab): 5 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-component_approvals",
-    "description": "3 components are not approved: 1 rejected, 1 pending, 1 not requested.",
+    "description": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench.",
     "content": {
-      "body": "3 components are not approved: 1 rejected, 1 pending, 1 not requested."
+      "body": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved. Review them in Workbench."
     },
     "categories": [
       "Compatibility"
@@ -574,36 +574,85 @@ Annotations (json): 12 annotations, written to <folder>/json-summary
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 files are pending identification.",
+      "summary": "3 files have matches to review.",
+      "action": "Review them in Workbench.",
+      "risk": "low",
+      "breakdown": {},
+      "parts": [],
       "links": [],
-      "top_matches_looked_up": 3
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
     },
     "policy_warnings": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "This scan has 3 policy warnings: 1 in identified files, 2 in dependencies.",
+      "summary": "1 file and 2 dependencies have policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {
+        "files": 1,
+        "dependencies": 2
+      },
+      "parts": [
+        {
+          "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+          "name": "files",
+          "title": "Identified files with policy warnings",
+          "summary": "1 file has policy warnings.",
+          "action": "Review it in Workbench.",
+          "links": []
+        },
+        {
+          "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+          "name": "dependencies",
+          "title": "Dependencies with policy warnings",
+          "summary": "2 dependencies have policy warnings.",
+          "action": "Review them in Workbench.",
+          "links": []
+        }
+      ],
       "links": [],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     },
     "vulnerabilities": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 4,
-      "summary": "4 counted vulnerabilities: 1 critical, 2 medium, 1 unscored; 2 suppressed by VEX.",
+      "summary": "3 components have vulnerabilities: 1 critical, 1 medium, 1 unscored.",
+      "action": "Review them in Workbench.",
+      "risk": "critical",
+      "breakdown": {
+        "critical": 1,
+        "medium": 1,
+        "unscored": 1
+      },
+      "parts": [],
       "links": [],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 2
     },
     "component_approvals": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 4,
-      "summary": "3 components are not approved: 1 rejected, 1 pending, 1 not requested.",
+      "summary": "4 components: 1 rejected, 1 pending approval, 1 without an approval request, 1 approved.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 1,
+        "pending": 1,
+        "not_requested": 1,
+        "approved": 1
+      },
+      "parts": [],
       "links": [],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     }
   },
   "overall_passed": false,

@@ -58,5 +58,5 @@ def test_only_lookups_can_call_workbench(path):
 def test_every_gate_has_a_module_with_the_same_functions():
     assert set(GATE_MODULES) == set(GATES)
     for module in GATE_MODULES.values():
-        for name in ("build_findings", "gate_summary", "gate_links"):
+        for name in ("summarize", "build_findings"):
             assert callable(getattr(module, name)), f"{module.__name__}.{name}"

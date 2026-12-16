@@ -9,10 +9,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
+    GateSummary,
     as_link,
     component_label,
     page_links,
     plural,
+    review_action,
     with_link,
     workbench_link,
 )
@@ -176,11 +178,14 @@ def build_findings(
     return findings
 
 
-def gate_summary(read: GateRead, findings: List[Finding]) -> str:
-    """``3 files are pending identification.``"""
-    return f"{plural(len(findings), 'file is', 'files are')} pending identification."
-
-
-def gate_links(read: GateRead, workbench_links: Any) -> List[Link]:
-    """The scan's pending list."""
-    return page_links(workbench_links, "pending")
+def summarize(read: GateRead, workbench_links: Any) -> GateSummary:
+    """``3 files have matches to review.``, with the scan's pending list."""
+    links = page_links(workbench_links, "pending")
+    if not read.count:
+        return GateSummary(links=links)
+    return GateSummary(
+        summary=f"{plural(read.count, 'file has', 'files have')} matches to review.",
+        action=review_action(read.count),
+        risk=rules.pending_risk(None),
+        links=links,
+    )

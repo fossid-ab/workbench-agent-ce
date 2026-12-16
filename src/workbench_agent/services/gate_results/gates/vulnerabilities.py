@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
     COMPONENT_MESSAGE_LIMIT,
+    GateSummary,
     component_label,
     count_list,
     name_list,
@@ -22,7 +23,6 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     KIND_VULNERABILITY,
     Finding,
-    Link,
 )
 
 
@@ -187,18 +187,24 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
     return findings
 
 
-def gate_summary(read: GateRead, findings: List[Finding]) -> str:
-    """The counted vulnerabilities by severity, and how many VEX suppressed."""
-    severities = [rules.vuln_severity(r) for r in read.items if isinstance(r, dict)]
-    vex = len(read.suppressed)
-    text = f"{plural(len(severities), 'counted vulnerability', 'counted vulnerabilities')}"
-    if severities:
-        text += f": {count_list({s: severities.count(s) for s in rules.SEVERITIES})}"
-    if vex:
-        text += f"; {vex:,} suppressed by VEX"
-    return text + "."
-
-
-def gate_links(read: GateRead, workbench_links: Any) -> List[Link]:
-    """The scan's security review."""
-    return page_links(workbench_links, "vulnerabilities")
+def summarize(read: GateRead, workbench_links: Any) -> GateSummary:
+    """``5 components have vulnerabilities: 2 critical, 3 high.``, by highest counted severity."""
+    links = page_links(workbench_links, "vulnerabilities")
+    worst: Dict[Tuple[str, str], int] = {}
+    for row in read.items:
+        component, rank = _vuln_component(row), rules.SEVERITIES.index(rules.vuln_severity(row))
+        worst[component] = min(rank, worst.get(component, rank))
+    if not worst:
+        return GateSummary(links=links)
+    ranks = list(worst.values())
+    breakdown = {s: ranks.count(i) for i, s in enumerate(rules.SEVERITIES) if i in ranks}
+    return GateSummary(
+        summary=(
+            f"{plural(len(worst), 'component has', 'components have')} vulnerabilities: "
+            f"{count_list(breakdown)}."
+        ),
+        action="Review them in Workbench.",
+        risk=rules.vulnerability_risk(rules.SEVERITIES[min(ranks)]),
+        breakdown=breakdown,
+        links=links,
+    )

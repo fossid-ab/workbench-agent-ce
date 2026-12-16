@@ -44,9 +44,18 @@ Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approval
 | `enabled` | boolean | Whether the gate's `--fail-on-*` option was given |
 | `passed` | boolean | |
 | `count` | integer | Pending files, policy warnings, counted vulnerabilities (after VEX), or scan components |
-| `summary` | string | One sentence, plain text, on what the gate found, from its own reads, such as `5 files are pending identification.` Names no files or components. Empty when the gate has no findings; a failed read's is the check error's summary. For one annotation per gate (`--annotation-mode summary`) |
+| `summary` | string | One sentence, plain text, on what the gate found, from its own reads, such as `5 files have matches to review.` Names no files or components. Empty when the gate found nothing |
+| `action` | string | The next step, one sentence, plain text, such as `Review them in Workbench.` Empty when there is nothing to do |
+| `risk` | enum | The highest risk of what the gate found, `info` for nothing. Never depends on options |
+| `breakdown` | object | What `summary` counts, only those present: policy warnings by source (`files`, `dependencies`), components by highest counted severity, or components by approval status (`approved` included) |
+| `parts` | array | `policy_warnings` only: one `{id, name, title, summary, action, links}` per source with warnings, for one annotation each. `name` is its key in `breakdown`. Empty when Workbench does not count the sources apart |
 | `links` | array | `{url, label}`: where the gate's findings are handled in Workbench: the pending list; for policy warnings the Identified tab and/or the Dependencies tab, by where the warnings are (license review when Workbench does not say); the security review; project components; the scan for a failed read |
 | `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 unless `--annotation-mode detailed`, since `summary` skips lookups). Files without one have no `top_match` and are rated `low` |
+| `suppressed_by_vex` | integer \| null | `vulnerabilities` only: CVEs that VEX took out of `count` |
+
+For one annotation per gate, as `--annotation-mode summary` makes, show each gate that has `passed`
+false or an `action`: its `summary`, its `action` and its first link, at `risk`, or as failing when
+`passed` is false. If it has `parts`, show those instead.
 
 An empty `findings` list with every gate `ok` is a clean scan. Check `status` before you show "no
 findings": a gate that could not be read is not a clean one.
@@ -57,7 +66,7 @@ findings": a gate that could not be read is not a clean one.
 |---|---|---|
 | `id` | 64 hex characters | Stable fingerprint: SHA-256 of the kind and subject only, never of risk, blocking or message. Use it as the SCM's fingerprint, so a finding is tracked across runs and an option change never makes it look new |
 | `kind` | enum | `pending_identification`, `policy_warning`, `vulnerability`, `component_approval`, `check_error` |
-| `gate` | enum | The key in `gates` it belongs to; a `check_error`'s is the gate that could not be read. Group by it for one annotation per gate |
+| `gate` | enum | The key in `gates` it belongs to; a `check_error`'s is the gate that could not be read |
 | `rule_id` | string | The kind, refined: a key of the top-level `rules` (see below) |
 | `risk` | enum | `critical`, `high`, `medium`, `low`, `info`. From the finding's content, never from options |
 | `blocking` | boolean | Whether it fails its gate under the `--fail-on-*` options given |

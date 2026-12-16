@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from workbench_agent.api.exceptions import ApiError, ProcessTimeoutError
+from workbench_agent.api.exceptions import ApiError, NetworkError, ProcessTimeoutError
 from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.handlers.evaluate_gates import (
     _check_pending_files_gate,
@@ -160,6 +160,39 @@ def test_failed_read_reported_as_check_error(tmp_path):
     errors = [f for f in data["findings"] if f["kind"] == "check_error"]
     assert errors[0]["details"]["gate"] == "policy_warnings"
     assert errors[0]["blocking"] is True
+
+
+@pytest.mark.parametrize("fails", [True, False], ids=["gate fails", "advisory"])
+@pytest.mark.parametrize(
+    "error, reason",
+    [
+        (ApiError("secret detail"), "Workbench returned an error"),
+        (NetworkError("secret detail"), "the connection to Workbench failed"),
+    ],
+)
+def test_failed_reads_give_a_short_reason(tmp_path, error, reason, fails):
+    path = tmp_path / "results.json"
+    client = _client()
+    client.identification.get_pending_files.side_effect = error
+    client.policy.get_policy_warnings.side_effect = error
+    client.vulnerability.list_scan_vulnerabilities.side_effect = error
+    client.approvals.is_supported.return_value = True
+    client.approvals.get_scan_approvals.side_effect = error
+
+    options = dict(
+        fail_on_pending=fails,
+        fail_on_policy=fails,
+        fail_on_vuln_severity="high" if fails else None,
+        fail_on_approval_status=["rejected"] if fails else None,
+    )
+    handle_evaluate_gates(client, _params(str(path), **options))
+
+    text = path.read_text()
+    assert "secret detail" not in text
+    assert [gate["summary"] for gate in json.loads(text)["gates"].values()] == [
+        f"{label} could not be checked: {reason}."
+        for label in ("Pending files", "Policy warnings", "Vulnerabilities", "Component approvals")
+    ]
 
 
 # ------------------------------------------------- gate rows and read errors

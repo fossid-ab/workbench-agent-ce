@@ -160,8 +160,24 @@ class Finding:
 
 
 @dataclass
+class GatePart:
+    """A part of a gate that is annotated on its own: a source of policy warnings."""
+
+    #: Stable across runs, like ``Finding.id``.
+    id: str
+    #: Its key in the gate's ``breakdown``.
+    name: str
+    #: One line, plain text.
+    title: str
+    #: What was found and what to do, as in ``GateEntry``.
+    summary: str
+    action: str
+    links: List[Link] = field(default_factory=list)
+
+
+@dataclass
 class GateEntry:
-    """How one gate went."""
+    """How one gate went, from the gate's own reads, never from its findings."""
 
     #: ``ok``, ``failed`` (read error) or ``not_supported``.
     status: str
@@ -171,10 +187,20 @@ class GateEntry:
     count: int
     #: One plain-text sentence on what the gate found; empty when it found nothing.
     summary: str = ""
+    #: The next step, one plain-text sentence; empty when there is nothing to do.
+    action: str = ""
+    #: The highest risk of what it found: one of ``RISKS``.
+    risk: str = "info"
+    #: What ``summary`` counts, by source, severity or status; only those present.
+    breakdown: Dict[str, int] = field(default_factory=dict)
+    #: Policy warnings gate only: its sources, when Workbench counts them apart.
+    parts: List[GatePart] = field(default_factory=list)
     #: Where the gate's findings are handled in Workbench.
     links: List[Link] = field(default_factory=list)
     #: Pending files gate only: how many files had their top match looked up.
     top_matches_looked_up: Optional[int] = None
+    #: Vulnerabilities gate only: how many CVEs VEX took out of ``count``.
+    suppressed_by_vex: Optional[int] = None
 
 
 @dataclass

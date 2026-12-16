@@ -88,13 +88,18 @@ Annotations (json): 0 annotations, written to <folder>/json-summary
       "passed": true,
       "count": 0,
       "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/pending",
           "label": "Review Pending IDs in Workbench"
         }
       ],
-      "top_matches_looked_up": 3
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
     },
     "policy_warnings": {
       "status": "ok",
@@ -102,13 +107,18 @@ Annotations (json): 0 annotations, written to <folder>/json-summary
       "passed": true,
       "count": 0,
       "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/policy",
           "label": "Review policy warnings in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     },
     "vulnerabilities": {
       "status": "ok",
@@ -116,13 +126,18 @@ Annotations (json): 0 annotations, written to <folder>/json-summary
       "passed": true,
       "count": 0,
       "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/vulnerabilities",
           "label": "Review Vulnerable Components in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
     },
     "component_approvals": {
       "status": "ok",
@@ -130,13 +145,18 @@ Annotations (json): 0 annotations, written to <folder>/json-summary
       "passed": true,
       "count": 0,
       "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/components",
           "label": "Review component approvals in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     }
   },
   "overall_passed": true,

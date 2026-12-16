@@ -1,7 +1,7 @@
 ===== github summary: console =====
-::error title=FossID%3A License policy warnings::This scan has 1,200 policy warnings.%0AReview policy warnings in Workbench: https://wb.example.com/policy
-::error title=FossID%3A Vulnerabilities gate failed::23 counted vulnerabilities: 23 high.%0AReview Vulnerable Components in Workbench: https://wb.example.com/vulnerabilities
-::error title=FossID%3A Component approvals gate failed::23 components are not approved: 23 rejected.%0AReview component approvals in Workbench: https://wb.example.com/components
+::error title=FossID%3A Policy warnings gate failed::This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy
+::error title=FossID%3A Vulnerabilities gate failed::23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities
+::error title=FossID%3A Component approvals gate failed::23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components
 
 Annotations (github): 3 annotations, written to <folder>/github-summary.md
 
@@ -14,8 +14,8 @@ Annotations (github): 3 annotations, written to <folder>/github-summary.md
 |---|---|---|---|---|
 | Pending files | ✅ Passed | 0 | Yes | [Review Pending IDs in Workbench](https://wb.example.com/pending) |
 | Policy warnings | ❌ Failed | This scan has 1,200 policy warnings. | Yes | [Review policy warnings in Workbench](https://wb.example.com/policy) |
-| Vulnerabilities | ❌ Failed | 23 counted vulnerabilities: 23 high. | Yes | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
-| Component approvals | ❌ Failed | 23 components are not approved: 23 rejected. | Yes | [Review component approvals in Workbench](https://wb.example.com/components) |
+| Vulnerabilities | ❌ Failed | 23 components have vulnerabilities: 23 high.<br>CVEs: 23 | Yes | [Review Vulnerable Components in Workbench](https://wb.example.com/vulnerabilities) |
+| Component approvals | ❌ Failed | 23 components are rejected for use in this project. | Yes | [Review component approvals in Workbench](https://wb.example.com/components) |
 
 ### Findings (3)
 
@@ -26,9 +26,9 @@ Annotations (github): 3 annotations, written to <folder>/github-summary.md
 | ❌ Yes | medium | **License policy warnings**<br>This scan has 1,200 policy warnings. | Whole scan | [Review policy warnings in Workbench](https://wb.example.com/policy) |
 
 ===== github detailed: console =====
-::error title=FossID%3A License policy warnings::This scan has 1,200 policy warnings.%0AReview policy warnings in Workbench: https://wb.example.com/policy
-::error title=FossID%3A Vulnerabilities gate failed::23 counted vulnerabilities: 23 high.%0AReview Vulnerable Components in Workbench: https://wb.example.com/vulnerabilities
-::error title=FossID%3A Component approvals gate failed::23 components are not approved: 23 rejected.%0AReview component approvals in Workbench: https://wb.example.com/components
+::error title=FossID%3A Policy warnings gate failed::This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy
+::error title=FossID%3A Vulnerabilities gate failed::23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities
+::error title=FossID%3A Component approvals gate failed::23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components
 
 Annotations (github): 3 annotations, written to <folder>/github-detailed; 0 findings with a file in the SARIF
 
@@ -62,15 +62,15 @@ Annotations (gitlab): 3 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-policy_warnings",
-    "description": "This scan has 1,200 policy warnings. https://wb.example.com/policy",
+    "description": "This scan has 1,200 policy warnings. Review them in Workbench. https://wb.example.com/policy",
     "content": {
-      "body": "This scan has 1,200 policy warnings.\n\nReview policy warnings in Workbench: https://wb.example.com/policy"
+      "body": "This scan has 1,200 policy warnings. [Review them in Workbench](https://wb.example.com/policy)."
     },
     "categories": [
       "Compatibility"
     ],
     "severity": "blocker",
-    "fingerprint": "c51f8d212f5fb984d23b0f1704fc9896eab383e631b3544c6cd0006b7d99d71d",
+    "fingerprint": "9777163d8e80f866c80e2cdf277091f71d66c4b9df6f92de1574537dbbef14c0",
     "location": {
       "path": ".",
       "lines": {
@@ -81,9 +81,9 @@ Annotations (gitlab): 3 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-vulnerabilities",
-    "description": "23 counted vulnerabilities: 23 high. https://wb.example.com/vulnerabilities",
+    "description": "23 components have vulnerabilities: 23 high. Review them in Workbench. https://wb.example.com/vulnerabilities",
     "content": {
-      "body": "23 counted vulnerabilities: 23 high.\n\nReview Vulnerable Components in Workbench: https://wb.example.com/vulnerabilities"
+      "body": "23 components have vulnerabilities: 23 high. [Review them in Workbench](https://wb.example.com/vulnerabilities)."
     },
     "categories": [
       "Security"
@@ -100,9 +100,9 @@ Annotations (gitlab): 3 annotations, written to <folder>/gitlab-summary
   {
     "type": "issue",
     "check_name": "fossid-component_approvals",
-    "description": "23 components are not approved: 23 rejected. https://wb.example.com/components",
+    "description": "23 components are rejected for use in this project. Review them in Workbench. https://wb.example.com/components",
     "content": {
-      "body": "23 components are not approved: 23 rejected.\n\nReview component approvals in Workbench: https://wb.example.com/components"
+      "body": "23 components are rejected for use in this project. [Review them in Workbench](https://wb.example.com/components)."
     },
     "categories": [
       "Compatibility"
@@ -216,13 +216,18 @@ Annotations (json): 3 annotations, written to <folder>/json-summary
       "passed": true,
       "count": 0,
       "summary": "",
+      "action": "",
+      "risk": "info",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/pending",
           "label": "Review Pending IDs in Workbench"
         }
       ],
-      "top_matches_looked_up": 3
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
     },
     "policy_warnings": {
       "status": "ok",
@@ -230,41 +235,60 @@ Annotations (json): 3 annotations, written to <folder>/json-summary
       "passed": false,
       "count": 1200,
       "summary": "This scan has 1,200 policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/policy",
           "label": "Review policy warnings in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     },
     "vulnerabilities": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 23,
-      "summary": "23 counted vulnerabilities: 23 high.",
+      "summary": "23 components have vulnerabilities: 23 high.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "high": 23
+      },
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/vulnerabilities",
           "label": "Review Vulnerable Components in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 0
     },
     "component_approvals": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 23,
-      "summary": "23 components are not approved: 23 rejected.",
+      "summary": "23 components are rejected for use in this project.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 23
+      },
+      "parts": [],
       "links": [
         {
           "url": "https://wb.example.com/components",
           "label": "Review component approvals in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     }
   },
   "overall_passed": false,

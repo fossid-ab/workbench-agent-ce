@@ -10,16 +10,18 @@ from workbench_agent.api.services.component_approval_service import approval_sta
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
     COMPONENT_MESSAGE_LIMIT,
+    GateSummary,
     component_label,
     count_list,
     name_list,
     page_links,
     plural,
+    review_action,
     with_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.lookups import row_text
-from workbench_agent.services.gate_results.model import GATE_APPROVALS, KIND_APPROVAL, Finding, Link
+from workbench_agent.services.gate_results.model import GATE_APPROVALS, KIND_APPROVAL, Finding
 
 #: Approval statuses reported even when not gated; others only when gated.
 REPORTED_APPROVAL_STATUSES = ("rejected", "pending")
@@ -97,14 +99,45 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
     return findings
 
 
-def gate_summary(read: GateRead, findings: List[Finding]) -> str:
-    """How many components are not approved, by status."""
-    statuses = {f.details.get("status", ""): len(f.details.get("components", [])) for f in findings}
-    total = sum(statuses.values())
-    labels = {status.replace("_", " "): n for status, n in statuses.items()}
-    return f"{plural(total, 'component is', 'components are')} not approved: {count_list(labels)}."
+#: How a summary words each status: alone (one, many), and in a list of several.
+#: Any other status goes by its own name, between these and ``approved``.
+STATUS_WORDS = {
+    "rejected": (
+        ("is rejected for use in this project", "are rejected for use in this project"),
+        "rejected",
+    ),
+    "pending": (("is pending approval", "are pending approval"), "pending approval"),
+    "not_requested": (
+        ("has no approval request", "have no approval request"),
+        "without an approval request",
+    ),
+}
 
 
-def gate_links(read: GateRead, workbench_links: Any) -> List[Link]:
-    """The project's components."""
-    return page_links(workbench_links, "project_components")
+def summarize(read: GateRead, workbench_links: Any) -> GateSummary:
+    """How many components have each approval status, the approved ones included."""
+    links = page_links(workbench_links, "project_components")
+    found = [approval_status(row) for row in read.items]
+    if not found:
+        return GateSummary(links=links)
+    others = sorted(set(found) - set(STATUS_WORDS) - {"approved"})
+    counts = {s: found.count(s) for s in (*STATUS_WORDS, *others, "approved") if s in found}
+    waiting = len(found) - counts.get("approved", 0)
+    if len(counts) == 1:
+        (status,) = counts
+        name = status.replace("_", " ")
+        one, many = STATUS_WORDS.get(status, ((f"is {name}", f"are {name}"), ""))[0]
+        summary = f"{plural(len(found), f'component {one}', f'components {many}')}."
+    else:
+        labels = {
+            STATUS_WORDS[s][1] if s in STATUS_WORDS else s.replace("_", " "): n
+            for s, n in counts.items()
+        }
+        summary = f"{plural(len(found), 'component', 'components')}: {count_list(labels)}."
+    return GateSummary(
+        summary=summary,
+        action=review_action(waiting) if waiting else "",
+        risk=rules.approval_risk(next(iter(counts))) if waiting else "info",
+        breakdown=counts,
+        links=links,
+    )

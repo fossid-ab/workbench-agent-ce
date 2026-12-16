@@ -83,6 +83,8 @@ class GateCheck:
     unsupported: bool = False
     #: The check failed with an API or network error.
     errored: bool = False
+    #: Why the check failed, in a few words, for annotations.
+    error: str = ""
     #: What the gate read, for the gate results output: pending paths, counted
     #: vulnerability rows, or the scan's component approval rows.
     items: List[Any] = field(default_factory=list)
@@ -107,6 +109,13 @@ class GateChecks:
             and self.vulnerabilities.passed
             and self.approvals.passed
         )
+
+
+def _read_error(error: Exception) -> str:
+    """Why a gate's read failed, for annotations: the job log has the full error."""
+    if isinstance(error, NetworkError):
+        return "the connection to Workbench failed"
+    return "Workbench returned an error"
 
 
 def _extract_policy_count(policy_data: Any) -> int:
@@ -217,12 +226,14 @@ def _check_pending_files_gate(
     pending_files = {}
     count = 0
     errored = False
+    error = ""
 
     try:
         pending_files = client.identification.get_pending_files(scan_code)
         count = len(pending_files)
     except (ApiError, NetworkError) as e:
         errored = True
+        error = _read_error(e)
         print(f"\n⚠️ Warning: Failed to check for pending files: {e}")
         logger.warning(f"Error checking pending files for scan '{scan_code}': {e}")
 
@@ -234,6 +245,7 @@ def _check_pending_files_gate(
                     "❌ Gate Failed: Unable to verify pending files " "status due to API error"
                 ),
                 errored=True,
+                error=_read_error(e),
             )
 
     # Determine gate result
@@ -257,7 +269,9 @@ def _check_pending_files_gate(
             )
     else:
         print("\n✅ No pending files found - all files have been identified.")
-        return GateCheck(passed=True, count=0, message="No pending files found", errored=errored)
+        return GateCheck(
+            passed=True, count=0, message="No pending files found", errored=errored, error=error
+        )
 
 
 def _check_policy_warnings_gate(
@@ -314,9 +328,16 @@ def _check_policy_warnings_gate(
                     "❌ Gate Failed: Unable to verify policy warnings " "status due to API error"
                 ),
                 errored=True,
+                error=_read_error(e),
             )
         else:
-            return GateCheck(passed=True, count=0, message="Policy check failed", errored=True)
+            return GateCheck(
+                passed=True,
+                count=0,
+                message="Policy check failed",
+                errored=True,
+                error=_read_error(e),
+            )
 
 
 def _count_by_severity(vulnerabilities: List[Dict[str, Any]]) -> Dict[str, int]:
@@ -358,8 +379,15 @@ def _check_vulnerabilities_gate(
                 count=0,
                 message="❌ Gate Failed: Unable to verify vulnerabilities status due to API error",
                 errored=True,
+                error=_read_error(e),
             )
-        return GateCheck(passed=True, count=0, message="Vulnerability check failed", errored=True)
+        return GateCheck(
+            passed=True,
+            count=0,
+            message="Vulnerability check failed",
+            errored=True,
+            error=_read_error(e),
+        )
 
     suppressed_rows: List[Dict[str, Any]] = []
     if not getattr(params, "ignore_vex", False):
@@ -512,9 +540,14 @@ def _check_approvals_gate(
                 count=0,
                 message="❌ Gate Failed: Unable to verify component approvals due to API error",
                 errored=True,
+                error=_read_error(e),
             )
         return GateCheck(
-            passed=True, count=0, message="Component approvals check failed", errored=True
+            passed=True,
+            count=0,
+            message="Component approvals check failed",
+            errored=True,
+            error=_read_error(e),
         )
 
     if scan_approvals.missing_ids:
@@ -642,7 +675,7 @@ def _gate_read(result: GateCheck, enabled: bool) -> GateRead:
         items=list(result.items),
         suppressed=list(result.suppressed_items),
         by_source=dict(result.by_source or {}),
-        error=result.message if result.errored else "",
+        error=result.error,
     )
 
 

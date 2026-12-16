@@ -5,14 +5,20 @@ What the gate modules share: Workbench links, wording helpers and read errors.
 """
 
 import logging
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.inputs import GateRead
 from workbench_agent.services.gate_results.model import (
+    GATE_APPROVALS,
     GATE_LABELS,
+    GATE_PENDING,
+    GATE_POLICY,
+    GATE_VULNERABILITIES,
     KIND_CHECK_ERROR,
     Finding,
+    GatePart,
     Link,
 )
 
@@ -24,6 +30,52 @@ COMPONENT_MESSAGE_LIMIT = 20
 
 #: Components named in a grouped finding's plain-text summary.
 SUMMARY_NAME_LIMIT = 3
+
+
+#: The option that makes each gate fail the job.
+GATE_OPTIONS = {
+    GATE_PENDING: "--fail-on-pending",
+    GATE_POLICY: "--fail-on-policy",
+    GATE_VULNERABILITIES: "--fail-on-vuln-severity",
+    GATE_APPROVALS: "--fail-on-approval-status",
+}
+
+
+@dataclass
+class GateSummary:
+    """What a gate found, in words and numbers: the fields of its ``GateEntry``."""
+
+    summary: str = ""
+    action: str = ""
+    risk: str = "info"
+    breakdown: Dict[str, int] = field(default_factory=dict)
+    links: List[Link] = field(default_factory=list)
+    parts: List[GatePart] = field(default_factory=list)
+
+
+def review_action(n: int) -> str:
+    """The next step for ``n`` things that are handled in Workbench."""
+    return f"Review {'it' if n == 1 else 'them'} in Workbench."
+
+
+def failed_summary(gate: str, read: GateRead, workbench_links: Any) -> GateSummary:
+    """A gate whose read failed."""
+    reason = f": {read.error.rstrip('.')}" if read.error else ""
+    return GateSummary(
+        summary=f"{GATE_LABELS[gate]} could not be checked{reason}.",
+        action="Re-run the job. If it fails again, check Workbench.",
+        risk=rules.CHECK_ERROR_RISK,
+        links=page_links(workbench_links, "scan"),
+    )
+
+
+def unsupported_summary(gate: str, read: GateRead) -> GateSummary:
+    """A gate this Workbench version does not have; there is only something to do if it fails."""
+    return GateSummary(
+        summary=f"This Workbench version cannot check {GATE_LABELS[gate].lower()}.",
+        action="" if read.passed else f"Upgrade Workbench, or remove {GATE_OPTIONS[gate]}.",
+        risk=rules.CHECK_ERROR_RISK,
+    )
 
 
 def as_link(value: Any) -> Optional[Link]:

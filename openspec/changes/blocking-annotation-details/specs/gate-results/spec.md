@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Gate summaries and links
-Every gate entry SHALL have a plain-text `summary` of what it found, a `breakdown` of its counts, and `links` to where its findings are handled in Workbench, built from the gates' own reads and never from findings. They MUST be the same in every mode. The summary MUST name no files or components, MUST be empty when the gate read nothing, and SHALL say so when the gate could not be read or is not supported. It SHALL give: for pending files, how many; for policy warnings, how many identified files and dependencies when Workbench counts them separately, each with its own link; for vulnerabilities, how many components by worst counted severity; for component approvals, how many components in each status, including `approved` and `not_requested`. The vulnerabilities entry SHALL also give how many CVEs were counted and how many VEX suppressed. Its text follows the message requirements below.
+Every gate entry SHALL have a plain-text `summary` of what it found, the `risk` of it, a `breakdown` of its counts, one of its `parts` per source of policy warnings, and `links` to where its findings are handled in Workbench, built from the gates' own reads and never from findings. They MUST be the same in every mode. The summary MUST name no files or components, MUST be empty when the gate read nothing, and SHALL say so when the gate could not be read or is not supported. It SHALL give: for pending files, how many; for policy warnings, how many identified files and dependencies when Workbench counts them separately, each with its own link; for vulnerabilities, how many components by worst counted severity; for component approvals, how many components in each status, including `approved` and `not_requested`. The vulnerabilities entry SHALL also give how many CVEs were counted and how many VEX suppressed. Its text follows the message requirements below.
 
 #### Scenario: Pending files summary
 - **WHEN** two files are pending
@@ -105,7 +105,7 @@ With `--fail-on-policy`, the builder SHALL produce one `policy_warning` finding 
 - **THEN** the command warns and the dependencies are one finding with count 27 and no list
 
 ### Requirement: Message texts
-Every gate entry with something to say and every finding SHALL have a `summary`, saying what was found, and an `action`, saying what to do. Unless stated otherwise, the action is `Review it in Workbench.` or, for several, `Review them in Workbench.`
+Every gate entry with something to say and every finding SHALL have a `summary`, saying what was found, and an `action`, saying what to do. A gate entry's `action` MUST be empty when there is nothing to do. Unless stated otherwise, the action is `Review it in Workbench.` or, for several, `Review them in Workbench.`
 
 #### Scenario: License not known
 - **WHEN** a pending file matches lib 1.0 and no license is known

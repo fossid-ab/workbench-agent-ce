@@ -10,7 +10,11 @@ import pytest
 
 from workbench_agent.api.exceptions import ApiError
 from workbench_agent.services.gate_results import lookups
-from workbench_agent.services.gate_results.builder import build_gate_results
+from workbench_agent.services.gate_results.builder import (
+    add_details,
+    build_gate_results,
+    build_summary,
+)
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
@@ -675,7 +679,7 @@ def test_every_finding_names_its_gate():
     }
 
 
-def test_gate_summaries_and_links():
+def test_gate_summaries_actions_and_links():
     reads = _reads(
         **{
             GATE_PENDING: _read(count=2, items=["a.c", "b.c"]),
@@ -690,14 +694,107 @@ def test_gate_summaries_and_links():
     )
     gates = _build(reads, links=_links()).gates
 
-    assert gates[GATE_PENDING].summary == "2 files are pending identification."
+    assert gates[GATE_PENDING].summary == "2 files have matches to review."
     assert gates[GATE_POLICY].summary == "This scan has 3 policy warnings."
-    assert gates[GATE_VULNERABILITIES].summary == (
-        "3 counted vulnerabilities: 1 critical, 2 high; 1 suppressed by VEX."
-    )
-    assert gates[GATE_APPROVALS].summary.startswith("2 components are not approved: ")
+    assert gates[GATE_VULNERABILITIES].summary == "1 component has vulnerabilities: 1 critical."
+    assert gates[GATE_VULNERABILITIES].count == 3
+    assert gates[GATE_VULNERABILITIES].suppressed_by_vex == 1
+    assert {entry.action for entry in gates.values()} == {"Review them in Workbench."}
     assert [link.url for link in gates[GATE_PENDING].links] == ["https://wb/pending"]
     assert [link.url for link in gates[GATE_APPROVALS].links] == ["https://wb/components"]
+
+
+def _vuln_gate(items, suppressed=()):
+    read = _read(count=len(items), items=items, suppressed=suppressed)
+    return _build(_reads(**{GATE_VULNERABILITIES: read})).gates[GATE_VULNERABILITIES]
+
+
+def test_vulnerability_summary_counts_each_component_once_by_worst_severity():
+    entry = _vuln_gate(
+        [
+            _vuln("CVE-1", "CRITICAL", component="a"),
+            _vuln("CVE-2", "MEDIUM", component="a"),
+            _vuln("CVE-3", "HIGH", component="b"),
+            _vuln("CVE-4", "HIGH", component="b"),
+            _vuln("CVE-5", None, component="c"),
+        ]
+    )
+    assert entry.summary == "3 components have vulnerabilities: 1 critical, 1 high, 1 unscored."
+    assert entry.breakdown == {"critical": 1, "high": 1, "unscored": 1}
+    assert entry.risk == "critical"
+
+
+def test_vulnerability_summary_is_empty_when_vex_suppressed_everything():
+    entry = _vuln_gate([], [_vuln("CVE-1", "HIGH", vex="fixed")])
+    assert (entry.summary, entry.action, entry.breakdown) == ("", "", {})
+    assert entry.suppressed_by_vex == 1
+
+
+@pytest.mark.parametrize(
+    "statuses, summary, action, risk",
+    [
+        (["pending"], "1 component is pending approval.", "Review it in Workbench.", "low"),
+        (["pending"] * 4, "4 components are pending approval.", "Review them in Workbench.", "low"),
+        (
+            ["rejected"],
+            "1 component is rejected for use in this project.",
+            "Review it in Workbench.",
+            "high",
+        ),
+        ([None, None], "2 components have no approval request.", "Review them in Workbench.", "low"),
+        (["approved", "approved"], "2 components are approved.", "", "info"),
+        (["on_hold"], "1 component is on hold.", "Review it in Workbench.", "low"),
+        (
+            ["approved", "on_hold", "not_requested", "pending", "rejected", "approved"],
+            "6 components: 1 rejected, 1 pending approval, 1 without an approval request, "
+            "1 on hold, 2 approved.",
+            "Review them in Workbench.",
+            "high",
+        ),
+        (["approved", "pending"], "2 components: 1 pending approval, 1 approved.",
+         "Review it in Workbench.", "low"),
+    ],
+)  # fmt: skip
+def test_approvals_summary_gives_every_status(statuses, summary, action, risk):
+    rows = [{"name": f"c{i}", "version": "1", "approval_status": s} for i, s in enumerate(statuses)]
+    reads = _reads(**{GATE_APPROVALS: _read(count=len(rows), items=rows)})
+    entry = _build(reads).gates[GATE_APPROVALS]
+    assert (entry.summary, entry.action, entry.risk) == (summary, action, risk)
+    assert sum(entry.breakdown.values()) == len(rows)
+
+
+def test_one_pending_file_is_singular():
+    entry = _build(_reads(**{GATE_PENDING: _read(count=1, items=["a.c"])})).gates[GATE_PENDING]
+    assert entry.summary == "1 file has matches to review."
+    assert entry.action == "Review it in Workbench."
+
+
+@pytest.mark.parametrize("passed", [True, False])
+def test_unsupported_gate_says_what_to_do_only_when_it_fails(passed):
+    read = _read(status="not_supported", enabled=not passed, passed=passed)
+    entry = _build(_reads(**{GATE_APPROVALS: read}), links=_links()).gates[GATE_APPROVALS]
+    assert entry.summary == "This Workbench version cannot check component approvals."
+    assert entry.action == (
+        "" if passed else "Upgrade Workbench, or remove --fail-on-approval-status."
+    )
+
+
+def test_summaries_need_no_findings():
+    """The summary step gives the same entries on its own, and details do not change them."""
+    reads = _reads(
+        **{
+            GATE_PENDING: _read(count=2, items=["a.c", "b.c"]),
+            GATE_VULNERABILITIES: _read(count=1, items=[_vuln("CVE-1", "HIGH")]),
+            GATE_APPROVALS: _read(count=4, items=APPROVAL_ROWS),
+        }
+    )
+    target = Target(name="Proj", code="PROJ")
+    summary = build_summary(reads=reads, project=target, scan=target, overall_passed=True)
+    assert summary.findings == [] and summary.rules == {}
+
+    detailed = add_details(summary, reads=reads, options=GateOptions())
+    assert detailed.findings and detailed.gates == summary.gates
+    assert summary.findings == []
 
 
 def test_gate_without_findings_has_no_summary():
@@ -708,7 +805,8 @@ def test_gate_without_findings_has_no_summary():
 def test_failed_gate_summary_says_why_and_links_the_scan():
     reads = _reads(**{GATE_VULNERABILITIES: _read(status="failed", error="timeout")})
     entry = _build(reads, links=_links()).gates[GATE_VULNERABILITIES]
-    assert entry.summary == "FossID could not read the scan's vulnerabilities: timeout."
+    assert entry.summary == "Vulnerabilities could not be checked: timeout."
+    assert entry.action == "Re-run the job. If it fails again, check Workbench."
     assert [link.url for link in entry.links] == ["https://wb/scan"]
 
 
@@ -725,17 +823,17 @@ def test_without_top_matches_pending_files_are_low_risk():
     [
         (
             {"files": 51, "dependencies": 522},
-            "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies.",
+            "51 files and 522 dependencies have policy warnings.",
             ["https://wb/identified", "https://wb/dependencies"],
         ),
         (
             {"files": 81, "dependencies": 0},
-            "This scan has 81 policy warnings, all in identified files.",
+            "81 files have policy warnings.",
             ["https://wb/identified"],
         ),
         (
             {"files": 0, "dependencies": 522},
-            "This scan has 522 policy warnings, all in dependencies.",
+            "522 dependencies have policy warnings.",
             ["https://wb/dependencies"],
         ),
         ({}, "This scan has 573 policy warnings.", ["https://wb/policy"]),
@@ -749,7 +847,9 @@ def test_policy_gate_split_by_source(by_source, summary, urls):
     findings = [f for f in results.findings if f.gate == GATE_POLICY]
 
     assert entry.summary == summary
+    assert entry.breakdown == {s: n for s, n in by_source.items() if n}
     assert [link.url for link in entry.links] == urls
+    assert {p.id for p in entry.parts} == {f.id for f in findings if f.details["source"] != "all"}
     assert sorted(link.url for f in findings for link in f.links) == sorted(urls)
 
 

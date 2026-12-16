@@ -8,13 +8,21 @@ from typing import Any, Dict, List
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.gates.common import (
+    GateSummary,
     page_links,
     plural,
+    review_action,
     with_link,
     workbench_link,
 )
 from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.model import GATE_POLICY, KIND_POLICY, Finding, Link
+from workbench_agent.services.gate_results.model import (
+    GATE_POLICY,
+    KIND_POLICY,
+    Finding,
+    GatePart,
+    Link,
+)
 
 #: Policy findings by source: rule id, what the count is of (one, many), and the
 #: Workbench tab where they are reviewed, with its label.
@@ -44,7 +52,7 @@ def _source_links(read: GateRead, workbench_links: Any) -> Dict[str, Link]:
     return links
 
 
-def gate_links(read: GateRead, workbench_links: Any) -> List[Link]:
+def _all_links(read: GateRead, workbench_links: Any) -> List[Link]:
     """The tabs of the sources with warnings; the license review when Workbench gives none."""
     links = list(_source_links(read, workbench_links).values())
     return links or page_links(workbench_links, "policy")
@@ -78,7 +86,7 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
         if source == "all":
             rule_id = "policy-warning"
             summary = _scan_total(read)
-            source_links = gate_links(read, workbench_links)
+            source_links = _all_links(read, workbench_links)
         else:
             rule_id, (one, many), _, _ = POLICY_SOURCES[source]
             summary = f"{plural(count, one, many)} policy warnings."
@@ -106,6 +114,46 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
     return findings
 
 
-def gate_summary(read: GateRead, findings: List[Finding]) -> str:
-    """The total, with how many are in identified files and in dependencies."""
-    return _scan_total(read)
+def summarize(read: GateRead, workbench_links: Any) -> GateSummary:
+    """
+    ``6 files and 27 dependencies have policy warnings.``, with a part for each
+    of the two; without Workbench's split, the total.
+    """
+    links = _all_links(read, workbench_links)
+    if read.count <= 0:
+        return GateSummary(links=links)
+    counts = {s: read.by_source[s] for s in POLICY_SOURCES if read.by_source.get(s, 0) > 0}
+    if not counts:
+        return GateSummary(
+            summary=f"This scan has {plural(read.count, 'policy warning', 'policy warnings')}.",
+            action=review_action(read.count),
+            risk=rules.POLICY_RISK,
+            links=links,
+        )
+    source_links = _source_links(read, workbench_links)
+    return GateSummary(
+        summary=_have_warnings(counts),
+        action=review_action(sum(counts.values())),
+        risk=rules.POLICY_RISK,
+        breakdown=counts,
+        links=links,
+        parts=[
+            GatePart(
+                id=rules.fingerprint(KIND_POLICY, source),
+                name=source,
+                title=rules.rule(POLICY_SOURCES[source][0]).name,
+                summary=_have_warnings({source: n}),
+                action=review_action(n),
+                links=[source_links[source]] if source in source_links else [],
+            )
+            for source, n in counts.items()
+        ],
+    )
+
+
+def _have_warnings(counts: Dict[str, int]) -> str:
+    """``6 files and 27 dependencies have policy warnings.``"""
+    nouns = {"files": ("file", "files"), "dependencies": ("dependency", "dependencies")}
+    parts = [plural(n, *nouns[source]) for source, n in counts.items()]
+    verb = "has" if sum(counts.values()) == 1 else "have"
+    return f"{' and '.join(parts)} {verb} policy warnings."

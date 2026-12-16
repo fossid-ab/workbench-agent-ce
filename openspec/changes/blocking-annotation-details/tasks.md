@@ -15,10 +15,10 @@
 
 ## 2. Summaries on their own
 
-- [ ] 2.1 `build_summary` and `gate_summary` per gate, from gate reads only; pass approval counts by status through `GateRead`
-- [ ] 2.2 Security counts components by worst severity; approvals give all four statuses; `breakdown` in the model, schema, reference and example
-- [ ] 2.3 `notes.py` reads gate entries only; a note for every gate that fails the job, with a test for unsupported approvals
-- [ ] 2.4 Test: existing note ids are unchanged
+- [x] 2.1 `build_summary` and `summarize` per gate, from gate reads only
+- [x] 2.2 Security counts components by worst severity; approvals give all four statuses; `breakdown` in the model, schema, reference and example
+- [x] 2.3 `notes.py` reads gate entries only; a note for every gate that fails the job, with a test for unsupported approvals
+- [x] 2.4 Test: existing note ids are unchanged
 
 ## 3. Blocking details
 
@@ -34,8 +34,8 @@
 
 ## 5. Messages
 
-- [ ] 5.1 `action` on gate entries and findings, in the model, schema, reference and example
-- [ ] 5.2 Gate and finding texts from the `gate-results` spec; table-driven tests for each text, singular and plural, and missing license, reason and component
+- [ ] 5.1 `action` on findings (gate entries: done with 2.1), in the model, schema, reference and example
+- [ ] 5.2 Finding texts (gate texts: done with 2.1) from the `gate-results` spec; table-driven tests for each text, singular and plural, and missing license, reason and component
 - [ ] 5.3 One finding per rejected component; other statuses grouped
 - [ ] 5.4 Update the rule names and descriptions in `rules.py` to the same words
 - [ ] 5.5 Test a linked `message.text` in code scanning on a pull request, in the review comment and the check annotation; keep the plain URL if either shows it raw

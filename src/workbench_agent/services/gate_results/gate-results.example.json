@@ -27,21 +27,60 @@
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 files are pending identification.",
+      "summary": "3 files have matches to review.",
+      "action": "Review them in Workbench.",
+      "risk": "low",
+      "breakdown": {},
+      "parts": [],
       "links": [
         {
           "url": "https://workbench.example.com/nui/scans/42/audit/pending",
           "label": "Review Pending IDs in Workbench"
         }
       ],
-      "top_matches_looked_up": 3
+      "top_matches_looked_up": 3,
+      "suppressed_by_vex": null
     },
     "policy_warnings": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "This scan has 3 policy warnings: 1 in identified files, 2 in dependencies.",
+      "summary": "1 file and 2 dependencies have policy warnings.",
+      "action": "Review them in Workbench.",
+      "risk": "medium",
+      "breakdown": {
+        "files": 1,
+        "dependencies": 2
+      },
+      "parts": [
+        {
+          "id": "f574f16d00315e8fac4249eb940e8b4bf8005a0aa562663097789aaf5737c49b",
+          "name": "files",
+          "title": "Identified files with policy warnings",
+          "summary": "1 file has policy warnings.",
+          "action": "Review it in Workbench.",
+          "links": [
+            {
+              "url": "https://workbench.example.com/nui/scans/42/audit/identified",
+              "label": "Review policy warnings in identified files"
+            }
+          ]
+        },
+        {
+          "id": "bee88e52daa87feae0348b6f320bb49ee084c99809f6281869eb65c1a538fbd5",
+          "name": "dependencies",
+          "title": "Dependencies with policy warnings",
+          "summary": "2 dependencies have policy warnings.",
+          "action": "Review them in Workbench.",
+          "links": [
+            {
+              "url": "https://workbench.example.com/nui/scans/42/audit/dependencies",
+              "label": "Review policy warnings in dependencies"
+            }
+          ]
+        }
+      ],
       "links": [
         {
           "url": "https://workbench.example.com/nui/scans/42/audit/identified",
@@ -52,35 +91,53 @@
           "label": "Review policy warnings in dependencies"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     },
     "vulnerabilities": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 counted vulnerabilities: 1 critical, 1 medium, 1 unscored; 2 suppressed by VEX.",
+      "summary": "2 components have vulnerabilities: 1 critical, 1 unscored.",
+      "action": "Review them in Workbench.",
+      "risk": "critical",
+      "breakdown": {
+        "critical": 1,
+        "unscored": 1
+      },
+      "parts": [],
       "links": [
         {
           "url": "https://workbench.example.com/nui/scans/42/risk-review/security-review",
           "label": "Review Vulnerable Components in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": 2
     },
     "component_approvals": {
       "status": "ok",
       "enabled": true,
       "passed": false,
       "count": 3,
-      "summary": "3 components are not approved: 1 rejected, 1 pending, 1 not requested.",
+      "summary": "3 components: 1 rejected, 1 pending approval, 1 without an approval request.",
+      "action": "Review them in Workbench.",
+      "risk": "high",
+      "breakdown": {
+        "rejected": 1,
+        "pending": 1,
+        "not_requested": 1
+      },
+      "parts": [],
       "links": [
         {
           "url": "https://workbench.example.com/nui/project/7/components",
           "label": "Review component approvals in Workbench"
         }
       ],
-      "top_matches_looked_up": null
+      "top_matches_looked_up": null,
+      "suppressed_by_vex": null
     }
   },
   "overall_passed": false,

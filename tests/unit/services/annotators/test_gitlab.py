@@ -20,6 +20,7 @@ from workbench_agent.services.gate_results.model import (
     Component,
     Finding,
     GateEntry,
+    GatePart,
     GateResults,
     License,
     Link,
@@ -50,7 +51,13 @@ def _example():
         raw["links"] = _links(raw["links"])
         findings.append(Finding(**raw))
     gates = {
-        name: GateEntry(**dict(entry, links=_links(entry["links"])))
+        name: GateEntry(
+            **dict(
+                entry,
+                links=_links(entry["links"]),
+                parts=[GatePart(**dict(p, links=_links(p["links"]))) for p in entry["parts"]],
+            )
+        )
         for name, entry in data["gates"].items()
     }
     return GateResults(
@@ -271,13 +278,12 @@ def test_summary_entry_text():
     entry = gitlab.note_entry(note)
 
     assert entry["description"] == (
-        "3 files are pending identification. "
+        "3 files have matches to review. Review them in Workbench. "
         "https://workbench.example.com/nui/scans/42/audit/pending"
     )
     assert entry["content"]["body"] == (
-        "3 files are pending identification.\n\n"
-        "Review Pending IDs in Workbench: "
-        "https://workbench.example.com/nui/scans/42/audit/pending"
+        "3 files have matches to review. [Review them in Workbench]"
+        "(https://workbench.example.com/nui/scans/42/audit/pending)."
     )
     assert entry["categories"] == ["Compatibility"]
 
@@ -340,7 +346,10 @@ def test_text_is_utf8_without_escapes(tmp_path):
 
 def test_unreadable_vulnerabilities_are_security_in_both_modes():
     error = _finding(kind="check_error", gate="vulnerabilities", location=None)
-    results = _results([error])
+    gate = GateEntry(
+        status="failed", enabled=True, passed=False, count=0, summary="Could not be checked."
+    )
+    results = _results([error], gates={"vulnerabilities": gate})
     for mode in ("summary", "detailed"):
         (entry,) = gitlab.report(results, mode)
         assert entry["categories"] == ["Security"]

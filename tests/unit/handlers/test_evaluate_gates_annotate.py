@@ -48,7 +48,7 @@ def test_bare_flag_in_github_actions_annotates(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert passed is False
     assert (
-        "::error title=FossID%3A Pending files gate failed::1 file is pending identification."
+        "::error title=FossID%3A Pending files gate failed::1 file has matches to review. Review it"
         in out
     )
     assert "Annotations (github): 1 annotation, written to " in out
@@ -209,7 +209,7 @@ def test_policy_counter_split_reaches_the_gate_results(tmp_path, monkeypatch, no
     handle_evaluate_gates(client, _annotate_params("json"))
     gate = json.loads((tmp_path / "fossid-gate-results.json").read_text())["gates"]
     assert gate["policy_warnings"]["summary"] == (
-        "This scan has 573 policy warnings: 51 in identified files, 522 in dependencies."
+        "51 files and 522 dependencies have policy warnings."
     )
 
 
@@ -263,7 +263,7 @@ def test_bare_flag_in_gitlab_ci_writes_code_quality(tmp_path, monkeypatch, no_ci
     assert entry["check_name"] == "fossid-pending_files"
     assert entry["severity"] == "blocker"
     assert entry["location"] == {"path": ".", "lines": {"begin": 1}}
-    assert entry["description"].startswith("1 file is pending identification.")
+    assert entry["description"].startswith("1 file has matches to review.")
     assert not (tmp_path / "fossid-gate-results.json").exists()
     client.identification.get_matches.assert_not_called()
     assert "Annotations (gitlab): 1 annotation, written to fossid-code-quality.json" in (

@@ -150,8 +150,13 @@
         "passed",
         "count",
         "summary",
+        "action",
+        "risk",
+        "breakdown",
+        "parts",
         "links",
-        "top_matches_looked_up"
+        "top_matches_looked_up",
+        "suppressed_by_vex"
       ],
       "additionalProperties": false,
       "properties": {
@@ -176,8 +181,31 @@
           "minimum": 0
         },
         "summary": {
-          "description": "One sentence, plain text, on what the gate found, from its own reads; empty when it has no findings. For one annotation per gate (--annotation-mode summary).",
+          "description": "One sentence, plain text, on what the gate found, from its own reads; empty when it found nothing. For one annotation per gate (--annotation-mode summary).",
           "type": "string"
+        },
+        "action": {
+          "description": "The next step, one sentence, plain text; empty when there is nothing to do, and then the gate needs no annotation.",
+          "type": "string"
+        },
+        "risk": {
+          "description": "The highest risk of what the gate found; info when it found nothing. Never depends on options.",
+          "$ref": "#/$defs/risk"
+        },
+        "breakdown": {
+          "description": "What summary counts, only those present: policy warnings by source (files, dependencies), components by highest counted severity, or components by approval status.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "parts": {
+          "description": "policy_warnings only: one per source with warnings, each with its own annotation. Empty for the other gates and when Workbench does not count the sources apart.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gatePart"
+          }
         },
         "links": {
           "description": "Where the gate's findings are handled in Workbench (for a failed read: the scan).",
@@ -193,6 +221,53 @@
             "null"
           ],
           "minimum": 0
+        },
+        "suppressed_by_vex": {
+          "description": "vulnerabilities only: how many CVEs VEX took out of count. Null for the other gates and when the gate could not be read.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "gatePart": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "title",
+        "summary",
+        "action",
+        "links"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable fingerprint, as a finding's id.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "description": "Its key in breakdown.",
+          "type": "string"
+        },
+        "title": {
+          "description": "One line, plain text.",
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
         }
       }
     },
