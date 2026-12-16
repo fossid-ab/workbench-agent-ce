@@ -1,0 +1,46 @@
+# Tasks
+
+## 0. Before starting
+
+- [ ] 0.1 PR #58 merged; rebase this branch on `main`
+- [ ] 0.2 `github-annotations` and `gitlab-annotations` archived, so their requirements are in `openspec/specs/`
+- [ ] 0.3 Open questions in design.md settled
+- [ ] 0.4 Update `annotation-diff-mode`: it assumes the JSON and step summary hold every finding
+
+## 1. Split the builder, same output
+
+- [ ] 1.1 Save every target's output in both modes, for the example, unreadable gates and a clean scan, as a comparison test
+- [ ] 1.2 Move each gate's code to `gate_results/gates/`, with `common.py` for shared helpers; 1.1 passes unchanged
+- [ ] 1.3 Extend `test_boundaries.py`: only `lookups.py` calls Workbench, and gate modules do not import each other
+
+## 2. Summaries on their own
+
+- [ ] 2.1 `build_summary` and `summarize` per gate, from gate reads only; pass approval counts by status through `GateRead`
+- [ ] 2.2 Security counts components by worst severity; approvals give all four statuses; `breakdown` in the model, schema, reference and example
+- [ ] 2.3 `notes.py` reads gate entries only; a note for every gate that fails the job, with a test for unsupported approvals
+- [ ] 2.4 Test: existing note ids are unchanged
+
+## 3. Blocking details
+
+- [ ] 3.1 `add_details`: only blocking findings, only in `detailed` mode; no lookups for a gate that does not fail
+- [ ] 3.2 An error in `add_details` warns and keeps the summary annotations; test with a malformed row
+- [ ] 3.3 Notice when `detailed` is used and no `--fail-on-*` option is given
+
+## 4. Policy details
+
+- [ ] 4.1 `get_files_under_policy_rule` in the scans client and `PolicyService`, with its long-timeout entry, schema notes, unit tests and a live test
+- [ ] 4.2 Policy files and dependencies in `lookups.py`, checked against the gate's counts, with the fallback
+- [ ] 4.3 Findings per file and for dependencies, listing the rules; tests for a file under two rules, a mismatch and a failed call
+
+## 5. Annotators
+
+- [ ] 5.1 GitHub: gate table always, findings table in `detailed`
+- [ ] 5.2 GitLab: notes plus findings in `detailed`; details graded by risk. Agree with JT first
+- [ ] 5.3 Handler tests for each target and mode
+
+## 6. Validation and docs
+
+- [ ] 6.1 Linters, unit, integration and API tests, `npx openspec validate blocking-annotation-details --type change --strict`
+- [ ] 6.2 Live: a scan with pending files, policy warnings in files and dependencies, and vulnerabilities
+- [ ] 6.3 A GitHub pull request and a GitLab merge request in `detailed` mode
+- [ ] 6.4 Wiki: what each mode shows, and to use the same `--fail-on-*` options on the default branch
