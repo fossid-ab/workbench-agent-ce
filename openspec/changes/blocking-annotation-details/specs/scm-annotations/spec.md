@@ -32,14 +32,14 @@ When `GITHUB_STEP_SUMMARY` is set, the GitHub annotator SHALL append to that fil
 - **THEN** the step summary also lists the severity groups that fail it
 
 ### Requirement: GitHub SARIF
-In `detailed` mode, the GitHub annotator SHALL also write SARIF 2.1.0 to `--annotation-file-path`, default `fossid-gate-results.sarif`: one result per finding with a location, with its rule, level `error`, risk as a property, file relative to `%SRCROOT%`, lines, and the finding's `id` as a partial fingerprint. Whole-scan findings MUST NOT be written to it.
+In `detailed` mode, the GitHub annotator SHALL also write SARIF 2.1.0 to `--annotation-file-path`, default `fossid-gate-results.sarif`: one result per finding with a location, with its rule, level `error`, risk as a property, file relative to `%SRCROOT%`, lines, and the finding's `id` as a partial fingerprint. Whole-scan findings MUST NOT be written to it. It SHALL hold at most 25,000 results, GitHub's limit for a run, highest risk first, and the command SHALL print how many were left out.
 
 #### Scenario: Detailed run
 - **WHEN** `--annotate github --annotation-mode detailed` is given with a pending snippet and a vulnerability group that both fail the job
 - **THEN** the SARIF has one result, for the snippet's file and lines, and both gates get a workflow command
 
 ### Requirement: GitLab detailed report
-In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotation-file-path`, defaulting to `fossid-code-quality.json`: the entries of `summary` mode, then one entry per finding with `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. A finding whose `id` is a note's id MUST NOT get a second entry. With no notes and no findings it MUST be an empty array.
+In `detailed` mode the GitLab annotator SHALL write a CodeClimate JSON array to `--annotation-file-path`, defaulting to `fossid-code-quality.json`: the entries of `summary` mode, then one entry per finding with `check_name` `fossid-<kind>`, `fingerprint` equal to the finding `id`, the message as `content.body`, and the finding's location with its begin line and, when known, its end line, using path `.` and line 1 for a null location. A finding whose `summary` is a note's summary MUST NOT get a second entry. With no notes and no findings it MUST be an empty array.
 
 #### Scenario: Advisory and failing gates
 - **WHEN** two files are pending with `--fail-on-pending`, and dependencies have policy warnings without `--fail-on-policy`

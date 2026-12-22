@@ -125,7 +125,7 @@ def bullets(entries: List[str]) -> List[str]:
     shown = entries[:COMPONENT_MESSAGE_LIMIT]
     rest = len(entries) - len(shown)
     return ["\n".join(f"- {entry}" for entry in shown)] + (
-        [f"... and {rest} more."] if rest else []
+        [f"... and {rest:,} more."] if rest else []
     )
 
 
@@ -137,9 +137,13 @@ def component_label(name: str, version: str) -> str:
 
 def name_list(components: List[Dict[str, Any]]) -> str:
     """``a 1.0 and b 2.0``, or ``a 1.0, b 2.0, c 3.0 and 4 more``."""
-    names = [component_label(c["name"], c["version"]) for c in components]
-    rest = len(names) - SUMMARY_NAME_LIMIT
-    return and_list(names[:SUMMARY_NAME_LIMIT] + [f"{rest} more"] if rest > 0 else names)
+    return short_list([component_label(c["name"], c["version"]) for c in components])
+
+
+def short_list(items: List[str]) -> str:
+    """The first ``SUMMARY_NAME_LIMIT`` items, and how many are left."""
+    rest = len(items) - SUMMARY_NAME_LIMIT
+    return and_list(items[:SUMMARY_NAME_LIMIT] + [f"{rest:,} more"] if rest > 0 else items)
 
 
 def and_list(items: List[str]) -> str:

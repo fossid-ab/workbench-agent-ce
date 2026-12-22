@@ -6,6 +6,7 @@ import pytest
 
 from workbench_agent.api.exceptions import ApiError, NetworkError
 from workbench_agent.api.services.dependency_service import DependencyService
+from workbench_agent.api.services.identification_service import IdentificationService
 from workbench_agent.api.services.links_service import WorkbenchLinks
 from workbench_agent.api.services.policy_service import PolicyService
 from workbench_agent.services.gate_results import GateOptions, GateRead
@@ -48,11 +49,15 @@ def _dependency(component_id, name, license_id, category, identifier="X", versio
     }
 
 
-def _client(file_rules=(), files=None, dependency_rules=(), dependencies=()):
+def _client(file_rules=(), files=None, dependency_rules=(), dependencies=(), licenses=None):
     """Specced services, so that a call the agent does not have fails the test."""
     client = MagicMock()
     client.policy = MagicMock(spec=PolicyService)
     client.dependencies = MagicMock(spec=DependencyService)
+    client.identification = MagicMock(spec=IdentificationService)
+    client.identification.get_identification.side_effect = lambda _, path: (licenses or {}).get(
+        path, {"component_identification": {}, "licenses": []}
+    )
     client.policy.get_scan_identification_policy_warnings_info.return_value = {
         "policy_warnings_list": list(file_rules)
     }
@@ -137,6 +142,70 @@ def test_nothing_is_read_without_a_split():
     assert client.policy.mock_calls == client.dependencies.mock_calls == []
 
 
+def _license(license_id, identifier, category):
+    return {
+        "license_id": license_id,
+        "license_spdx_identifier": identifier,
+        "license_category": category,
+    }
+
+
+GPL3 = _license(519, "GPL-3.0-only", "STRONG_COPYLEFT")
+GPL2 = _license(50, "GPL-2.0-only", "STRONG_COPYLEFT")
+MIT = _license(7, "MIT", "PERMISSIVE")
+
+
+@pytest.mark.parametrize(
+    "identification, names",
+    [
+        # Its own licenses: only the one behind the warning.
+        ({"licenses": {"1": MIT, "2": GPL3}}, ["GPL-3.0-only"]),
+        # The license of the component it was identified as.
+        (
+            {"licenses": [], "component_identification": {"components": {"9": GPL3}}},
+            ["GPL-3.0-only"],
+        ),
+        ({"licenses": {"1": GPL3, "2": GPL2, "3": GPL3}}, ["GPL-3.0-only", "GPL-2.0-only"]),
+        ({"licenses": {"1": MIT}}, []),
+        ({"licenses": {"1": _license(1, "N/A", "STRONG_COPYLEFT")}}, []),
+        ({"licenses": None, "component_identification": None}, []),
+        ([], []),
+    ],
+)
+def test_the_licenses_that_trigger_a_files_rule(identification, names):
+    client = _client([STRONG_ROW], {2: [_file("a.c", 1)]}, licenses={"a.c": identification})
+    (file,) = look_up_policy_lists(client, "SCAN", {"files": 1}).files
+    assert file.licenses == names
+
+
+def test_licenses_are_named_only_when_every_rule_has_one():
+    files = {1: [_file("a.c", 1), _file("b.c", 2)], 3: [_file("a.c", 1)]}
+    licenses = {"a.c": {"licenses": [GPL2]}, "b.c": {"licenses": [GPL2]}}
+    client = _client([GPL_ROW, WEAK_ROW], files, licenses=licenses)
+    a, b = look_up_policy_lists(client, "SCAN", {"files": 2}).files
+    assert (a.rules, a.licenses) == ([GPL, WEAK], [])
+    assert (b.rules, b.licenses) == ([GPL], ["GPL-2.0-only"])
+
+
+def test_a_failed_license_lookup_keeps_the_file():
+    client = _client([STRONG_ROW], {2: [_file("a.c", 1)]})
+    client.identification.get_identification.side_effect = ApiError("no")
+    lists = look_up_policy_lists(client, "SCAN", {"files": 1})
+    assert lists.files == [PolicyFile("a.c", [STRONG])] and lists.problems == {}
+
+
+def test_licenses_are_looked_up_for_the_first_files_only(monkeypatch):
+    monkeypatch.setattr("workbench_agent.services.gate_results.lookups.POLICY_LICENSE_LIMIT", 2)
+    paths = [f"{i}.c" for i in range(5)]
+    client = _client(
+        [STRONG_ROW],
+        {2: [_file(p, i) for i, p in enumerate(paths, 1)]},
+        licenses={p: {"licenses": [GPL3]} for p in paths},
+    )
+    files = look_up_policy_lists(client, "SCAN", {"files": 5}).files
+    assert [bool(f.licenses) for f in files] == [True, True, False, False, False]
+
+
 # ------------------------------------------------------------------ findings
 
 
@@ -162,7 +231,7 @@ def test_one_finding_per_file_located_at_it():
     assert (first.risk, first.blocking) == ("medium", True)
     assert first.links[0].label == "Review this file in Workbench"
     assert "audit/all?path=" in first.links[0].url
-    assert first.details == {"source": "files", "rules": [STRONG]}
+    assert first.details == {"source": "files", "rules": [STRONG], "licenses": []}
     assert second.summary == (
         "This file has policy warnings for GPL-2.0-only and weak copyleft licenses."
     )
@@ -202,9 +271,10 @@ def test_dependencies_are_one_finding_naming_them():
     (finding,) = _findings(PolicyLists(dependencies=_dependencies(27)), {"dependencies": 27})
 
     assert finding.summary == (
-        "27 dependencies have policy warnings: lib00 1.0, lib01 1.0, lib02 1.0 and 24 more."
+        "27 dependencies trigger policy rules: lib00 1.0 (MPL-2.0), lib01 1.0 (MPL-2.0), "
+        "lib02 1.0 (MPL-2.0) and 24 more."
     )
-    assert "- lib00 1.0 (MPL-2.0): policy warning for weak copyleft licenses" in finding.message
+    assert "- lib00 1.0 (MPL-2.0): the Weak Copyleft policy rule" in finding.message
     assert "... and 7 more." in finding.message
     assert finding.action == "Review them in Workbench."
     assert finding.location is None
@@ -227,3 +297,51 @@ def test_a_source_without_a_list_is_one_finding_with_its_count():
     assert [f.location and f.location.path for f in findings] == ["a.c", "b.c", None]
     assert findings[-1].summary == "27 dependencies have policy warnings."
     assert findings[-1].details == {"source": "dependencies", "count": 27}
+
+
+@pytest.mark.parametrize(
+    "rules, licenses, summary",
+    [
+        (
+            [STRONG],
+            ["GPL-3.0-only"],
+            "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft "
+            "policy rule.",
+        ),
+        (
+            [GPL],
+            ["GPL-2.0-only"],
+            "This file carries the GPL-2.0-only license, which triggers a policy rule.",
+        ),
+        (
+            [STRONG, WEAK],
+            ["GPL-2.0-only", "LGPL-2.1-only"],
+            "This file carries the GPL-2.0-only and LGPL-2.1-only licenses, which trigger the "
+            "Strong Copyleft and Weak Copyleft policy rules.",
+        ),
+        (
+            [GPL, STRONG],
+            ["GPL-2.0-only"],
+            "This file carries the GPL-2.0-only license, which triggers 2 policy rules.",
+        ),
+    ],
+)
+def test_a_files_text_names_the_license_and_the_rule(rules, licenses, summary):
+    (finding,) = _findings(PolicyLists(files=[PolicyFile("a.c", rules, licenses)]), {"files": 1})
+    assert finding.summary == summary
+    assert finding.details["licenses"] == licenses
+
+
+@pytest.mark.parametrize(
+    "license_, summary",
+    [
+        (
+            "MPL-2.0",
+            "certifi 1.0 carries the MPL-2.0 license, which triggers the Weak Copyleft policy rule.",
+        ),
+        ("", "1 dependency triggers policy rules: certifi 1.0."),
+    ],
+)
+def test_one_dependency(license_, summary):
+    lists = PolicyLists(dependencies=[PolicyDependency("certifi", "1.0", license_, [WEAK])])
+    assert _findings(lists, {"dependencies": 1})[0].summary == summary

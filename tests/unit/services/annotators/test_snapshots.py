@@ -103,7 +103,7 @@ MATCHES = TopMatches(
 
 STRONG_COPYLEFT = PolicyRule(category="STRONG_COPYLEFT")
 POLICY_LISTS = PolicyLists(
-    files=[PolicyFile("src/editor.js", [STRONG_COPYLEFT])],
+    files=[PolicyFile("src/editor.js", [STRONG_COPYLEFT], ["GPL-3.0-only"])],
     dependencies=[
         PolicyDependency(
             "ghostscript",

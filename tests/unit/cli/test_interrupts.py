@@ -19,7 +19,7 @@ from workbench_agent.handlers.import_da import handle_import_da
 from workbench_agent.handlers.import_sbom import handle_import_sbom
 from workbench_agent.main import _report_interrupt
 from workbench_agent.services.gate_results import look_up_top_matches
-from workbench_agent.services.gate_results.lookups import TOP_MATCH_WORKERS
+from workbench_agent.services.gate_results.lookups import LOOKUP_WORKERS
 from workbench_agent.utilities.analyze.first_party import stage_filtered_tree
 from workbench_agent.utilities.analyze.first_party_sources import stage_sources
 from workbench_agent.utilities.interrupts import (
@@ -229,7 +229,7 @@ def test_interrupt_does_not_wait_for_running_lookups():
     assert time.monotonic() - started < 5
     release.set()
     time.sleep(0.2)
-    assert len(calls) <= TOP_MATCH_WORKERS
+    assert len(calls) <= LOOKUP_WORKERS
 
 
 # ------------------------------------------- cancelling the Workbench operation

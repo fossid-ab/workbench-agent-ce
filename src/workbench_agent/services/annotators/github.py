@@ -134,7 +134,7 @@ def step_summary(results: GateResults, mode: str = MODE_SUMMARY) -> str:
         size += len(row.encode("utf-8")) + 1
         if size > SUMMARY_MAX_BYTES:
             rest = len(findings) - index
-            lines += ["", f"… and {rest} more findings: see them in Workbench."]
+            lines += ["", f"… and {rest:,} more findings: see them in Workbench."]
             break
         lines.append(row)
     return "\n".join(lines) + "\n"
@@ -172,6 +172,7 @@ class GitHubAnnotator(Annotator):
             written = path
             located = len(sarif.located(results))
             note = f"{located} finding{'' if located == 1 else 's'} with a file in the SARIF"
+            note = "; ".join(filter(None, (note, sarif.left_out_note(results))))
         return AnnotationOutcome(annotated=len(printed), path=written, note=note)
 
 

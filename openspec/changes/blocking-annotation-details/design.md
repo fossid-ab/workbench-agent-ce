@@ -67,6 +67,7 @@ Earlier work dropped findings per policy rule (`github-annotations`) because the
 
 - **Files:** read the rules with warnings, then the files under each (`scans/get_files_under_policy_rule`, one call per rule). A file that breaks several rules is one finding listing them.
 - **Dependencies:** Workbench has no call for these. Read the rules with dependency warnings and match each dependency's license id or category against them. This is how Workbench counts them.
+- **Licenses:** the file list has no licenses, so each file is looked up (`files_and_folders/get_identification`), up to 100 files, as for pending matches. They only improve the wording, so a failed lookup is logged at debug level and the finding names the rule alone.
 - **Check:** the lists must add up to the gate's own counts. If they do not, or a call fails, that source falls back to today's single finding with its count, after a warning. Files ignored in Workbench are marked as not distributed, which takes them out of both the list and the count.
 
 Checked read-only on Workbench 2026.3.1, on all three scans there with warnings: 3, 1 and 6 files and 27 dependencies, each equal to Workbench's count, in at most 1.2 seconds. Three scans is a small sample, hence the check above.

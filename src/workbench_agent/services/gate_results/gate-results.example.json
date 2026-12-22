@@ -292,9 +292,9 @@
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2.",
+      "summary": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only).",
       "action": "Review them in Workbench.",
-      "message": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. [Review them in Workbench](https://workbench.example.com/nui/scans/42/audit/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses",
+      "message": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only). [Review them in Workbench](https://workbench.example.com/nui/scans/42/audit/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): 2 policy rules\n- readline 8.2 (GPL-3.0-only): the Strong Copyleft policy rule",
       "location": null,
       "component": null,
       "license": null,
@@ -345,9 +345,9 @@
       "risk": "medium",
       "blocking": true,
       "title": "Policy warning: src/editor.js",
-      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "summary": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule.",
       "action": "Review it in Workbench.",
-      "message": "This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D).",
+      "message": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D).",
       "location": {
         "path": "src/editor.js",
         "begin_line": 1,
@@ -368,6 +368,9 @@
             "license": "",
             "category": "STRONG_COPYLEFT"
           }
+        ],
+        "licenses": [
+          "GPL-3.0-only"
         ]
       }
     },

@@ -70,10 +70,14 @@ class SarifAnnotator(Annotator):
     ) -> AnnotationOutcome:
         target = path or sarif.DEFAULT_PATH
         write_json(target, sarif.to_sarif(results))
-        located = len(sarif.located(results))
-        left_out = len(results.findings) - located
-        note = f"{left_out} without a file left out" if left_out else ""
-        return AnnotationOutcome(annotated=located, path=target, note=note)
+        no_file = sum(1 for f in results.findings if not f.location)
+        notes = [
+            f"{no_file} without a file left out" if no_file else "",
+            sarif.left_out_note(results),
+        ]
+        return AnnotationOutcome(
+            annotated=len(sarif.located(results)), path=target, note="; ".join(filter(None, notes))
+        )
 
 
 __all__ = ["JsonAnnotator", "SarifAnnotator"]
