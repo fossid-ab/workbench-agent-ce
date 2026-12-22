@@ -8,12 +8,7 @@ import pytest
 
 from workbench_agent.api.exceptions import ApiError, NetworkError, ProcessTimeoutError
 from workbench_agent.cli import parse_cmdline_args
-from workbench_agent.handlers.evaluate_gates import (
-    _check_pending_files_gate,
-    _check_policy_warnings_gate,
-    _check_vulnerabilities_gate,
-    handle_evaluate_gates,
-)
+from workbench_agent.handlers.evaluate_gates import handle_evaluate_gates
 from workbench_agent.services.types import ResolvedTargets
 
 GLOBAL = ["--api-url", "https://test.com", "--api-user", "u", "--api-token", "t"]
@@ -145,7 +140,7 @@ def test_builder_error_warns_and_keeps_the_result(tmp_path, capsys):
     ):
         passed = handle_evaluate_gates(_client(), _params(str(tmp_path / "r.json")))
     assert passed is False  # the pending gate's result, unchanged
-    assert "Warning: No annotations: gate results not built: bug" in capsys.readouterr().out
+    assert "Warning: Gate results not built, so no annotations: bug" in capsys.readouterr().out
 
 
 def test_failed_read_reported_as_check_error(tmp_path):
@@ -195,40 +190,6 @@ def test_failed_reads_give_a_short_reason(tmp_path, error, reason, fails):
         f"{label} could not be checked: {reason}."
         for label in ("Pending files", "Policy warnings", "Vulnerabilities", "Component approvals")
     ]
-
-
-# ------------------------------------------------- gate rows and read errors
-
-
-def test_pending_gate_keeps_paths_and_marks_errors():
-    client = _client()
-    client.identification.get_pending_files.return_value = {"2": "b.c", "1": "a.c"}
-    assert _check_pending_files_gate(client, "SCAN", _params()).items == ["a.c", "b.c"]
-
-    client.identification.get_pending_files.side_effect = ApiError("down")
-    assert _check_pending_files_gate(client, "SCAN", _params()).errored is True
-    assert _check_pending_files_gate(client, "SCAN", _params(fail_on_pending=False)).errored
-
-
-def test_policy_gate_marks_errors():
-    client = _client()
-    client.policy.get_policy_warnings.side_effect = ApiError("down")
-    assert _check_policy_warnings_gate(client, "SCAN", _params()).errored is True
-
-
-def test_vulnerability_gate_keeps_counted_and_suppressed_rows():
-    client = _client()
-    counted = {"cve": "CVE-1", "severity": "high"}
-    suppressed = {"cve": "CVE-2", "severity": "critical", "vuln_exp_status": "not_affected"}
-    client.vulnerability.list_scan_vulnerabilities.return_value = [counted, suppressed]
-
-    result = _check_vulnerabilities_gate(client, "SCAN", _params())
-
-    assert result.items == [counted]
-    assert result.suppressed_items == [suppressed]
-
-    client.vulnerability.list_scan_vulnerabilities.side_effect = ApiError("down")
-    assert _check_vulnerabilities_gate(client, "SCAN", _params()).errored is True
 
 
 def test_parser_accepts_the_option():

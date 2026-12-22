@@ -217,7 +217,7 @@ def _links(version="2026.3.1"):
 def _findings(lists, by_source, links=None, source_root="/nowhere"):
     read = GateRead("ok", True, False, sum(by_source.values()), by_source=by_source)
     return policy.build_findings(
-        read, GateOptions(fail_on_policy=True), links or _links(), lists, source_root
+        read, lists, GateOptions(fail_on_policy=True), links or _links(), source_root
     )
 
 

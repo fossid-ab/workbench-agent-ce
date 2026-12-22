@@ -23,7 +23,7 @@ only turn data into words, so they can be tested without one.
 (``tests/unit/services/gates/test_boundaries.py`` checks this).
 """
 
-from workbench_agent.services.gates.base import GateOptions, GateRead
+from workbench_agent.services.gates.base import GateOptions, GateRead, GateRun
 from workbench_agent.services.gates.pending import (
     MatchLookup,
     TopMatches,
@@ -41,6 +41,7 @@ __all__ = [
     "GATE_MODULES",
     "GateOptions",
     "GateRead",
+    "GateRun",
     "MatchLookup",
     "PolicyDependency",
     "PolicyFile",

@@ -227,7 +227,7 @@ def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_c
         passed = handle_evaluate_gates(_client(), _annotate_params("github"))
     out = capsys.readouterr().out
     assert passed is False
-    assert "No annotations: gate results not built: boom" in out
+    assert "Gate results not built, so no annotations: boom" in out
     assert "::" not in out
 
 
@@ -355,7 +355,7 @@ def test_an_error_in_the_details_writes_no_sarif(tmp_path, monkeypatch, no_ci, c
     """Code scanning would take a SARIF without results to mean that everything is fixed."""
     monkeypatch.chdir(tmp_path)
     with patch(
-        "workbench_agent.handlers.evaluate_gates.look_up_top_matches", side_effect=KeyError("row")
+        "workbench_agent.services.gates.pending.look_up_top_matches", side_effect=KeyError("row")
     ):
         handle_evaluate_gates(_client(), _annotate_params(target, annotation_mode="detailed"))
     assert list(tmp_path.iterdir()) == []

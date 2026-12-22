@@ -9,7 +9,7 @@ an SCM's review UI: GitLab Code Quality, GitHub annotations, and so on.
 | [`gate-results.example.json`](gate-results.example.json) | A complete example, with every kind of finding |
 | This file | The field reference, and how to render findings |
 
-Tests check the builder's output and the example against the schema, so all three stay in step
+Tests check the gates' output and the example against the schema, so all three stay in step
 with the code.
 
 ## Versioning

@@ -1,7 +1,13 @@
 # workbench_agent/services/gates/pending.py
 
 """
-The pending files gate: one finding per file, with its top KB match when looked up.
+The pending files gate: files with matches nobody has reviewed yet.
+
+``read`` lists them, ``look_up`` finds each file's top KB match and, for a
+snippet, the lines it covers, and ``build_findings`` makes one finding per file.
+Workbench has no call that returns each file's best match for a whole scan, so
+up to ``TOP_MATCH_LIMIT`` files are looked up one by one, in parallel. A failed
+lookup leaves that file without a match: it is counted, never raised.
 """
 
 import logging
@@ -14,6 +20,7 @@ from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
     GATE_PENDING,
     KIND_PENDING,
+    STATUS_OK,
     Component,
     Finding,
     License,
@@ -21,7 +28,15 @@ from workbench_agent.services.gate_results.model import (
     TopMatch,
 )
 from workbench_agent.services.gates import snippets
-from workbench_agent.services.gates.base import GateOptions, GateRead, in_threads, row_text
+from workbench_agent.services.gates.base import (
+    READ_ERRORS,
+    GateOptions,
+    GateRead,
+    GateRun,
+    failed_read,
+    in_threads,
+    row_text,
+)
 from workbench_agent.services.gates.common import (
     GateSummary,
     component_label,
@@ -40,6 +55,36 @@ logger = logging.getLogger("workbench-agent")
 
 #: Pending files whose top KB match is looked up; the rest are reported without one.
 TOP_MATCH_LIMIT = 100
+
+
+def read(run: GateRun) -> GateRead:
+    """The scan's pending files; the gate fails on any with ``--fail-on-pending``."""
+    enabled = run.options.fail_on_pending
+    try:
+        pending = run.client.identification.get_pending_files(run.scan_code)
+    except READ_ERRORS as e:
+        return failed_read("for pending files", e, enabled)
+    paths = sorted(str(p) for p in pending.values() if p)
+    return GateRead(
+        status=STATUS_OK,
+        enabled=enabled,
+        passed=not (enabled and pending),
+        count=len(pending),
+        items=paths,
+    )
+
+
+def look_up(run: GateRun, read: GateRead) -> Optional["TopMatches"]:
+    """Each pending file's top match, when pending files fail the job."""
+    if read.status != STATUS_OK or read.passed or not read.items:
+        return None
+    matches = look_up_top_matches(run.client, run.scan_code, read.items, run.source_root)
+    if matches.failed:
+        print(
+            f"⚠️ Warning: KB matches could not be fetched for {matches.failed} pending "
+            "file(s); they are reported without a top match."
+        )
+    return matches
 
 
 def parse_top_match(match: Dict[str, Any]) -> TopMatch:
@@ -221,14 +266,15 @@ def _range_label(begin: int, end: int) -> str:
 
 def build_findings(
     read: GateRead,
+    details: Optional[TopMatches],
     options: GateOptions,
     workbench_links: Any,
-    top_matches: TopMatches,
     source_root: Optional[str] = None,
 ) -> List[Finding]:
     """One finding per pending file, with its best KB match when it was looked up."""
     if not options.fail_on_pending:
         return []
+    top_matches = details or TopMatches()
     findings = []
     for workbench_path in sorted({p for p in read.items if p}):
         found = top_matches.by_path.get(workbench_path)
@@ -244,14 +290,14 @@ def build_findings(
             location = Location(path=path, begin_line=begin, end_line=end)
             labels = ", ".join(_range_label(b, e) for b, e in found.ranges)
             extra.append(f"**Matched lines**: {labels}")
-        details: Dict[str, Any] = {}
+        about: Dict[str, Any] = {}
         if path != workbench_path:
-            details["workbench_path"] = workbench_path
+            about["workbench_path"] = workbench_path
         if match:
-            details["top_match"] = match
+            about["top_match"] = match
         if found and found.line_source:
-            details["line_source"] = found.line_source
-            details["matched_ranges"] = [{"begin_line": b, "end_line": e} for b, e in found.ranges]
+            about["line_source"] = found.line_source
+            about["matched_ranges"] = [{"begin_line": b, "end_line": e} for b, e in found.ranges]
         findings.append(
             Finding(
                 id=rules.fingerprint(KIND_PENDING, path),
@@ -274,7 +320,7 @@ def build_findings(
                 ),
                 license=license_,
                 links=links,
-                details=details,
+                details=about,
             )
         )
     return findings

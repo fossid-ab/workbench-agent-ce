@@ -4,15 +4,25 @@
 The vulnerabilities gate: one finding per severity that fails the job.
 """
 
+import logging
+from collections import Counter
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     KIND_VULNERABILITY,
+    STATUS_OK,
     Finding,
 )
-from workbench_agent.services.gates.base import GateOptions, GateRead, row_text
+from workbench_agent.services.gates.base import (
+    READ_ERRORS,
+    GateOptions,
+    GateRead,
+    GateRun,
+    failed_read,
+    row_text,
+)
 from workbench_agent.services.gates.common import (
     GateSummary,
     bullets,
@@ -24,6 +34,79 @@ from workbench_agent.services.gates.common import (
     plural,
     review_action,
 )
+
+logger = logging.getLogger("workbench-agent")
+
+# Scan-level VEX states (``vuln_exp_status``) that take a vulnerability out of
+# the gate: CycloneDX ``not_affected``, ``false_positive``, ``resolved`` and
+# ``resolved_with_pedigree``, plus ``fixed`` from VEX imported into Workbench.
+# Everything else counts, ``exploitable`` included whatever its response:
+# accepting an exploitable risk is the CI/CD system's call.
+VEX_SUPPRESSING_STATES = frozenset(
+    {"not_affected", "false_positive", "resolved", "resolved_with_pedigree", "fixed"}
+)
+
+
+def _split_by_vex(
+    vulnerabilities: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Separate rows whose VEX state suppresses them from the rows the gate counts.
+
+    Returns ``(counted_rows, suppressed_rows)``.
+    """
+    if vulnerabilities and not any("vuln_exp_status" in v for v in vulnerabilities):
+        logger.debug("Vulnerability rows carry no VEX fields; every row counts.")
+    counted: List[Dict[str, Any]] = []
+    suppressed: List[Dict[str, Any]] = []
+    for vuln in vulnerabilities:
+        state = rules.vex_state(vuln)
+        if state in VEX_SUPPRESSING_STATES:
+            suppressed.append(vuln)
+            logger.debug(
+                "Suppressed by VEX: %s in %s %s (state=%s, justification=%s)",
+                vuln.get("cve") or "unknown CVE",
+                vuln.get("component_name") or vuln.get("name") or "unknown component",
+                vuln.get("version") or "",
+                state,
+                vuln.get("vuln_exp_justification") or "none",
+            )
+        else:
+            counted.append(vuln)
+    return counted, suppressed
+
+
+def read(run: GateRun) -> GateRead:
+    """
+    The scan's CVEs that count; any at or above ``--fail-on-vuln-severity`` fail
+    the gate.
+    """
+    threshold = run.options.vuln_threshold
+    try:
+        rows = run.client.vulnerability.list_scan_vulnerabilities(run.scan_code)
+    except READ_ERRORS as e:
+        return failed_read("for vulnerabilities", e, bool(threshold))
+    suppressed: List[Dict[str, Any]] = []
+    if not run.options.ignore_vex:
+        rows, suppressed = _split_by_vex(rows)
+    if suppressed:
+        by_state = Counter(rules.vex_state(row) for row in suppressed)
+        states = ", ".join(f"{state} {n}" for state, n in sorted(by_state.items()))
+        print(f"Suppressed by VEX: {len(suppressed)} ({states})")
+    failing = any(rules.vulnerability_blocking(rules.vuln_severity(r), threshold) for r in rows)
+    return GateRead(
+        status=STATUS_OK,
+        enabled=bool(threshold),
+        passed=not failing,
+        count=len(rows),
+        items=rows,
+        suppressed=suppressed,
+    )
+
+
+def look_up(run: GateRun, read: GateRead) -> None:
+    """Nothing: the read has everything the findings need."""
+    return None
 
 
 def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
@@ -70,7 +153,13 @@ def _vex_line(severity: str, n: int) -> str:
     return f"{plural(n, f'{label} CVE is', f'{label} CVEs are')} suppressed by VEX."
 
 
-def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
+def build_findings(
+    read: GateRead,
+    details: None,
+    options: GateOptions,
+    workbench_links: Any,
+    source_root: Optional[str] = None,
+) -> List[Finding]:
     """
     One finding per severity that fails the job: the components whose highest
     counted CVE has it.

@@ -5,18 +5,28 @@ The component approvals gate: one finding per rejected component, and one per
 other status that fails the job.
 """
 
-from typing import Any, Dict, List, Sequence, Tuple
+import logging
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from workbench_agent.api.services.component_approval_service import approval_status
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     KIND_APPROVAL,
+    STATUS_NOT_SUPPORTED,
+    STATUS_OK,
     Component,
     Finding,
     Link,
 )
-from workbench_agent.services.gates.base import GateOptions, GateRead, row_text
+from workbench_agent.services.gates.base import (
+    READ_ERRORS,
+    GateOptions,
+    GateRead,
+    GateRun,
+    failed_read,
+    row_text,
+)
 from workbench_agent.services.gates.common import (
     GateSummary,
     bullets,
@@ -28,6 +38,72 @@ from workbench_agent.services.gates.common import (
     plural,
     review_action,
 )
+
+logger = logging.getLogger("workbench-agent")
+
+
+def _components(n: int) -> str:
+    return plural(n, "component", "components")
+
+
+def _request(run: GateRun) -> bool:
+    """Request approval for the scan's components that have none; whether that worked."""
+    try:
+        created = run.client.approvals.request_approvals(run.scan_code)
+    except READ_ERRORS as e:
+        # Keep going: the components without a request show as not requested.
+        print(f"\n⚠️ Warning: Failed to request component approvals: {e}")
+        logger.debug("Failed to request component approvals", exc_info=True)
+        return False
+    if created:
+        print(f"Requested approval for {_components(len(created))} of this scan.")
+    else:
+        print("No new approval requests were needed for this scan.")
+    return True
+
+
+def read(run: GateRun) -> GateRead:
+    """
+    The approval status of each of the scan's components; any in a status of
+    ``--fail-on-approval-status`` fail the gate.
+    """
+    fail_on = list(run.options.approval_fail_on)
+    enabled = bool(fail_on)
+    approvals = run.client.approvals
+    if not approvals.is_supported():
+        return GateRead(status=STATUS_NOT_SUPPORTED, enabled=enabled, passed=not enabled, count=0)
+    requested = _request(run) if run.options.request_approvals else False
+    try:
+        scan_approvals = approvals.get_scan_approvals(run.project_code, run.scan_code)
+    except READ_ERRORS as e:
+        return failed_read("component approvals", e, enabled)
+    if scan_approvals.missing_ids:
+        print(
+            f"\n⚠️ Warning: {_components(len(scan_approvals.missing_ids))} of this scan "
+            "not found in the project's component list; not counted."
+        )
+    rows = list(scan_approvals.components)
+    not_requested = scan_approvals.counts().get("not_requested", 0)
+    if not_requested and run.options.request_approvals and not requested:
+        print("Note: approval could not be requested, so these components show as not requested.")
+    elif not_requested and not run.options.request_approvals:
+        print(
+            f"Note: {_components(not_requested)} without an approval request. Request "
+            "approvals in Workbench, or re-run with --request-approvals."
+        )
+    return GateRead(
+        status=STATUS_OK,
+        enabled=enabled,
+        passed=not any(approval_status(row) in fail_on for row in rows),
+        count=len(rows),
+        items=rows,
+    )
+
+
+def look_up(run: GateRun, read: GateRead) -> None:
+    """Nothing: the read has everything the findings need."""
+    return None
+
 
 #: How a summary words each status: alone (one, many), and in a list of several.
 #: Any other status goes by its own name, between these and ``approved``.
@@ -125,7 +201,13 @@ def _status_finding(status: str, components: List[Dict[str, Any]], workbench_lin
     )
 
 
-def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
+def build_findings(
+    read: GateRead,
+    details: None,
+    options: GateOptions,
+    workbench_links: Any,
+    source_root: Optional[str] = None,
+) -> List[Finding]:
     """
     For the statuses that fail the job: one finding per rejected component, which
     each need their own fix, and one per other status, listing its components.

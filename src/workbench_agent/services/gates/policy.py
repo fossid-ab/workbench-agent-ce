@@ -13,13 +13,22 @@ from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
     GATE_POLICY,
     KIND_POLICY,
+    STATUS_OK,
     Finding,
     GatePart,
     Link,
     Location,
     PolicyRule,
 )
-from workbench_agent.services.gates.base import GateOptions, GateRead, in_threads, row_text
+from workbench_agent.services.gates.base import (
+    READ_ERRORS,
+    GateOptions,
+    GateRead,
+    GateRun,
+    failed_read,
+    in_threads,
+    row_text,
+)
 from workbench_agent.services.gates.common import (
     GateSummary,
     and_list,
@@ -44,6 +53,69 @@ T = TypeVar("T")
 
 #: Files with policy warnings whose licenses are looked up; the rest name only the rule.
 POLICY_LICENSE_LIMIT = 100
+
+
+def _policy_count(policy_data: Any) -> int:
+    """
+    The policy warning count in the API response, nested in ``data`` or not.
+
+    Raises ``ApiError`` when there is none: taking that for zero would pass the gate.
+    """
+    data = policy_data
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        data = data["data"]
+    if isinstance(data, dict):
+        total = data.get("policy_warnings_total", data.get("total"))
+        try:
+            return int(total)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            pass
+    raise ApiError("Workbench did not return a policy warning count")
+
+
+def _policy_sources(policy_data: Any) -> Optional[Dict[str, int]]:
+    """Warnings in identified files and in dependencies, when the counter has both."""
+    if isinstance(policy_data, dict) and isinstance(policy_data.get("data"), dict):
+        policy_data = policy_data["data"]
+    if not isinstance(policy_data, dict):
+        return None
+    keys = {"files": "identified_files_with_warnings", "dependencies": "dependencies_with_warnings"}
+    if not all(key in policy_data for key in keys.values()):
+        return None
+    try:
+        return {source: int(policy_data[key] or 0) for source, key in keys.items()}
+    except (TypeError, ValueError):
+        return None
+
+
+def read(run: GateRun) -> GateRead:
+    """How many policy warnings the scan has; any fail the gate with ``--fail-on-policy``."""
+    enabled = run.options.fail_on_policy
+    try:
+        counter = run.client.policy.get_policy_warnings(run.scan_code)
+        count = _policy_count(counter)
+    except READ_ERRORS as e:
+        return failed_read("for policy warnings", e, enabled)
+    return GateRead(
+        status=STATUS_OK,
+        enabled=enabled,
+        passed=not (enabled and count),
+        count=count,
+        by_source=(_policy_sources(counter) or {}) if count else {},
+    )
+
+
+def look_up(run: GateRun, read: GateRead) -> Optional["PolicyLists"]:
+    """The files and dependencies with policy warnings, when they fail the job."""
+    if read.status != STATUS_OK or read.passed or not read.by_source:
+        return None
+    lists = look_up_policy_lists(run.client, run.scan_code, read.by_source)
+    for source, problem in lists.problems.items():
+        print(
+            f"⚠️ Warning: The {source} with policy warnings could not be listed ({problem}); "
+            "only how many there are is reported."
+        )
+    return lists
 
 
 @dataclass
@@ -401,9 +473,9 @@ def _dependencies_finding(dependencies: List[PolicyDependency], links: List[Link
 
 def build_findings(
     read: GateRead,
+    details: Optional[PolicyLists],
     options: GateOptions,
     workbench_links: Any,
-    lists: PolicyLists,
     source_root: Optional[str] = None,
 ) -> List[Finding]:
     """
@@ -415,12 +487,13 @@ def build_findings(
     """
     if not options.fail_on_policy or read.count <= 0:
         return []
+    lists = details or PolicyLists()
     links = _source_links(read, workbench_links)
     counts = {s: n for s, n in read.by_source.items() if n > 0 and s in POLICY_SOURCES}
     if not counts:
         total_links = _all_links(read, workbench_links)
-        details = {"source": "all", "count": read.count}
-        return [_finding("all", _scan_total(read), read.count, total_links, details)]
+        about = {"source": "all", "count": read.count}
+        return [_finding("all", _scan_total(read), read.count, total_links, about)]
     findings = []
     for source, count in counts.items():
         source_links = [links[source]] if source in links else []
@@ -433,8 +506,8 @@ def build_findings(
             findings.append(_dependencies_finding(lists.dependencies, source_links))
         else:
             summary = _have_warnings({source: count})
-            details = {"source": source, "count": count}
-            findings.append(_finding(source, summary, count, source_links, details))
+            about = {"source": source, "count": count}
+            findings.append(_finding(source, summary, count, source_links, about))
     return findings
 
 
