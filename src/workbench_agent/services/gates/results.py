@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/builder.py
+# workbench_agent/services/gates/results.py
 
 """
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
@@ -16,15 +16,6 @@ from typing import Any, Dict, List, Optional
 
 from workbench_agent import __version__
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.gates import approvals, pending, policy, vulnerabilities
-from workbench_agent.services.gate_results.gates.common import (
-    check_error_finding,
-    failed_summary,
-    unsupported_summary,
-    workbench_link,
-)
-from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.lookups import PolicyLists, TopMatches
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -39,6 +30,16 @@ from workbench_agent.services.gate_results.model import (
     GateResults,
     Target,
 )
+from workbench_agent.services.gates import approvals, pending, policy, vulnerabilities
+from workbench_agent.services.gates.base import GateOptions, GateRead
+from workbench_agent.services.gates.common import (
+    check_error_finding,
+    failed_summary,
+    unsupported_summary,
+    workbench_link,
+)
+from workbench_agent.services.gates.pending import TopMatches
+from workbench_agent.services.gates.policy import PolicyLists
 
 #: The module that words each gate's results.
 GATE_MODULES: Dict[str, Any] = {

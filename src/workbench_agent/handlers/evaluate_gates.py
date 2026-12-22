@@ -24,17 +24,7 @@ from workbench_agent.services.annotators import (
     resolve_annotator,
     run_annotator,
 )
-from workbench_agent.services.gate_results import (
-    GateOptions,
-    GateRead,
-    PolicyLists,
-    TopMatches,
-    add_details,
-    build_summary,
-    look_up_policy_lists,
-    look_up_top_matches,
-    rules,
-)
+from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -44,6 +34,16 @@ from workbench_agent.services.gate_results.model import (
     STATUS_NOT_SUPPORTED,
     STATUS_OK,
     Target,
+)
+from workbench_agent.services.gates import (
+    GateOptions,
+    GateRead,
+    PolicyLists,
+    TopMatches,
+    add_details,
+    build_summary,
+    look_up_policy_lists,
+    look_up_top_matches,
 )
 from workbench_agent.utilities.error_handling import handler_error_wrapper
 from workbench_agent.utilities.pre_flight_checks import (

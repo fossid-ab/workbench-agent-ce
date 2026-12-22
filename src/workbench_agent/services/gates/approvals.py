@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/gates/approvals.py
+# workbench_agent/services/gates/approvals.py
 
 """
 The component approvals gate: one finding per rejected component, and one per
@@ -9,7 +9,15 @@ from typing import Any, Dict, List, Sequence, Tuple
 
 from workbench_agent.api.services.component_approval_service import approval_status
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.gates.common import (
+from workbench_agent.services.gate_results.model import (
+    GATE_APPROVALS,
+    KIND_APPROVAL,
+    Component,
+    Finding,
+    Link,
+)
+from workbench_agent.services.gates.base import GateOptions, GateRead, row_text
+from workbench_agent.services.gates.common import (
     GateSummary,
     bullets,
     component_label,
@@ -19,15 +27,6 @@ from workbench_agent.services.gate_results.gates.common import (
     page_links,
     plural,
     review_action,
-)
-from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.lookups import row_text
-from workbench_agent.services.gate_results.model import (
-    GATE_APPROVALS,
-    KIND_APPROVAL,
-    Component,
-    Finding,
-    Link,
 )
 
 #: How a summary words each status: alone (one, many), and in a list of several.

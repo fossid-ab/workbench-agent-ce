@@ -7,19 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from workbench_agent.services.gate_results import (
-    SCHEMA_FILE,
-    SCHEMA_VERSION,
-    GateOptions,
-    GateRead,
-    load_schema,
-    look_up_top_matches,
-)
-from workbench_agent.services.gate_results.lookups import (
-    PolicyDependency,
-    PolicyFile,
-    PolicyLists,
-)
+from workbench_agent.services.gate_results import SCHEMA_FILE, SCHEMA_VERSION, load_schema
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -29,6 +17,14 @@ from workbench_agent.services.gate_results.model import (
     RISKS,
     PolicyRule,
     Target,
+)
+from workbench_agent.services.gates import (
+    GateOptions,
+    GateRead,
+    PolicyDependency,
+    PolicyFile,
+    PolicyLists,
+    look_up_top_matches,
 )
 
 from ..helpers import build_gate_results

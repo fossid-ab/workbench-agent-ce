@@ -13,7 +13,6 @@ from workbench_agent.services.annotators import (
     SarifAnnotator,
     run_annotator,
 )
-from workbench_agent.services.gate_results import GateOptions, GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -21,6 +20,7 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Target,
 )
+from workbench_agent.services.gates import GateOptions, GateRead
 
 from ..helpers import build_gate_results
 

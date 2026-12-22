@@ -1,6 +1,6 @@
 """Shared by the gate results and annotator tests."""
 
-from workbench_agent.services.gate_results import add_details, build_summary
+from workbench_agent.services.gates import add_details, build_summary
 
 
 def build_gate_results(

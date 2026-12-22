@@ -337,7 +337,7 @@ def test_details_without_fail_on_options_say_so(tmp_path, monkeypatch, no_ci, ca
 def test_an_error_in_the_details_keeps_the_summary(tmp_path, monkeypatch, no_ci, capsys, target):
     monkeypatch.chdir(tmp_path)
     with patch(
-        "workbench_agent.services.gate_results.gates.pending.build_findings",
+        "workbench_agent.services.gates.pending.build_findings",
         side_effect=KeyError("row"),
     ):
         passed = handle_evaluate_gates(

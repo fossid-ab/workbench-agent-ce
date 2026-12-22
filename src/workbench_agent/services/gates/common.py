@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/gates/common.py
+# workbench_agent/services/gates/common.py
 
 """
 What the gate modules share: Workbench links, wording helpers and read errors.
@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence
 
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.inputs import GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_LABELS,
@@ -22,6 +21,7 @@ from workbench_agent.services.gate_results.model import (
     Link,
 )
 from workbench_agent.services.gate_results.text import markdown_text
+from workbench_agent.services.gates.base import GateRead
 
 logger = logging.getLogger("workbench-agent")
 

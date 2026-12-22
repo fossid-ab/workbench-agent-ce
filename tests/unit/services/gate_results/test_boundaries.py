@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 import workbench_agent
-from workbench_agent.services.gate_results.builder import GATE_MODULES
 from workbench_agent.services.gate_results.model import GATES
+from workbench_agent.services.gates.results import GATE_MODULES
 
 PACKAGE = "workbench_agent.services.gate_results"
 FOLDER = Path(workbench_agent.__file__).parent / "services" / "gate_results"

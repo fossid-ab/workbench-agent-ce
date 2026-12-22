@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/snippets.py
+# workbench_agent/services/gates/snippets.py
 
 """
 Where a partial (snippet) match lies in the scanned file, as line ranges.

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from workbench_agent.services.gate_results import snippets
+from workbench_agent.services.gates import snippets
 
 FIXTURES = Path(__file__).parents[3] / "api" / "support" / "fixtures" / "2026.1.0"
 

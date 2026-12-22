@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from workbench_agent.services.gate_results.paths import repository_path
+from workbench_agent.services.gates.paths import repository_path
 
 
 @pytest.fixture

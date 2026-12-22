@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/gates/vulnerabilities.py
+# workbench_agent/services/gates/vulnerabilities.py
 
 """
 The vulnerabilities gate: one finding per severity that fails the job.
@@ -7,7 +7,13 @@ The vulnerabilities gate: one finding per severity that fails the job.
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.gates.common import (
+from workbench_agent.services.gate_results.model import (
+    GATE_VULNERABILITIES,
+    KIND_VULNERABILITY,
+    Finding,
+)
+from workbench_agent.services.gates.base import GateOptions, GateRead, row_text
+from workbench_agent.services.gates.common import (
     GateSummary,
     bullets,
     component_label,
@@ -17,13 +23,6 @@ from workbench_agent.services.gate_results.gates.common import (
     page_links,
     plural,
     review_action,
-)
-from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.lookups import row_text
-from workbench_agent.services.gate_results.model import (
-    GATE_VULNERABILITIES,
-    KIND_VULNERABILITY,
-    Finding,
 )
 
 

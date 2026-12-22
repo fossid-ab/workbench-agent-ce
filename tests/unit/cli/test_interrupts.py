@@ -18,8 +18,8 @@ from workbench_agent.api.exceptions import NetworkError
 from workbench_agent.handlers.import_da import handle_import_da
 from workbench_agent.handlers.import_sbom import handle_import_sbom
 from workbench_agent.main import _report_interrupt
-from workbench_agent.services.gate_results import look_up_top_matches
-from workbench_agent.services.gate_results.lookups import LOOKUP_WORKERS
+from workbench_agent.services.gates import look_up_top_matches
+from workbench_agent.services.gates.base import LOOKUP_WORKERS
 from workbench_agent.utilities.analyze.first_party import stage_filtered_tree
 from workbench_agent.utilities.analyze.first_party_sources import stage_sources
 from workbench_agent.utilities.interrupts import (
@@ -223,7 +223,7 @@ def test_interrupt_does_not_wait_for_running_lookups():
 
     client.identification.get_matches.side_effect = get_matches
     started = time.monotonic()
-    with patch("workbench_agent.services.gate_results.lookups.SimpleQueue", _InterruptedQueue):
+    with patch("workbench_agent.services.gates.base.SimpleQueue", _InterruptedQueue):
         with pytest.raises(Interrupted):
             look_up_top_matches(client, "S", [f"{i}.c" for i in range(100)])
     assert time.monotonic() - started < 5
