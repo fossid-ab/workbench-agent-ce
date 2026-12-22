@@ -7,6 +7,7 @@ from test_evaluate_gates_results import GLOBAL, TARGETS, _client, _params  # noq
 
 from workbench_agent.api.exceptions import ApiError
 from workbench_agent.api.services.component_approval_service import ScanApprovals
+from workbench_agent.api.services.links_service import WorkbenchLinks
 from workbench_agent.cli import parse_cmdline_args
 from workbench_agent.handlers.evaluate_gates import handle_evaluate_gates
 
@@ -28,12 +29,19 @@ def _console(capsys, client=None, **options):
 
 
 def test_every_gate_has_a_block_and_the_result_comes_last(capsys):
-    passed, out = _console(capsys)
+    client = _client()
+    client.links.workbench_links.return_value = WorkbenchLinks(
+        "https://wb/api.php", 42, workbench_version="2026.3.1", project_id=7
+    )
+    passed, out = _console(capsys, client)
     assert passed is False
     assert "Pending files: ❌ fails the job" in out
     assert "1 file has matches to review. Review it in Workbench." in out
     assert "What fails the job (1):\n - src/a.c: This file has matches." in out
-    assert out.index("What fails the job") < out.index("Overall Gate Status: ❌ FAILED")
+    assert out.index("What fails the job") < out.index("Next Steps:")
+    assert out.index("Next Steps:") < out.index("Overall Gate Status: ❌ FAILED")
+    steps = out[out.index("Next Steps:") : out.index("Overall Gate Status")]
+    assert steps.count("🔗") == 1 and "/audit/pending" in steps
 
 
 def test_findings_in_the_console_cost_no_workbench_call(capsys):

@@ -47,11 +47,13 @@ By default, a vulnerability whose scan-level VEX state (`vuln_exp_status`, compa
 - **THEN** every row is counted
 
 ### Requirement: Overall result and next steps
-The handler SHALL return true only when all four gates pass. The gates SHALL be read at once and reported in gate order. The command MUST print one block per gate, from the gate results: whether it fails the job, passes, could not be checked or is not supported, then the gate's summary and action, the same words as the annotations, and its Workbench pages when there is something to do. A gate that could not be read MUST NOT show as passing or as nothing found. When a gate fails, the command SHALL then list what fails the job, up to 20 findings, and how many more there are; this MUST make no Workbench call beyond the gates' own unless `--annotation-mode detailed` is given. It MUST request Workbench links once, and a link lookup failure MUST be ignored.
+The handler SHALL return true only when all four gates pass. The gates SHALL be read at once and reported in gate order. The command MUST print one block per gate, from the gate results: whether it fails the job, passes, could not be checked or is not supported, then the gate's summary and action, the same words as the annotations. A gate that could not be read MUST NOT show as passing or as nothing found. When a gate fails, the command SHALL then list what fails the job, up to 20 findings, and how many more there are; this MUST make no Workbench call beyond the gates' own unless `--annotation-mode detailed` is given.
+
+The command SHALL then print one Next Steps section, after the gates and what fails the job, listing each Workbench page once, in gate order. When gates fail, it MUST list the pages of those gates and of what fails them. When none fails, it SHALL list the pages of gates that found something to do. With nothing to do, it MUST print no Next Steps. It MUST request Workbench links once, and a link lookup failure MUST be ignored.
 
 #### Scenario: Only pending files need action
 - **WHEN** pending files exist and fail the job, the policy, vulnerability and approvals gates pass, and links are available
-- **THEN** the pending files block links to the pending files, and the other blocks have no links
+- **THEN** Next Steps lists the pending files page and no other
 
 #### Scenario: A gate that cannot be read
 - **WHEN** reading pending files returns an API error and `--fail-on-pending` is not set
@@ -73,7 +75,7 @@ The handler SHALL return true only when all four gates pass. The gates SHALL be 
 - **THEN** the command exits with a usage error
 
 ### Requirement: Approval next steps
-The approvals block SHALL link to the project's Components tab when components wait for a decision. A finding for components without an approval request SHALL link to the project's scan list, where approval is requested. Without `--request-approvals`, the command SHALL note how many components have no approval request and name `--request-approvals`. Project links MUST be omitted when the scan's project id is unknown.
+When the approvals gate fails, Next Steps SHALL link to the project's Components tab when components wait for a decision, and to the project's scan list, where approval is requested, when components without an approval request fail the job. Without `--request-approvals`, the command SHALL note how many components have no approval request and name `--request-approvals`. Project links MUST be omitted when the scan's project id is unknown.
 
 #### Scenario: Components without an approval request
 - **WHEN** components have no approval request and `--request-approvals` is not set
@@ -81,7 +83,7 @@ The approvals block SHALL link to the project's Components tab when components w
 
 #### Scenario: Rejected components
 - **WHEN** the approvals gate fails on `rejected`
-- **THEN** the approvals block links to the project's Components tab
+- **THEN** Next Steps links to the project's Components tab
 
 ### Requirement: Gate results output
 With `--annotate json`, the command SHALL write the gate results JSON defined by `gate-results` after the console summary, whether the gates pass or fail. A pre-flight failure MUST NOT write gate results. The command SHALL build the gate results on every run, for the console, without Workbench calls beyond the gates' own; without `--annotate` it MUST NOT write them. The console summary and the return value MUST be the same with or without `--annotate` in `summary` mode.

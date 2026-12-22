@@ -52,20 +52,77 @@ def test_each_gate_says_how_it_went(entry, state):
     assert console.gate_lines(GATE_PENDING, entry)[0].startswith(f"Pending files: {state}")
 
 
-def test_a_gate_with_something_to_do_gives_its_words_and_pages():
+def test_a_gate_block_has_its_words_and_no_pages():
     entry = _entry(
         passed=False, summary="3 files have matches to review.", action="Review them in Workbench."
     )
     assert console.gate_lines(GATE_PENDING, entry) == [
         "Pending files: ❌ fails the job",
         "   3 files have matches to review. Review them in Workbench.",
-        "   🔗 Review Pending IDs in Workbench: https://wb/pending",
     ]
 
 
-def test_nothing_to_do_means_no_pages():
-    lines = console.gate_lines(GATE_APPROVALS, _entry(enabled=False, summary="3 approved."))
-    assert not [line for line in lines if "🔗" in line]
+def _link(name):
+    return Link(url=f"https://wb/{name}", label=f"Open {name}")
+
+
+def _results(gates, findings=()):
+    return GateResults(
+        generator={},
+        generated_at="",
+        workbench={},
+        project=Target("P", "P"),
+        scan=Target("S", "S"),
+        gates=gates,
+        overall_passed=all(e.passed for e in gates.values()),
+        findings=list(findings),
+    )
+
+
+def _gate(name, **kwargs):
+    entry = _entry(**kwargs)
+    entry.links = [_link(name)]
+    return entry
+
+
+def test_next_steps_are_the_pages_of_failing_gates_and_their_findings():
+    scans = _finding("2 components have no approval request.")
+    scans.links = [_link("scans"), _link("components")]
+    a_file = _finding("This file has matches.", Location("src/a.c"))
+    a_file.links = [_link("src-a")]
+    results = _results(
+        {
+            GATE_PENDING: _gate("pending", passed=False, summary="1 file.", action="Review."),
+            GATE_VULNERABILITIES: _gate("security", summary="1 low.", action="Review."),
+            GATE_APPROVALS: _gate("components", passed=False, summary="2.", action="Fix."),
+        },
+        [scans, a_file],
+    )
+    assert [link.url for link in console.next_steps(results)] == [
+        "https://wb/pending",
+        "https://wb/components",
+        "https://wb/scans",
+    ]
+
+
+def test_without_failures_next_steps_are_what_there_is_to_do():
+    results = _results(
+        {
+            GATE_PENDING: _gate("pending"),
+            GATE_VULNERABILITIES: _gate("security", summary="1 low.", action="Review."),
+            GATE_APPROVALS: _gate("components", enabled=False, summary="3 approved."),
+        }
+    )
+    assert [link.url for link in console.next_steps(results)] == ["https://wb/security"]
+    assert console.next_steps(_results({GATE_PENDING: _gate("pending")})) == []
+
+
+def test_next_step_lines():
+    assert console.next_step_lines([_link("pending")]) == [
+        "Next Steps:",
+        " 🔗 Open pending: https://wb/pending",
+    ]
+    assert console.next_step_lines([]) == []
 
 
 @pytest.mark.parametrize("n, line", [(1, "   1 CVE suppressed by VEX."), (1200, "   1,200 CVEs")])
@@ -115,19 +172,12 @@ def test_findings_past_the_limit_are_counted():
 def test_the_gates_come_in_order_and_the_result_last(capsys):
     gates = {gate: _entry() for gate in (GATE_PENDING, GATE_POLICY, GATE_VULNERABILITIES)}
     gates[GATE_APPROVALS] = _entry(passed=False, summary="1 component is rejected.", action="Fix.")
-    results = GateResults(
-        generator={},
-        generated_at="",
-        workbench={},
-        project=Target("P", "P"),
-        scan=Target("S", "S"),
-        gates=gates,
-        overall_passed=False,
-        findings=[_finding("libb 2.0 is rejected for use in this project.")],
-    )
+    results = _results(gates, [_finding("libb 2.0 is rejected for use in this project.")])
     console.print_results(results)
     out = capsys.readouterr().out
     order = ["Pending files:", "Policy warnings:", "Vulnerabilities:", "Component approvals:"]
     assert [out.index(label) for label in order] == sorted(out.index(label) for label in order)
     assert out.index("What fails the job (1):") > out.index("Component approvals:")
+    assert out.index("Next Steps:") > out.index("What fails the job")
+    assert out.count("https://wb/pending") == 1  # once, in the next steps
     assert out.rstrip().splitlines()[-2] == "Overall Gate Status: ❌ FAILED"

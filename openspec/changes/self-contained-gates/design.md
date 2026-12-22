@@ -10,7 +10,7 @@
 | `services/gates/results.py` | `read_gates`, `look_up_details`, `build_summary`, `add_details`; `GATE_MODULES` |
 | `services/gates/paths.py`, `snippets.py` | Placing findings in the checkout |
 | `services/gate_results/` | The contract: `model`, `rules`, `text`, the schema and its reference |
-| `services/annotators/console.py` | What every run prints, from `GateResults` |
+| `services/annotators/console.py` | What every run prints, from `GateResults`: gate blocks, what fails the job, Next Steps |
 
 This replaces the layout in `blocking-annotation-details` design §1.
 
