@@ -7,7 +7,7 @@
 ## What Changes
 
 - **One module per gate** in `services/gates/`: `pending`, `policy`, `vulnerabilities`, `approvals`. Each reads its gate, looks up what its findings need, and words what it found, with the same four functions.
-- **The handler only runs the gates**: it finds the scan, waits for it, reads the gates, puts the results together, prints them and hands them to the annotator. It drops to 175 lines.
+- **The handler only runs the gates**: it finds the scan, waits for it, reads the gates, puts the results together, prints them and hands them to the annotator. It drops to 211 lines, from 865.
 - **The gates are read at once.** Their order in the output does not change.
 - **One set of words:** the console prints each gate's summary from the gate results, the same words the annotations use, with its Workbench pages. What fails the job follows, built from the gates' reads, so it costs no Workbench call; with `--annotation-mode detailed` it has the details too.
 - `gate_results` keeps only what the command writes: the model, rules, text and schema.
