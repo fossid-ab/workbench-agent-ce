@@ -103,8 +103,8 @@ jobs:
           --autoid-file-copyrights
 
       # --annotate needs GITHUB_ACTIONS to detect GitHub, and the summary file
-      # to write the job summary. The checkout, read-only, is where it finds the
-      # lines that match.
+      # to write the job summary. The checkout is where it finds the lines
+      # that match, and writes its log.
       - name: Evaluate Gates
         if: steps.changes.outputs.found == 'true'
         env:
@@ -117,7 +117,7 @@ jobs:
           -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
           -e GITHUB_ACTIONS -e GITHUB_STEP_SUMMARY \
           -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
-          -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+          -v "$GITHUB_WORKSPACE:/repo" -w /repo \
           -v "$RUNNER_TEMP/annotations:/annotations" \
           "$AGENT_IMAGE" \
           evaluate-gates \

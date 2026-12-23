@@ -40,7 +40,7 @@ concurrency:
 
 # Hardening notes:
 # - No pull request code runs here: the checkout is only read, to find the lines
-#   of what fails, and the container gets it read-only.
+#   of what fails. The agent writes only its log there.
 # - Workbench credentials go to the container with -e, never as flags.
 # - Branch names are attacker-controlled; they reach scripts only through
 #   environment variables, never ${{ }} expressions inside run blocks.
@@ -95,7 +95,7 @@ jobs:
           -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
           -e GITHUB_ACTIONS -e GITHUB_STEP_SUMMARY \
           -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
-          -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+          -v "$GITHUB_WORKSPACE:/repo" -w /repo \
           -v "$RUNNER_TEMP/annotations:/annotations" \
           "$AGENT_IMAGE" \
           evaluate-gates \
