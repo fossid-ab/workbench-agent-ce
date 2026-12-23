@@ -16,7 +16,7 @@ from workbench_agent.services.gates import GATE_MODULES
 PACKAGE = "workbench_agent.services.gates"
 SERVICES = Path(workbench_agent.__file__).parent / "services"
 FOLDER = SERVICES / "gates"
-SHARED = {"__init__", "base", "common", "paths", "results", "snippets"}
+SHARED = {"__init__", "base", "common", "manifests", "paths", "results", "snippets"}
 GATE_FILES = sorted(p for p in FOLDER.glob("*.py") if p.stem not in SHARED)
 
 #: Each gate's functions, in the order a run calls them; the first two call Workbench.

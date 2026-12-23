@@ -89,7 +89,8 @@ def setup_logging(log_level: str) -> logging.Logger:
     Set up logging configuration with file and console handlers.
 
     The log file always records at DEBUG so runs leave a full audit trail.
-    ``log_level`` controls console verbosity only.
+    ``log_level`` controls console verbosity only. When the file cannot be written,
+    as in a read-only working directory, a warning says so and the run goes on.
 
     Args:
         log_level: Console logging level (DEBUG, INFO, WARNING, ERROR)
@@ -105,14 +106,18 @@ def setup_logging(log_level: str) -> logging.Logger:
     for handler in root_logger.handlers[:]:
         root_logger.removeHandler(handler)
 
-    file_handler = logging.FileHandler("workbench-agent-log.txt", mode="w", encoding="utf-8")
-    file_formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(filename)s:%(lineno)d - " "%(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-    file_handler.setFormatter(file_formatter)
-    file_handler.setLevel(logging.DEBUG)
-    root_logger.addHandler(file_handler)
+    try:
+        file_handler = logging.FileHandler("workbench-agent-log.txt", mode="w", encoding="utf-8")
+    except OSError as e:
+        print(f"⚠️ Warning: No log file: {e}")
+    else:
+        file_formatter = logging.Formatter(
+            "%(asctime)s - %(name)s - %(levelname)s - %(filename)s:%(lineno)d - %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
+        )
+        file_handler.setFormatter(file_formatter)
+        file_handler.setLevel(logging.DEBUG)
+        root_logger.addHandler(file_handler)
 
     console_handler = logging.StreamHandler(sys.stdout)
     console_formatter = logging.Formatter("%(levelname)s: %(message)s")

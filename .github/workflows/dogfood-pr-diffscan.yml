@@ -10,6 +10,11 @@
 # To use this in your repository, add the WORKBENCH_URL, WORKBENCH_USER and
 # WORKBENCH_TOKEN secrets. GitHub does not give secrets to pull requests from
 # forks, so those are skipped.
+#
+# What fails the gates goes to code scanning, which shows it on the changed lines.
+# That needs GitHub Code Security in private repositories; without it, remove the
+# last two steps and the security-events permission. The category is this scan's
+# own: main's covers the whole repository, and this one only the changed files.
 
 name: PR Changed Files Scan with Gates
 
@@ -17,6 +22,7 @@ on: pull_request
 
 permissions:
   contents: read
+  security-events: write # to upload to code scanning
 
 # A new commit makes the running scan outdated, so its run is cancelled. GitHub
 # signals the step's shell; exec replaces the shell with docker, which passes the
@@ -97,7 +103,8 @@ jobs:
           --autoid-file-copyrights
 
       # --annotate needs GITHUB_ACTIONS to detect GitHub, and the summary file
-      # to write the job summary.
+      # to write the job summary. The checkout is where it finds the lines
+      # that match, and writes its log.
       - name: Evaluate Gates
         if: steps.changes.outputs.found == 'true'
         env:
@@ -105,10 +112,13 @@ jobs:
           WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
           WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
         run: |
+          mkdir -p "$RUNNER_TEMP/annotations"
           exec docker run --rm \
           -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
           -e GITHUB_ACTIONS -e GITHUB_STEP_SUMMARY \
           -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
+          -v "$GITHUB_WORKSPACE:/repo" -w /repo \
+          -v "$RUNNER_TEMP/annotations:/annotations" \
           "$AGENT_IMAGE" \
           evaluate-gates \
           --project-name "$GITHUB_REPOSITORY" \
@@ -116,4 +126,21 @@ jobs:
           --fail-on-pending \
           --fail-on-policy \
           --fail-on-vuln-severity high \
-          --annotate
+          --annotate \
+          --annotation-mode detailed \
+          --annotation-file-path /annotations/fossid-gate-results.sarif
+
+      - name: Check for a SARIF File
+        id: sarif
+        if: always() && steps.changes.outputs.found == 'true'
+        run: |
+          if [ -s "$RUNNER_TEMP/annotations/fossid-gate-results.sarif" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload to Code Scanning
+        if: always() && steps.sarif.outputs.found == 'true'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/annotations/fossid-gate-results.sarif
+          category: fossid-workbench-changed-files

@@ -4,9 +4,8 @@
 # The second uses evaluate-gates to fail on Pending IDs, Policy Warnings or
 # high vulnerabilities, in detailed annotation mode: one annotation per gate,
 # a job summary of every finding, and a SARIF file of every finding with a
-# file, uploaded to code scanning (category fossid-workbench).
-#
-# Pull request workflows use summary mode until diff mode lands.
+# file, uploaded to code scanning (category fossid-workbench). GitHub compares
+# pull requests with it, so dogfood-pr-scangit.yml uses the same category.
 #
 # The agent is installed from this checkout, so a manual run from a branch
 # tests that branch's agent against a scan of the same branch. The SARIF is

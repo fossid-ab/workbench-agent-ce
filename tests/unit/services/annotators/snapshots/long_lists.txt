@@ -1403,7 +1403,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             ]
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "3b61d4ec196d4ae847beab2636d92b8cf0fe69a0ce1cb22ad4d0eb09bd7de6bc",
@@ -1438,7 +1439,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "e5fb05307232e22f5aef47e1f1de581b7abd0d1a731ef7280ce3b6689b1ed5b4",
@@ -1473,7 +1475,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "84b62c82416c6dd99061e9371011f8f55eb1a0a658515dde39e95e32ca63df49",
@@ -1508,7 +1511,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "68f5eff0e029624a6713c522b742a846c13265f5ee7a108c53eb6560cde2c052",
@@ -1543,7 +1547,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "1c10f77540659915127c6ac703571bc3735d21230570323bd5c992f10cc98d53",
@@ -1578,7 +1583,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "885bb7408387062709fb518398de016601776bda655c56a125bd70993d1c275a",
@@ -1613,7 +1619,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "759c62cd80a093c4c5e4e3966fd785b004001ef1f20cece821c97423acc5071d",
@@ -1648,7 +1655,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "9881d099d52d36fba4db8bbdb37b87e38d3db4ccac31e6d616dc6f4eb44cefa0",
@@ -1683,7 +1691,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "6efacc9804b015dd004b7a8c8f6d7b09047e49dcd8d95648ca250a0acb6eb4e1",
@@ -1718,7 +1727,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "9d56e5dad14cf246cca537405637d29bdf1dc2dcca5fe78d2c1de11f7ce233f2",
@@ -1753,7 +1763,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "1ad4b10d67d900b7c5aea6a4c9875c5d7d21406a723849c9fa8fd8e91d54b4e0",
@@ -1788,7 +1799,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "b33476683031858c924d88f70675c61556940b0aa03ab82a84ae6163afd06182",
@@ -1823,7 +1835,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "a7c99f143ed3c2dd44e8a9adb45fceea14e6e648c86fa3fdfd25d707ce536489",
@@ -1858,7 +1871,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "1dbbf54e5c25fec3d62fbc531f70702701e58ec885a5ed4ac76a871fe05c92f7",
@@ -1893,7 +1907,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "f5a0884903fba79fe9f6d4064c0d8f98aaa216a0a7c4e228664f19cadb2ba92d",
@@ -1928,7 +1943,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "3f41600bfea481c4bce78548d0b5350acc3b7cf6cfc693d82ffe460f4c2d69e1",
@@ -1963,7 +1979,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "586aaacf65c2764d09265f3acfa4c780270a554ff965c1a50288673b7d70a12e",
@@ -1998,7 +2015,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "e407f128a312651e5ef235cd6ba3ef3c5716e99334d582234fa7c95f2da8e5ec",
@@ -2033,7 +2051,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "2be50cbc331d6e17fb890ebd6b4a1944db4089f402315f5034c8923ed177bf27",
@@ -2068,7 +2087,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "9c54b2ed9fe23679c5a5c0044dc1f8820873458ef56bce9bde8ff8d93e1852d6",
@@ -2103,7 +2123,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "2ce7f2142e15e96360b976f1fd49cf53a3e79643a956a0cea4a603e4f08ac1fe",
@@ -2138,7 +2159,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "b79c4cc6c75bf6527e328970eead134d4c17bfb8a55b831628746836682129c6",
@@ -2173,7 +2195,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "fa7464475efcf729e98bff12619e3b782024bc27451f11a50cc01765dbc45a12",
@@ -2208,7 +2231,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "c51f8d212f5fb984d23b0f1704fc9896eab383e631b3544c6cd0006b7d99d71d",
@@ -2233,7 +2257,8 @@ Annotations (json): 28 annotations, written to <folder>/json-detailed
       "details": {
         "source": "all",
         "count": 1200
-      }
+      },
+      "parts": []
     }
   ],
   "rules": {

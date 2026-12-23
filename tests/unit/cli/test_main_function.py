@@ -292,6 +292,19 @@ class TestHandlerReturnValues:
 class TestLoggingConfiguration:
     """Test proper logging configuration."""
 
+    def test_setup_logging_without_a_writable_folder(self, tmp_path, monkeypatch, capsys):
+        """A read-only checkout, as CI containers mount it, must not stop the run."""
+        (tmp_path / "workbench-agent-log.txt").mkdir()  # cannot be opened, even by root
+        monkeypatch.chdir(tmp_path)
+        root = logging.getLogger()
+        before, level = root.handlers[:], root.level
+        try:
+            setup_logging("INFO")
+            assert "Warning: No log file:" in capsys.readouterr().out
+            assert [type(h) for h in root.handlers] == [logging.StreamHandler]
+        finally:
+            root.handlers[:], root.level = before, level
+
     def test_setup_logging_downgrades_http_client_loggers(self):
         """urllib3/requests should not spam DEBUG when root accepts DEBUG."""
         setup_logging("DEBUG")
