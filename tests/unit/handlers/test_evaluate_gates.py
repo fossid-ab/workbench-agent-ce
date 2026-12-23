@@ -36,7 +36,8 @@ def test_every_gate_has_a_block_and_the_result_comes_last(capsys):
     passed, out = _console(capsys, client)
     assert passed is False
     assert "Pending files: ❌ fails the job" in out
-    assert "1 file has matches to review. Review it in Workbench." in out
+    assert "   1 file has matches to review.\n" in out
+    assert "Review it in Workbench." not in out
     assert "What fails the job (1):\n - src/a.c: This file has matches." in out
     assert out.index("What fails the job") < out.index("Next Steps:")
     assert out.index("Next Steps:") < out.index("Overall Gate Status: ❌ FAILED")

@@ -16,6 +16,7 @@ from workbench_agent.services.gate_results.model import (
     GATE_LABELS,
     STATUS_FAILED,
     STATUS_NOT_SUPPORTED,
+    STATUS_OK,
     Finding,
     GateEntry,
     GateResults,
@@ -43,9 +44,15 @@ def _state(entry: GateEntry) -> str:
 
 
 def gate_lines(gate: str, entry: GateEntry) -> List[str]:
-    """A gate's block: its state, then what it found and what to do."""
+    """
+    A gate's block: its state, then what it found.
+
+    What to do in Workbench is left to the next steps. A gate that was not read
+    says what to do here, since no Workbench page fixes that.
+    """
     lines = [f"{GATE_LABELS.get(gate, gate)}: {_state(entry)}"]
-    said = " ".join(part for part in (entry.summary, entry.action) if part)
+    action = "" if entry.status == STATUS_OK else entry.action
+    said = " ".join(part for part in (entry.summary, action) if part)
     if said:
         lines.append(f"   {said}")
     if entry.suppressed_by_vex:

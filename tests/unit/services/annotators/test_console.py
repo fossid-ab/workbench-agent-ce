@@ -52,14 +52,20 @@ def test_each_gate_says_how_it_went(entry, state):
     assert console.gate_lines(GATE_PENDING, entry)[0].startswith(f"Pending files: {state}")
 
 
-def test_a_gate_block_has_its_words_and_no_pages():
+def test_a_gate_block_says_only_what_was_found():
     entry = _entry(
         passed=False, summary="3 files have matches to review.", action="Review them in Workbench."
     )
     assert console.gate_lines(GATE_PENDING, entry) == [
         "Pending files: ❌ fails the job",
-        "   3 files have matches to review. Review them in Workbench.",
+        "   3 files have matches to review.",
     ]
+
+
+@pytest.mark.parametrize("status", [STATUS_FAILED, STATUS_NOT_SUPPORTED])
+def test_a_gate_that_was_not_read_says_what_to_do(status):
+    entry = _entry(status, passed=False, summary="It was not read.", action="Do this.")
+    assert console.gate_lines(GATE_PENDING, entry)[1] == "   It was not read. Do this."
 
 
 def _link(name):
