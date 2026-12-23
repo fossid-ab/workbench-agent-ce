@@ -4,7 +4,9 @@ import pytest
 
 from workbench_agent.services.annotators import sarif
 from workbench_agent.services.gate_results.model import (
+    Component,
     Finding,
+    FindingPart,
     GateEntry,
     GateResults,
     Link,
@@ -117,3 +119,62 @@ def test_results_stay_under_githubs_limit(monkeypatch):
     assert len(sarif.to_sarif(results)["runs"][0]["results"]) == 2
     assert sarif.left_out_note(results) == "3 more left out, over the SARIF limit"
     assert sarif.left_out_note(_results([])) == ""
+
+
+def _grouped(*places):
+    """A finding for the whole scan, with a part for each ``(id, path, line)``."""
+    finding = _finding("vulnerability/high", blocking=True, gate="vulnerabilities", risk="high")
+    finding.parts = [
+        FindingPart(
+            id=id_,
+            component=Component("lodash", "4.17.4"),
+            summary=f"Part {id_}.",
+            action="Review it in Workbench.",
+            message=f"**Part {id_}**",
+            location=Location(path, line),
+        )
+        for id_, path, line in places
+    ]
+    return finding
+
+
+def test_each_part_is_a_result_at_its_manifest():
+    log = sarif.to_sarif(_results([_grouped(("a", "package.json", 8), ("b", "web/pom.xml", 3))]))
+    first, second = log["runs"][0]["results"]
+    assert first["message"] == {
+        "text": "Part a. Review it in Workbench. https://wb/file",
+        "markdown": "**Part a**",
+    }
+    assert first["partialFingerprints"] == {"fossidFindingId/v1": "a"}
+    assert first["ruleId"] == "vulnerability/high" and first["level"] == "error"
+    place = second["locations"][0]["physicalLocation"]
+    assert place["artifactLocation"]["uri"] == "web/pom.xml"
+    assert place["region"] == {"startLine": 3}
+
+
+def test_parts_count_towards_the_limit(monkeypatch):
+    monkeypatch.setattr(sarif, "MAX_RESULTS", 1)
+    results = _results([_grouped(("a", "x", 1), ("b", "x", 1), ("c", "x", 1))])
+    assert len(sarif.located(results)) == 1
+    assert sarif.left_out_note(results) == "2 more left out, over the SARIF limit"
+
+
+def test_only_vulnerability_rules_have_a_security_severity():
+    log = sarif.to_sarif(
+        _results(
+            [_finding("pending-identification/snippet", Location("a.c")), _grouped(("a", "x", 1))]
+        )
+    )
+    pending, vulnerability = log["runs"][0]["tool"]["driver"]["rules"]
+    assert pending["properties"] == {"tags": ["fossid", "pending-identification"]}
+    assert vulnerability["properties"] == {
+        "tags": ["fossid", "vulnerability", "security"],
+        "security-severity": "8.0",
+    }
+
+
+@pytest.mark.parametrize(
+    "severity, low, high", [("critical", 9, 10), ("high", 7, 9), ("medium", 4, 7), ("low", 0, 4)]
+)
+def test_security_severity_falls_in_githubs_range(severity, low, high):
+    assert low < float(sarif.SECURITY_SEVERITY[f"vulnerability/{severity}"]) < high

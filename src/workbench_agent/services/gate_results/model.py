@@ -131,6 +131,23 @@ class Rule:
 
 
 @dataclass
+class FindingPart:
+    """
+    One dependency of a finding that groups several, at the manifest that brings it
+    in. For tools that show a finding at a file, such as code scanning.
+    """
+
+    #: Stable across runs, like ``Finding.id``.
+    id: str
+    component: Component
+    #: What was found, what to do, and both in markdown, as in ``Finding``.
+    summary: str
+    action: str
+    message: str
+    location: Location
+
+
+@dataclass
 class Finding:
     """One thing a gate found, located in the repository or at the whole scan."""
 
@@ -159,6 +176,8 @@ class Finding:
     license: Optional[License] = None
     links: List[Link] = field(default_factory=list)
     details: Dict[str, Any] = field(default_factory=dict)
+    #: The dependencies it groups whose manifest is known; the finding has them all.
+    parts: List[FindingPart] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

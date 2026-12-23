@@ -988,7 +988,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             ]
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
@@ -1034,7 +1035,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
           "component_license": "GPL-2.0-or-later",
           "component_license_category": "STRONG_COPYLEFT"
         }
-      }
+      },
+      "parts": []
     },
     {
       "id": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
@@ -1069,7 +1071,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "comment": "No GPL"
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
@@ -1122,7 +1125,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             ]
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
@@ -1159,7 +1163,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
         "licenses": [
           "GPL-3.0-only"
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e",
@@ -1185,7 +1190,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
           "label": "Identify this file in Workbench"
         }
       ],
-      "details": {}
+      "details": {},
+      "parts": []
     },
     {
       "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
@@ -1242,7 +1248,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "end_line": 8
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "19a7e18096176275c90518e9e427e58202c5cfe07607b1243b490a1b90b7f20f",
@@ -1274,7 +1281,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     }
   ],
   "rules": {

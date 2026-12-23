@@ -786,6 +786,46 @@
         }
       }
     },
+    "findingPart": {
+      "description": "One dependency of a finding that groups several, at the manifest that brings it in.",
+      "type": "object",
+      "required": [
+        "id",
+        "component",
+        "summary",
+        "action",
+        "message",
+        "location"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable fingerprint, as a finding's id.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "component": {
+          "$ref": "#/$defs/component"
+        },
+        "summary": {
+          "description": "What was found, plain text.",
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "description": "Markdown, as a finding's.",
+          "type": "string"
+        },
+        "location": {
+          "description": "The manifest, at the line of the direct dependency when it is found, else line 1.",
+          "$ref": "#/$defs/location"
+        }
+      }
+    },
     "finding": {
       "type": "object",
       "required": [
@@ -803,7 +843,8 @@
         "component",
         "license",
         "links",
-        "details"
+        "details",
+        "parts"
       ],
       "additionalProperties": false,
       "properties": {
@@ -861,7 +902,7 @@
           "type": "string"
         },
         "location": {
-          "description": "Null when the finding applies to the whole scan (all findings except pending files).",
+          "description": "Null when the finding applies to the whole scan (all findings except files). Its dependencies may have parts with one.",
           "oneOf": [
             {
               "$ref": "#/$defs/location"
@@ -899,6 +940,13 @@
         },
         "details": {
           "type": "object"
+        },
+        "parts": {
+          "description": "policy-warning/dependencies and vulnerability only: the grouped dependencies whose manifest is known, one each. The finding itself covers them all.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/findingPart"
+          }
         }
       },
       "allOf": [

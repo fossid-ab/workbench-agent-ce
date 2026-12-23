@@ -14,6 +14,8 @@ from workbench_agent.services.gate_results.model import (
     KIND_VULNERABILITY,
     STATUS_OK,
     Finding,
+    FindingPart,
+    Link,
 )
 from workbench_agent.services.gates.base import (
     READ_ERRORS,
@@ -25,15 +27,18 @@ from workbench_agent.services.gates.base import (
 )
 from workbench_agent.services.gates.common import (
     GateSummary,
+    and_list,
     bullets,
     component_label,
     count_list,
+    dependency_part,
     message,
     name_list,
     page_links,
     plural,
     review_action,
 )
+from workbench_agent.services.gates.manifests import Manifests
 
 logger = logging.getLogger("workbench-agent")
 
@@ -104,9 +109,18 @@ def read(run: GateRun) -> GateRead:
     )
 
 
-def look_up(run: GateRun, read: GateRead) -> None:
-    """Nothing: the read has everything the findings need."""
-    return None
+def look_up(run: GateRun, read: GateRead) -> Optional[List[Dict[str, Any]]]:
+    """The scan's dependencies, to tell where the vulnerable ones are declared."""
+    if read.status != STATUS_OK or read.passed:
+        return None
+    try:
+        return run.client.dependencies.list_dependencies(run.scan_code)
+    except READ_ERRORS as e:
+        print(
+            f"⚠️ Warning: The scan's dependencies could not be listed ({e}); "
+            "vulnerabilities are reported without the manifest they come from."
+        )
+        return None
 
 
 def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
@@ -148,6 +162,28 @@ def _breakdown(cves: List[Dict[str, Any]]) -> str:
     return ", ".join(f"{n} {s}" for s, n in counts.items() if n)
 
 
+def _component_part(
+    component: Dict[str, Any], component_id: str, manifests: Manifests, links: List[Link]
+) -> List[FindingPart]:
+    """``lodash 4.17.4 has 1 critical and 2 high vulnerabilities.``, with its CVEs."""
+    name, version = component["name"], component["version"]
+    n = component["counted"]
+    summary = (
+        f"{component_label(name, version)} has {and_list(component['breakdown'].split(', '))} "
+        f"{'vulnerability' if n == 1 else 'vulnerabilities'}."
+    )
+    cves = [
+        f"{c['cve']}: {c['severity']}"
+        + (f", CVSS {c['base_score']:g}" if c["base_score"] is not None else "")
+        for c in component["cves"]
+        if not c["suppressed"]
+    ]
+    declaration = manifests.declaration(name, version, component_id)
+    return dependency_part(
+        KIND_VULNERABILITY, name, version, (summary, bullets(cves)), declaration, links
+    )
+
+
 def _vex_line(severity: str, n: int) -> str:
     label = severity.capitalize()
     return f"{plural(n, f'{label} CVE is', f'{label} CVEs are')} suppressed by VEX."
@@ -155,7 +191,7 @@ def _vex_line(severity: str, n: int) -> str:
 
 def build_findings(
     read: GateRead,
-    details: None,
+    details: Optional[List[Dict[str, Any]]],
     options: GateOptions,
     workbench_links: Any,
     source_root: Optional[str] = None,
@@ -166,7 +202,10 @@ def build_findings(
 
     Each component appears once, under its highest severity. CVEs that VEX took
     out of the gate are counted by their own severity, in the group of that severity.
+    ``details`` has the scan's dependencies: those with a known manifest get a part.
     """
+    manifests = Manifests(details or [], source_root)
+    component_ids = {_vuln_component(row): row_text(row, "component_id") for row in read.items}
     counted, suppressed = read.items, read.suppressed
     components: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
     for rows, key in ((counted, "counted"), (suppressed, "suppressed")):
@@ -240,6 +279,13 @@ def build_findings(
                     ),
                     "components": group_rows,
                 },
+                parts=[
+                    part
+                    for c in group_rows
+                    for part in _component_part(
+                        c, component_ids.get((c["name"], c["version"]), ""), manifests, links
+                    )
+                ],
             )
         )
     return findings

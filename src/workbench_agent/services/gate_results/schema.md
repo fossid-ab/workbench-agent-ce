@@ -79,11 +79,29 @@ An empty `findings` list does not mean a clean scan: it is also empty in `summar
 | `license` | object \| null | `{identifier, category}`: the license behind the risk |
 | `links` | array | `{url, label}`: the Workbench page where the finding is resolved |
 | `details` | object | Depends on `kind` (see below) |
+| `parts` | array | For findings that group dependencies: one part for each whose manifest is known (see below). Empty for the others |
 
 `location.path` is relative to the directory `evaluate-gates` ran in, which is the repository root in
 CI, with forward slashes. Lines are 1-based. `end_line` is inclusive, or `null` when only the start
 is known. For blind scans the path is made repository-relative, and Workbench's own path is kept in
 `details.workbench_path`.
+
+### `parts`: grouped dependencies, each at its manifest
+
+A finding about dependencies covers the whole scan, so tools that need a file, such as code
+scanning, cannot show it. Its `parts` can be: show the finding, or its parts, never both. The
+finding always covers every dependency; `parts` only those whose manifest is known.
+
+| Field | Meaning |
+|---|---|
+| `id` | Fingerprint of the kind, the manifest and the dependency's name and version |
+| `component` | `{name, version}` |
+| `summary`, `action`, `message` | As for a finding. The page is the finding's first link. `summary` names the direct dependency that brings in a transitive one |
+| `location` | The manifest: the line that names the direct dependency, or line 1 when none does |
+
+The manifest is the one Workbench reports, or the one in the checkout that declares the project's
+name (npm, Yarn, pnpm, Composer, PyPI, Poetry, Cargo, Go). Run `evaluate-gates` in the checkout, or
+mount it, for these. A dependency gets no part when neither gives a file.
 
 ### Rendering risk and blocking
 

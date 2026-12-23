@@ -6,7 +6,7 @@ What the gate modules share: Workbench links, wording helpers and read errors.
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 from workbench_agent.services.gate_results import rules
 from workbench_agent.services.gate_results.model import (
@@ -16,12 +16,17 @@ from workbench_agent.services.gate_results.model import (
     GATE_POLICY,
     GATE_VULNERABILITIES,
     KIND_CHECK_ERROR,
+    Component,
     Finding,
+    FindingPart,
     GatePart,
     Link,
 )
 from workbench_agent.services.gate_results.text import markdown_text
 from workbench_agent.services.gates.base import GateRead
+
+if TYPE_CHECKING:
+    from workbench_agent.services.gates.manifests import Declaration
 
 logger = logging.getLogger("workbench-agent")
 
@@ -118,6 +123,36 @@ def file_link(workbench_links: Any, path: str) -> Optional[Link]:
 def message(summary: str, action: str, links: List[Link], extra: Sequence[str] = ()) -> str:
     """A finding's markdown: its summary and action, then the ``extra`` paragraphs."""
     return "\n\n".join([markdown_text(summary, action, links), *(e for e in extra if e)])
+
+
+def dependency_part(
+    kind: str,
+    name: str,
+    version: str,
+    found: Tuple[str, Sequence[str]],
+    declaration: Optional["Declaration"],
+    links: List[Link],
+) -> List[FindingPart]:
+    """
+    A dependency's own part of a finding, as a list: empty when nothing says where
+    it is declared. ``found`` is its summary and the message's extra paragraphs.
+    """
+    if not declaration:
+        return []
+    summary, extra = found
+    if declaration.brought_in_by:
+        summary += f" {declaration.brought_in_by} brings it in."
+    action, location = review_action(1), declaration.location
+    return [
+        FindingPart(
+            id=rules.fingerprint(kind, "dependency", location.path, f"{name}@{version}"),
+            component=Component(name, version),
+            summary=summary,
+            action=action,
+            message=message(summary, action, links, extra),
+            location=location,
+        )
+    ]
 
 
 def bullets(entries: List[str]) -> List[str]:

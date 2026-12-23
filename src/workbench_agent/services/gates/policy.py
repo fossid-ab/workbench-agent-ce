@@ -6,6 +6,7 @@ The policy warnings gate: one finding per identified file, and one for the depen
 
 import logging
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar
 
 from workbench_agent.api.exceptions import ApiError, NetworkError
@@ -15,6 +16,7 @@ from workbench_agent.services.gate_results.model import (
     KIND_POLICY,
     STATUS_OK,
     Finding,
+    FindingPart,
     GatePart,
     Link,
     Location,
@@ -34,6 +36,7 @@ from workbench_agent.services.gates.common import (
     and_list,
     bullets,
     component_label,
+    dependency_part,
     file_link,
     message,
     page_links,
@@ -42,6 +45,7 @@ from workbench_agent.services.gates.common import (
     short_list,
     workbench_link,
 )
+from workbench_agent.services.gates.manifests import Manifests
 from workbench_agent.services.gates.paths import repository_path
 
 if TYPE_CHECKING:
@@ -147,6 +151,8 @@ class PolicyLists:
 
     files: Optional[List[PolicyFile]] = None
     dependencies: Optional[List[PolicyDependency]] = None
+    #: Every dependency row of the scan, to tell where they are declared.
+    dependency_rows: List[Dict[str, Any]] = field(default_factory=list)
     #: Why a source (``files`` or ``dependencies``) could not be listed.
     problems: Dict[str, str] = field(default_factory=dict)
 
@@ -247,16 +253,17 @@ def _name_licenses(
 
 
 def _policy_dependencies(
-    client: "WorkbenchClient", scan_code: str, count: int
+    client: "WorkbenchClient", scan_code: str, count: int, all_rows: List[Dict[str, Any]]
 ) -> List[PolicyDependency]:
     """
     Workbench has no call for these, so each dependency's license is matched
-    against the rules, the way Workbench counts them.
+    against the rules, the way Workbench counts them. ``all_rows`` gets every row.
     """
     info = client.policy.get_scan_dependency_policy_warnings_info(scan_code)
     rule_rows = _policy_rules(info)
     found: Dict[Any, PolicyDependency] = {}
-    for row in client.dependencies.list_dependencies(scan_code):
+    all_rows += client.dependencies.list_dependencies(scan_code)
+    for row in all_rows:
         triggered_rules = [rule for rule_row, rule in rule_rows if _triggers(row, rule_row, rule)]
         if triggered_rules:
             name, version = row_text(row, "name"), row_text(row, "version")
@@ -303,7 +310,9 @@ def look_up_policy_lists(
             return None
 
     lists.files = attempt("files", _policy_files)
-    lists.dependencies = attempt("dependencies", _policy_dependencies)
+    lists.dependencies = attempt(
+        "dependencies", partial(_policy_dependencies, all_rows=lists.dependency_rows)
+    )
     return lists
 
 
@@ -445,8 +454,23 @@ def _dependency_label(dependency: PolicyDependency) -> str:
     return component_label(dependency.name, dependency.version) + license_
 
 
-def _dependencies_finding(dependencies: List[PolicyDependency], links: List[Link]) -> Finding:
-    """One finding for them all: they have no file to show a finding at."""
+def _dependency_part(
+    dependency: PolicyDependency, manifests: Manifests, links: List[Link]
+) -> List[FindingPart]:
+    name, version = dependency.name, dependency.version
+    label = component_label(name, version)
+    if dependency.license:
+        summary = _carries(label, [dependency.license], dependency.rules)
+    else:
+        summary = f"{label} triggers {_rules_triggered(dependency.rules)}."
+    declaration = manifests.declaration(name, version)
+    return dependency_part(KIND_POLICY, name, version, (summary, ()), declaration, links)
+
+
+def _dependencies_finding(
+    dependencies: List[PolicyDependency], manifests: Manifests, links: List[Link]
+) -> Finding:
+    """One finding for them all, with a part for each whose manifest is known."""
     n = len(dependencies)
     labels = [_dependency_label(d) for d in dependencies]
     first = dependencies[0]
@@ -468,6 +492,7 @@ def _dependencies_finding(dependencies: List[PolicyDependency], links: List[Link
         id=rules.fingerprint(
             KIND_POLICY, "dependencies", *sorted(f"{d.name}@{d.version}" for d in dependencies)
         ),
+        parts=[part for d in dependencies for part in _dependency_part(d, manifests, links)],
     )
 
 
@@ -503,7 +528,8 @@ def build_findings(
                 for file in lists.files
             ]
         elif source == "dependencies" and lists.dependencies:
-            findings.append(_dependencies_finding(lists.dependencies, source_links))
+            manifests = Manifests(lists.dependency_rows, source_root)
+            findings.append(_dependencies_finding(lists.dependencies, manifests, source_links))
         else:
             summary = _have_warnings({source: count})
             about = {"source": source, "count": count}

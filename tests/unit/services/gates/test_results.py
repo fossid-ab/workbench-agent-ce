@@ -166,6 +166,7 @@ def test_finding_fields_in_json():
         "license",
         "links",
         "details",
+        "parts",
     }
     assert finding["location"] == {"path": "src/a.c", "begin_line": 1, "end_line": None}
     assert finding["links"] == [{"url": "https://wb/file/src/a.c", "label": "Identify"}]

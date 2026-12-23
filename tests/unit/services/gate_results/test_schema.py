@@ -79,7 +79,7 @@ def _links():
     return links
 
 
-def _build(reads, options, client=None, source_root=None, policy_lists=None):
+def _build(reads, options, client=None, source_root=None, policy_lists=None, dependency_rows=None):
     matches = None
     if client:
         matches = look_up_top_matches(client, "SCAN", reads[GATE_PENDING].items, source_root)
@@ -91,6 +91,7 @@ def _build(reads, options, client=None, source_root=None, policy_lists=None):
         overall_passed=False,
         top_matches=matches,
         policy_lists=policy_lists,
+        dependency_rows=dependency_rows,
         workbench_links=_links(),
         workbench_url="https://wb",
         workbench_version="2026.3.1",
@@ -162,7 +163,23 @@ def _every_kind(tmp_path):
             PolicyDependency("b", "2", "X", [weak]),
         ],
     )
-    return _build(reads, options, client=client, source_root=str(root), policy_lists=lists)
+    (root / "requirements.txt").write_text("lib==1.0\n")
+    project = "PyPI::requirements.txt:N/A:"
+    chain = json.dumps({"x": {"project_id": project, "0": "PyPI::lib:1.0"}})
+    rows = [
+        {"package_id": f"PyPI::{name}:{version}", "name": name, "version": version,
+         "detailed_dependency_info": chain}
+        for name, version in (("lib", "1.0"), ("a", "1"))
+    ]  # fmt: skip
+    lists.dependency_rows = rows
+    return _build(
+        reads,
+        options,
+        client=client,
+        source_root=str(root),
+        policy_lists=lists,
+        dependency_rows=rows,
+    )
 
 
 @pytest.fixture(scope="module")
@@ -193,6 +210,10 @@ def test_every_kind_and_details_variant_matches_the_schema(tmp_path, validator):
     data = _every_kind(tmp_path)
     assert _errors(validator, data) == []
 
+    assert {f["rule_id"] for f in data["findings"] if f["parts"]} == {
+        "vulnerability/critical",
+        "policy-warning/dependencies",
+    }
     kinds = {f["kind"] for f in data["findings"]}
     assert kinds == set(KINDS) - {"check_error"}
     details = [f["details"] for f in data["findings"]]
