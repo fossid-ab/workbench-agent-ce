@@ -23,3 +23,9 @@ To check policy warnings, which need a license that the scan identifies by itsel
 | `licensed/tide_table.c` | Own sample code with the classic header | GPL-2.0-or-later |
 | `licensed/paletteMixer.js` | Own sample code with an SPDX tag | LGPL-2.1-only |
 | `requirements.txt` | Packages that are never installed | GPL and LGPL |
+
+To check vulnerabilities, both in a listed package and in one that it brings in:
+
+| File | What |
+|---|---|
+| `vulnerable/requirements.txt` | Old Jinja2 and requests versions that are never installed |

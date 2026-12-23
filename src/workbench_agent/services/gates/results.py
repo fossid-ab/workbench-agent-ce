@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/builder.py
+# workbench_agent/services/gates/results.py
 
 """
 Build ``GateResults`` from what the ``evaluate-gates`` gates read.
@@ -16,15 +16,6 @@ from typing import Any, Dict, List, Optional
 
 from workbench_agent import __version__
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.gates import approvals, pending, policy, vulnerabilities
-from workbench_agent.services.gate_results.gates.common import (
-    check_error_finding,
-    failed_summary,
-    unsupported_summary,
-    workbench_link,
-)
-from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.lookups import PolicyLists, TopMatches
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -39,8 +30,17 @@ from workbench_agent.services.gate_results.model import (
     GateResults,
     Target,
 )
+from workbench_agent.services.gates import approvals, pending, policy, vulnerabilities
+from workbench_agent.services.gates.base import GateOptions, GateRead, GateRun, in_threads
+from workbench_agent.services.gates.common import (
+    check_error_finding,
+    failed_summary,
+    unsupported_summary,
+    workbench_link,
+)
+from workbench_agent.services.gates.pending import TopMatches
 
-#: The module that words each gate's results.
+#: Each gate's module: see the package's docstring for what each has.
 GATE_MODULES: Dict[str, Any] = {
     GATE_PENDING: pending,
     GATE_POLICY: policy,
@@ -49,12 +49,26 @@ GATE_MODULES: Dict[str, Any] = {
 }
 
 
+def read_gates(run: GateRun) -> Dict[str, GateRead]:
+    """Every gate's read, in gate order. They do not depend on each other, so they run at once."""
+    reads: Dict[str, GateRead] = {}
+    for gate, read, error in in_threads(lambda g: GATE_MODULES[g].read(run), list(GATES)):
+        if error is not None:
+            raise error
+        reads[gate] = read  # type: ignore[assignment]
+    return {gate: reads[gate] for gate in GATES}
+
+
+def look_up_details(run: GateRun, reads: Dict[str, GateRead]) -> Dict[str, Any]:
+    """What each gate's findings need beyond its read; ``None`` for a gate with nothing to add."""
+    return {gate: GATE_MODULES[gate].look_up(run, reads[gate]) for gate in GATES}
+
+
 def _gate_findings(
     gate: str,
     read: GateRead,
+    details: Any,
     options: GateOptions,
-    matches: TopMatches,
-    policy_lists: PolicyLists,
     workbench_links: Any,
     source_root: Optional[str],
 ) -> List[Finding]:
@@ -63,11 +77,7 @@ def _gate_findings(
         return [check_error_finding(gate, read, workbench_links)] if read.enabled else []
     if read.status != STATUS_OK:
         return []
-    if gate == GATE_PENDING:
-        return pending.build_findings(read, options, workbench_links, matches, source_root)
-    if gate == GATE_POLICY:
-        return policy.build_findings(read, options, workbench_links, policy_lists, source_root)
-    return GATE_MODULES[gate].build_findings(read, options, workbench_links)
+    return GATE_MODULES[gate].build_findings(read, details, options, workbench_links, source_root)
 
 
 def _gate_entry(gate: str, read: GateRead, workbench_links: Any) -> GateEntry:
@@ -129,8 +139,7 @@ def add_details(
     *,
     reads: Dict[str, GateRead],
     options: GateOptions,
-    top_matches: Optional[TopMatches] = None,
-    policy_lists: Optional[PolicyLists] = None,
+    details: Optional[Dict[str, Any]] = None,
     workbench_links: Any = None,
     source_root: Optional[str] = None,
 ) -> GateResults:
@@ -138,27 +147,22 @@ def add_details(
     A copy of ``results`` with the findings: what fails the job under ``options``,
     and nothing else. The summaries stay as they are.
 
-    From ``lookups``: ``top_matches`` adds each pending file's best KB match, and
-    ``policy_lists`` names what has policy warnings. Without them, the gates' own
-    reads are all that is used.
-    ``source_root`` (default: the working directory) is the checkout that file
-    paths are made relative to.
+    ``details`` is what ``look_up_details`` returned, by gate; without it, the
+    gates' own reads are all that is used. ``source_root`` (default: the working
+    directory) is the checkout that file paths are made relative to.
     """
-    matches = top_matches or TopMatches()
+    found = details or {}
     findings: List[Finding] = []
     for gate in GATES:
+        read = reads[gate]
         findings += _gate_findings(
-            gate,
-            reads[gate],
-            options,
-            matches,
-            policy_lists or PolicyLists(),
-            workbench_links,
-            source_root,
+            gate, read, found.get(gate), options, workbench_links, source_root
         )
     gates = dict(results.gates)
+    matches = found.get(GATE_PENDING)
     if reads[GATE_PENDING].status == STATUS_OK:
-        gates[GATE_PENDING] = replace(gates[GATE_PENDING], top_matches_looked_up=matches.looked_up)
+        looked_up = matches.looked_up if isinstance(matches, TopMatches) else 0
+        gates[GATE_PENDING] = replace(gates[GATE_PENDING], top_matches_looked_up=looked_up)
     return replace(
         results,
         gates=gates,
@@ -175,4 +179,10 @@ def _with_url(target: Target, workbench_links: Any, link_name: str) -> Target:
     return replace(target, url=link.url) if link else target
 
 
-__all__ = ["GATE_MODULES", "add_details", "build_summary"]
+__all__ = [
+    "GATE_MODULES",
+    "add_details",
+    "build_summary",
+    "look_up_details",
+    "read_gates",
+]

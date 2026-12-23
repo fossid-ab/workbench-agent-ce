@@ -383,7 +383,8 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
       "details": {
         "gate": "pending_files",
         "error": "timeout."
-      }
+      },
+      "parts": []
     },
     {
       "id": "d0d472c6ebb857bb09741d24f70b0ec5664dd11b0ca3ec7fbf89bf63fc583815",
@@ -408,7 +409,8 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
       "details": {
         "gate": "vulnerabilities",
         "error": "timeout."
-      }
+      },
+      "parts": []
     }
   ],
   "rules": {

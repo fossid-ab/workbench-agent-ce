@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/paths.py
+# workbench_agent/services/gates/paths.py
 
 """
 Turn the paths Workbench stores into paths relative to the scanned checkout.

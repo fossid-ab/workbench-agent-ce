@@ -10,7 +10,7 @@ Workbench, and it never decides whether the job passes.
 Each SCM's module stands alone, so a change in its platform's API or report
 format is a change to that module only. It may import this module, ``notes``, a
 format such as ``sarif``, the gate results ``model`` and ``json_output``, never
-another SCM's module, the builder or the handler
+another SCM's module, the gates or the handler
 (``tests/unit/services/annotators/test_boundaries.py`` checks this).
 
 What each field means, and how risk and blocking map to an SCM's levels, is in

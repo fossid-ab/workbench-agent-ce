@@ -1,4 +1,4 @@
-# workbench_agent/services/gate_results/gates/common.py
+# workbench_agent/services/gates/common.py
 
 """
 What the gate modules share: Workbench links, wording helpers and read errors.
@@ -6,10 +6,9 @@ What the gate modules share: Workbench links, wording helpers and read errors.
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.inputs import GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_LABELS,
@@ -17,11 +16,17 @@ from workbench_agent.services.gate_results.model import (
     GATE_POLICY,
     GATE_VULNERABILITIES,
     KIND_CHECK_ERROR,
+    Component,
     Finding,
+    FindingPart,
     GatePart,
     Link,
 )
 from workbench_agent.services.gate_results.text import markdown_text
+from workbench_agent.services.gates.base import GateRead
+
+if TYPE_CHECKING:
+    from workbench_agent.services.gates.manifests import Declaration
 
 logger = logging.getLogger("workbench-agent")
 
@@ -120,12 +125,42 @@ def message(summary: str, action: str, links: List[Link], extra: Sequence[str] =
     return "\n\n".join([markdown_text(summary, action, links), *(e for e in extra if e)])
 
 
+def dependency_part(
+    kind: str,
+    name: str,
+    version: str,
+    found: Tuple[str, Sequence[str]],
+    declaration: Optional["Declaration"],
+    links: List[Link],
+) -> List[FindingPart]:
+    """
+    A dependency's own part of a finding, as a list: empty when nothing says where
+    it is declared. ``found`` is its summary and the message's extra paragraphs.
+    """
+    if not declaration:
+        return []
+    summary, extra = found
+    if declaration.brought_in_by:
+        summary += f" {declaration.brought_in_by} brings it in."
+    action, location = review_action(1), declaration.location
+    return [
+        FindingPart(
+            id=rules.fingerprint(kind, "dependency", location.path, f"{name}@{version}"),
+            component=Component(name, version),
+            summary=summary,
+            action=action,
+            message=message(summary, action, links, extra),
+            location=location,
+        )
+    ]
+
+
 def bullets(entries: List[str]) -> List[str]:
     """A markdown list of at most ``COMPONENT_MESSAGE_LIMIT`` entries, and how many are left."""
     shown = entries[:COMPONENT_MESSAGE_LIMIT]
     rest = len(entries) - len(shown)
     return ["\n".join(f"- {entry}" for entry in shown)] + (
-        [f"... and {rest} more."] if rest else []
+        [f"... and {rest:,} more."] if rest else []
     )
 
 
@@ -137,9 +172,13 @@ def component_label(name: str, version: str) -> str:
 
 def name_list(components: List[Dict[str, Any]]) -> str:
     """``a 1.0 and b 2.0``, or ``a 1.0, b 2.0, c 3.0 and 4 more``."""
-    names = [component_label(c["name"], c["version"]) for c in components]
-    rest = len(names) - SUMMARY_NAME_LIMIT
-    return and_list(names[:SUMMARY_NAME_LIMIT] + [f"{rest} more"] if rest > 0 else names)
+    return short_list([component_label(c["name"], c["version"]) for c in components])
+
+
+def short_list(items: List[str]) -> str:
+    """The first ``SUMMARY_NAME_LIMIT`` items, and how many are left."""
+    rest = len(items) - SUMMARY_NAME_LIMIT
+    return and_list(items[:SUMMARY_NAME_LIMIT] + [f"{rest:,} more"] if rest > 0 else items)
 
 
 def and_list(items: List[str]) -> str:

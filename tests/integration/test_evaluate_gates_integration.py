@@ -252,13 +252,14 @@ class TestEvaluateGatesApprovalsIntegration:
         project_code, scan_code = mock_workbench_api.approvals.get_scan_approvals.call_args.args
         assert project_code and scan_code and project_code != scan_code
         out = capsys.readouterr().out
-        assert "Component Approvals: 1 approved, 1 rejected, 1 not requested" in out
+        assert "Component approvals: ⚠️ found, not set to fail the job" in out
+        assert "3 components: 1 rejected, 1 without an approval request, 1 approved." in out
 
     def test_fails_on_listed_status(self, mock_workbench_api, capsys):
         assert self._run(mock_workbench_api, "--fail-on-approval-status", "rejected") != 0
         out = capsys.readouterr().out
-        assert "Component Approvals Gate: ❌ FAILED" in out
-        assert "libb 2.0 [REJECTED]" in out
+        assert "Component approvals: ❌ fails the job" in out
+        assert " - libb 2.0 is rejected for use in this project." in out
         assert "Overall Gate Status: ❌ FAILED" in out
 
     def test_passes_when_status_absent(self, mock_workbench_api):

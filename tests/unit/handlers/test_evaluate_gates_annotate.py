@@ -227,7 +227,7 @@ def test_build_failure_says_annotations_were_skipped(tmp_path, monkeypatch, no_c
         passed = handle_evaluate_gates(_client(), _annotate_params("github"))
     out = capsys.readouterr().out
     assert passed is False
-    assert "No annotations: gate results not built: boom" in out
+    assert "Gate results not built, so no annotations: boom" in out
     assert "::" not in out
 
 
@@ -283,7 +283,7 @@ def test_policy_details_name_files_and_dependencies(tmp_path, monkeypatch, no_ci
     )
     assert {f["summary"] for f in _findings(tmp_path)} == {
         "This file has a policy warning for weak copyleft licenses.",
-        "1 dependency has policy warnings: lib 1.0.",
+        "1 dependency triggers policy rules: lib 1.0.",
     }
     client.policy.get_files_under_policy_rule.assert_called_once_with("SCAN", 5)
     assert "could not be listed" not in capsys.readouterr().out
@@ -337,7 +337,7 @@ def test_details_without_fail_on_options_say_so(tmp_path, monkeypatch, no_ci, ca
 def test_an_error_in_the_details_keeps_the_summary(tmp_path, monkeypatch, no_ci, capsys, target):
     monkeypatch.chdir(tmp_path)
     with patch(
-        "workbench_agent.services.gate_results.gates.pending.build_findings",
+        "workbench_agent.services.gates.pending.build_findings",
         side_effect=KeyError("row"),
     ):
         passed = handle_evaluate_gates(
@@ -355,7 +355,7 @@ def test_an_error_in_the_details_writes_no_sarif(tmp_path, monkeypatch, no_ci, c
     """Code scanning would take a SARIF without results to mean that everything is fixed."""
     monkeypatch.chdir(tmp_path)
     with patch(
-        "workbench_agent.handlers.evaluate_gates.look_up_top_matches", side_effect=KeyError("row")
+        "workbench_agent.services.gates.pending.look_up_top_matches", side_effect=KeyError("row")
     ):
         handle_evaluate_gates(_client(), _annotate_params(target, annotation_mode="detailed"))
     assert list(tmp_path.iterdir()) == []

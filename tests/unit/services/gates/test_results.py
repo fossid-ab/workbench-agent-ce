@@ -9,12 +9,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from workbench_agent.api.exceptions import ApiError
-from workbench_agent.services.gate_results import lookups
-from workbench_agent.services.gate_results.builder import (
-    add_details,
-    build_summary,
-)
-from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -22,6 +16,12 @@ from workbench_agent.services.gate_results.model import (
     GATE_VULNERABILITIES,
     Location,
     Target,
+)
+from workbench_agent.services.gates import pending
+from workbench_agent.services.gates.base import GateOptions, GateRead
+from workbench_agent.services.gates.results import (
+    add_details,
+    build_summary,
 )
 
 from ..helpers import build_gate_results
@@ -99,7 +99,7 @@ def _matches(client, reads, scan_code="SCAN", source_root=None):
     """What the handler looks up and hands to the builder."""
     if client is None:
         return None
-    return lookups.look_up_top_matches(client, scan_code, reads[GATE_PENDING].items, source_root)
+    return pending.look_up_top_matches(client, scan_code, reads[GATE_PENDING].items, source_root)
 
 
 def _build(reads=None, options=ALL, client=None, links=None, overall_passed=True):
@@ -166,6 +166,7 @@ def test_finding_fields_in_json():
         "license",
         "links",
         "details",
+        "parts",
     }
     assert finding["location"] == {"path": "src/a.c", "begin_line": 1, "end_line": None}
     assert finding["links"] == [{"url": "https://wb/file/src/a.c", "label": "Identify"}]
@@ -302,7 +303,7 @@ def test_copyleft_top_match_is_high_risk_and_named():
 
 
 def test_lookups_capped_and_failures_reported_without_match(monkeypatch):
-    monkeypatch.setattr(lookups, "TOP_MATCH_LIMIT", 3)
+    monkeypatch.setattr(pending, "TOP_MATCH_LIMIT", 3)
     client = MagicMock()
 
     def get_matches(scan_code, path):

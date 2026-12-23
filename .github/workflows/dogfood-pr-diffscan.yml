@@ -10,6 +10,11 @@
 # To use this in your repository, add the WORKBENCH_URL, WORKBENCH_USER and
 # WORKBENCH_TOKEN secrets. GitHub does not give secrets to pull requests from
 # forks, so those are skipped.
+#
+# What fails the gates goes to code scanning, which shows it on the changed lines.
+# That needs GitHub Code Security in private repositories; without it, remove the
+# last two steps and the security-events permission. The category is this scan's
+# own: main's covers the whole repository, and this one only the changed files.
 
 name: PR Changed Files Scan with Gates
 
@@ -17,7 +22,7 @@ on: pull_request
 
 permissions:
   contents: read
-  security-events: write
+  security-events: write # to upload to code scanning
 
 # A new commit makes the running scan outdated, so its run is cancelled. GitHub
 # signals the step's shell; exec replaces the shell with docker, which passes the
@@ -98,7 +103,8 @@ jobs:
           --autoid-file-copyrights
 
       # --annotate needs GITHUB_ACTIONS to detect GitHub, and the summary file
-      # to write the job summary.
+      # to write the job summary. The checkout is where it finds the lines
+      # that match, and writes its log.
       - name: Evaluate Gates
         if: steps.changes.outputs.found == 'true'
         env:
@@ -137,4 +143,4 @@ jobs:
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/annotations/fossid-gate-results.sarif
-          category: fossid-workbench
+          category: fossid-workbench-changed-files

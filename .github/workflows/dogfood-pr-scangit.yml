@@ -14,12 +14,20 @@
 # - Add the WORKBENCH_URL, WORKBENCH_USER and WORKBENCH_TOKEN secrets. GitHub
 #   does not give secrets to pull requests from forks, so those are skipped.
 # - For a private repository, give Workbench access to it (Git SCM Integration).
+#
+# What fails the gates goes to code scanning, dependencies included, at the
+# manifest that brings them in. The category is that of main's scan
+# (dogfood-scan-git.yml), so the pull request shows what it adds to main.
+# That needs GitHub Code Security in private repositories; without it, remove the
+# last two steps and the security-events permission.
 
 name: PR Branch Scan with Gates
 
 on: pull_request
 
-permissions: {}
+permissions:
+  contents: read
+  security-events: write # to upload to code scanning
 
 # A new commit makes the running scan outdated, so its run is cancelled. GitHub
 # signals the step's shell; exec replaces the shell with docker, which passes the
@@ -31,12 +39,14 @@ concurrency:
   cancel-in-progress: true
 
 # Hardening notes:
-# - Nothing is checked out: no pull request code runs here.
+# - No pull request code runs here: the checkout is only read, to find the lines
+#   of what fails. The agent writes only its log there.
 # - Workbench credentials go to the container with -e, never as flags.
 # - Branch names are attacker-controlled; they reach scripts only through
 #   environment variables, never ${{ }} expressions inside run blocks.
 # - evaluate-gates --annotate annotates the run and the pull request through
-#   the job log and the job summary: no token or extra permission needed.
+#   the job log and the job summary, without a token. Only the code scanning
+#   upload has one, with security-events: write.
 
 jobs:
   scan-branch:
@@ -47,6 +57,11 @@ jobs:
       AGENT_IMAGE: ghcr.io/fossid-ab/workbench-agent-ce:edge
       SCAN_NAME: PR-${{ github.event.pull_request.number }}-HEAD-${{ github.head_ref }}
     steps:
+      - name: Checkout Pull Request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
       - name: Clone and Scan the Branch
         env:
           WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
@@ -67,18 +82,21 @@ jobs:
           --autoid-file-licenses \
           --autoid-file-copyrights
 
-      # --annotate needs GITHUB_ACTIONS to
-      # detect GitHub, and the summary file to write the job summary.
+      # --annotate needs GITHUB_ACTIONS to detect GitHub, and the summary file
+      # to write the job summary.
       - name: Evaluate Gates
         env:
           WORKBENCH_URL: ${{ secrets.WORKBENCH_URL }}
           WORKBENCH_USER: ${{ secrets.WORKBENCH_USER }}
           WORKBENCH_TOKEN: ${{ secrets.WORKBENCH_TOKEN }}
         run: |
+          mkdir -p "$RUNNER_TEMP/annotations"
           exec docker run --rm \
           -e WORKBENCH_URL -e WORKBENCH_USER -e WORKBENCH_TOKEN \
           -e GITHUB_ACTIONS -e GITHUB_STEP_SUMMARY \
           -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
+          -v "$GITHUB_WORKSPACE:/repo" -w /repo \
+          -v "$RUNNER_TEMP/annotations:/annotations" \
           "$AGENT_IMAGE" \
           evaluate-gates \
           --project-name "$GITHUB_REPOSITORY" \
@@ -87,4 +105,20 @@ jobs:
           --fail-on-policy \
           --fail-on-vuln-severity high \
           --annotate \
-          --annotation-mode detailed
+          --annotation-mode detailed \
+          --annotation-file-path /annotations/fossid-gate-results.sarif
+
+      - name: Check for a SARIF File
+        id: sarif
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/annotations/fossid-gate-results.sarif" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload to Code Scanning
+        if: always() && steps.sarif.outputs.found == 'true'
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/annotations/fossid-gate-results.sarif
+          category: fossid-workbench

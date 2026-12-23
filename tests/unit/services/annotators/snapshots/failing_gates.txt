@@ -47,8 +47,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
 | critical | **Components with critical vulnerabilities**<br>1 component has critical vulnerabilities: lib 1.0. [Review it in Workbench](https://wb.example.com/vulnerabilities). | Whole scan |
 | high | **Matches to review: src/gpl.c**<br>This file matches op6 1.0, licensed as GPL-2.0-only. [Review it in Workbench](https://wb.example.com/file/src/gpl.c). | `src/gpl.c` line 1 |
 | high | **Rejected component: openssl 1.0**<br>openssl 1.0 is rejected for use in this project: "No GPL". Remove or replace it. [View in Workbench](https://wb.example.com/components) | Whole scan |
-| medium | **Dependencies with policy warnings**<br>2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. [Review them in Workbench](https://wb.example.com/dependencies). | Whole scan |
-| medium | **Policy warning: src/editor.js**<br>This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://wb.example.com/file/src/editor.js). | `src/editor.js` line 1 |
+| medium | **Dependencies with policy warnings**<br>2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only). [Review them in Workbench](https://wb.example.com/dependencies). | Whole scan |
+| medium | **Policy warning: src/editor.js**<br>This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. [Review it in Workbench](https://wb.example.com/file/src/editor.js). | `src/editor.js` line 1 |
 | low | **Matches to review: src/none.c**<br>This file has matches. [Review it in Workbench](https://wb.example.com/file/src/none.c). | `src/none.c` line 1 |
 | low | **Matches to review: src/snippet.c**<br>Part of this file matches zlib 1.3, licensed as Zlib. [Review it in Workbench](https://wb.example.com/file/src/snippet.c). | `src/snippet.c` line 2–3 |
 | low | **Components without an approval request**<br>1 component has no approval request: curl 1.0. [Request approval in Workbench](https://wb.example.com/project). | Whole scan |
@@ -165,8 +165,8 @@ Annotations (github): 5 annotations, written to <folder>/github-detailed; 4 find
           "ruleIndex": 2,
           "level": "error",
           "message": {
-            "text": "This file has a policy warning for strong copyleft licenses. Review it in Workbench. https://wb.example.com/file/src/editor.js",
-            "markdown": "This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://wb.example.com/file/src/editor.js)."
+            "text": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. Review it in Workbench. https://wb.example.com/file/src/editor.js",
+            "markdown": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. [Review it in Workbench](https://wb.example.com/file/src/editor.js)."
           },
           "locations": [
             {
@@ -521,9 +521,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-policy_warning",
-    "description": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. Review them in Workbench. https://wb.example.com/dependencies",
+    "description": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only). Review them in Workbench. https://wb.example.com/dependencies",
     "content": {
-      "body": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. [Review them in Workbench](https://wb.example.com/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses"
+      "body": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only). [Review them in Workbench](https://wb.example.com/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): 2 policy rules\n- readline 8.2 (GPL-3.0-only): the Strong Copyleft policy rule"
     },
     "categories": [
       "Compatibility"
@@ -540,9 +540,9 @@ Annotations (gitlab): 13 annotations, written to <folder>/gitlab-detailed
   {
     "type": "issue",
     "check_name": "fossid-policy_warning",
-    "description": "This file has a policy warning for strong copyleft licenses. Review it in Workbench. https://wb.example.com/file/src/editor.js",
+    "description": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. Review it in Workbench. https://wb.example.com/file/src/editor.js",
     "content": {
-      "body": "This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://wb.example.com/file/src/editor.js)."
+      "body": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. [Review it in Workbench](https://wb.example.com/file/src/editor.js)."
     },
     "categories": [
       "Compatibility"
@@ -988,7 +988,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             ]
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
@@ -1034,7 +1035,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
           "component_license": "GPL-2.0-or-later",
           "component_license_category": "STRONG_COPYLEFT"
         }
-      }
+      },
+      "parts": []
     },
     {
       "id": "1c91a32bdebf7670ea883d067c3c876a24b8836060ea7dc7b56ca4247decdbe5",
@@ -1069,7 +1071,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "comment": "No GPL"
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
@@ -1079,9 +1082,9 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2.",
+      "summary": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only).",
       "action": "Review them in Workbench.",
-      "message": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. [Review them in Workbench](https://wb.example.com/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses",
+      "message": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only). [Review them in Workbench](https://wb.example.com/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): 2 policy rules\n- readline 8.2 (GPL-3.0-only): the Strong Copyleft policy rule",
       "location": null,
       "component": null,
       "license": null,
@@ -1122,7 +1125,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             ]
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
@@ -1132,9 +1136,9 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
       "risk": "medium",
       "blocking": true,
       "title": "Policy warning: src/editor.js",
-      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "summary": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule.",
       "action": "Review it in Workbench.",
-      "message": "This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://wb.example.com/file/src/editor.js).",
+      "message": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. [Review it in Workbench](https://wb.example.com/file/src/editor.js).",
       "location": {
         "path": "src/editor.js",
         "begin_line": 1,
@@ -1155,8 +1159,12 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "license": "",
             "category": "STRONG_COPYLEFT"
           }
+        ],
+        "licenses": [
+          "GPL-3.0-only"
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "7d71dd7de3b3b1cda103901da5311195f245c7458c73e58555e9208b4ff1350e",
@@ -1182,7 +1190,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
           "label": "Identify this file in Workbench"
         }
       ],
-      "details": {}
+      "details": {},
+      "parts": []
     },
     {
       "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
@@ -1239,7 +1248,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "end_line": 8
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "19a7e18096176275c90518e9e427e58202c5cfe07607b1243b490a1b90b7f20f",
@@ -1271,7 +1281,8 @@ Annotations (json): 13 annotations, written to <folder>/json-detailed
             "comment": ""
           }
         ]
-      }
+      },
+      "parts": []
     }
   ],
   "rules": {

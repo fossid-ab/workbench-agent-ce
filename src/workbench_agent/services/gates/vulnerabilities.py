@@ -1,30 +1,126 @@
-# workbench_agent/services/gate_results/gates/vulnerabilities.py
+# workbench_agent/services/gates/vulnerabilities.py
 
 """
 The vulnerabilities gate: one finding per severity that fails the job.
 """
 
+import logging
+from collections import Counter
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from workbench_agent.services.gate_results import rules
-from workbench_agent.services.gate_results.gates.common import (
+from workbench_agent.services.gate_results.model import (
+    GATE_VULNERABILITIES,
+    KIND_VULNERABILITY,
+    STATUS_OK,
+    Finding,
+    FindingPart,
+    Link,
+)
+from workbench_agent.services.gates.base import (
+    READ_ERRORS,
+    GateOptions,
+    GateRead,
+    GateRun,
+    failed_read,
+    row_text,
+)
+from workbench_agent.services.gates.common import (
     GateSummary,
+    and_list,
     bullets,
     component_label,
     count_list,
+    dependency_part,
     message,
     name_list,
     page_links,
     plural,
     review_action,
 )
-from workbench_agent.services.gate_results.inputs import GateOptions, GateRead
-from workbench_agent.services.gate_results.lookups import row_text
-from workbench_agent.services.gate_results.model import (
-    GATE_VULNERABILITIES,
-    KIND_VULNERABILITY,
-    Finding,
+from workbench_agent.services.gates.manifests import Manifests
+
+logger = logging.getLogger("workbench-agent")
+
+# Scan-level VEX states (``vuln_exp_status``) that take a vulnerability out of
+# the gate: CycloneDX ``not_affected``, ``false_positive``, ``resolved`` and
+# ``resolved_with_pedigree``, plus ``fixed`` from VEX imported into Workbench.
+# Everything else counts, ``exploitable`` included whatever its response:
+# accepting an exploitable risk is the CI/CD system's call.
+VEX_SUPPRESSING_STATES = frozenset(
+    {"not_affected", "false_positive", "resolved", "resolved_with_pedigree", "fixed"}
 )
+
+
+def _split_by_vex(
+    vulnerabilities: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """
+    Separate rows whose VEX state suppresses them from the rows the gate counts.
+
+    Returns ``(counted_rows, suppressed_rows)``.
+    """
+    if vulnerabilities and not any("vuln_exp_status" in v for v in vulnerabilities):
+        logger.debug("Vulnerability rows carry no VEX fields; every row counts.")
+    counted: List[Dict[str, Any]] = []
+    suppressed: List[Dict[str, Any]] = []
+    for vuln in vulnerabilities:
+        state = rules.vex_state(vuln)
+        if state in VEX_SUPPRESSING_STATES:
+            suppressed.append(vuln)
+            logger.debug(
+                "Suppressed by VEX: %s in %s %s (state=%s, justification=%s)",
+                vuln.get("cve") or "unknown CVE",
+                vuln.get("component_name") or vuln.get("name") or "unknown component",
+                vuln.get("version") or "",
+                state,
+                vuln.get("vuln_exp_justification") or "none",
+            )
+        else:
+            counted.append(vuln)
+    return counted, suppressed
+
+
+def read(run: GateRun) -> GateRead:
+    """
+    The scan's CVEs that count; any at or above ``--fail-on-vuln-severity`` fail
+    the gate.
+    """
+    threshold = run.options.vuln_threshold
+    try:
+        rows = run.client.vulnerability.list_scan_vulnerabilities(run.scan_code)
+    except READ_ERRORS as e:
+        return failed_read("for vulnerabilities", e, bool(threshold))
+    suppressed: List[Dict[str, Any]] = []
+    if not run.options.ignore_vex:
+        rows, suppressed = _split_by_vex(rows)
+    if suppressed:
+        by_state = Counter(rules.vex_state(row) for row in suppressed)
+        states = ", ".join(f"{state} {n}" for state, n in sorted(by_state.items()))
+        print(f"Suppressed by VEX: {len(suppressed)} ({states})")
+    failing = any(rules.vulnerability_blocking(rules.vuln_severity(r), threshold) for r in rows)
+    return GateRead(
+        status=STATUS_OK,
+        enabled=bool(threshold),
+        passed=not failing,
+        count=len(rows),
+        items=rows,
+        suppressed=suppressed,
+    )
+
+
+def look_up(run: GateRun, read: GateRead) -> Optional[List[Dict[str, Any]]]:
+    """The scan's dependencies, to tell where the vulnerable ones are declared."""
+    if read.status != STATUS_OK or read.passed:
+        return None
+    try:
+        return run.client.dependencies.list_dependencies(run.scan_code)
+    except READ_ERRORS as e:
+        print(
+            f"⚠️ Warning: The scan's dependencies could not be listed ({e}); "
+            "vulnerabilities are reported without the manifest they come from."
+        )
+        return None
 
 
 def _vuln_component(row: Dict[str, Any]) -> Tuple[str, str]:
@@ -66,19 +162,50 @@ def _breakdown(cves: List[Dict[str, Any]]) -> str:
     return ", ".join(f"{n} {s}" for s, n in counts.items() if n)
 
 
+def _component_part(
+    component: Dict[str, Any], component_id: str, manifests: Manifests, links: List[Link]
+) -> List[FindingPart]:
+    """``lodash 4.17.4 has 1 critical and 2 high vulnerabilities.``, with its CVEs."""
+    name, version = component["name"], component["version"]
+    n = component["counted"]
+    summary = (
+        f"{component_label(name, version)} has {and_list(component['breakdown'].split(', '))} "
+        f"{'vulnerability' if n == 1 else 'vulnerabilities'}."
+    )
+    cves = [
+        f"{c['cve']}: {c['severity']}"
+        + (f", CVSS {c['base_score']:g}" if c["base_score"] is not None else "")
+        for c in component["cves"]
+        if not c["suppressed"]
+    ]
+    declaration = manifests.declaration(name, version, component_id)
+    return dependency_part(
+        KIND_VULNERABILITY, name, version, (summary, bullets(cves)), declaration, links
+    )
+
+
 def _vex_line(severity: str, n: int) -> str:
     label = severity.capitalize()
     return f"{plural(n, f'{label} CVE is', f'{label} CVEs are')} suppressed by VEX."
 
 
-def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -> List[Finding]:
+def build_findings(
+    read: GateRead,
+    details: Optional[List[Dict[str, Any]]],
+    options: GateOptions,
+    workbench_links: Any,
+    source_root: Optional[str] = None,
+) -> List[Finding]:
     """
     One finding per severity that fails the job: the components whose highest
     counted CVE has it.
 
     Each component appears once, under its highest severity. CVEs that VEX took
     out of the gate are counted by their own severity, in the group of that severity.
+    ``details`` has the scan's dependencies: those with a known manifest get a part.
     """
+    manifests = Manifests(details or [], source_root)
+    component_ids = {_vuln_component(row): row_text(row, "component_id") for row in read.items}
     counted, suppressed = read.items, read.suppressed
     components: Dict[Tuple[str, str], Dict[str, List[Dict[str, Any]]]] = {}
     for rows, key in ((counted, "counted"), (suppressed, "suppressed")):
@@ -152,6 +279,13 @@ def build_findings(read: GateRead, options: GateOptions, workbench_links: Any) -
                     ),
                     "components": group_rows,
                 },
+                parts=[
+                    part
+                    for c in group_rows
+                    for part in _component_part(
+                        c, component_ids.get((c["name"], c["version"]), ""), manifests, links
+                    )
+                ],
             )
         )
     return findings

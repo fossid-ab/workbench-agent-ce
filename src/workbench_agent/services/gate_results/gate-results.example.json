@@ -200,7 +200,8 @@
             ]
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "eb598fbcb2aa41976e52bdf6f75c7242ee8903dd85ba276993b5849c4d9e481e",
@@ -247,7 +248,8 @@
           "component_license": "",
           "component_license_category": ""
         }
-      }
+      },
+      "parts": []
     },
     {
       "id": "ba4891e045392e8768f97376419f5f58f717d3d5b209b81920ffbeb721fd2632",
@@ -282,7 +284,8 @@
             "comment": "GPL not allowed"
           }
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "61dd165d60af3fb76d79ffd9e6e1638754e253950edcbd86d0ad4d2347046411",
@@ -292,9 +295,9 @@
       "risk": "medium",
       "blocking": true,
       "title": "Dependencies with policy warnings",
-      "summary": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2.",
+      "summary": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only).",
       "action": "Review them in Workbench.",
-      "message": "2 dependencies have policy warnings: ghostscript 10.0.0 and readline 8.2. [Review them in Workbench](https://workbench.example.com/nui/scans/42/audit/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): policy warning for AGPL-3.0-only and strong copyleft licenses\n- readline 8.2 (GPL-3.0-only): policy warning for strong copyleft licenses",
+      "message": "2 dependencies trigger policy rules: ghostscript 10.0.0 (AGPL-3.0-only) and readline 8.2 (GPL-3.0-only). [Review them in Workbench](https://workbench.example.com/nui/scans/42/audit/dependencies).\n\n- ghostscript 10.0.0 (AGPL-3.0-only): 2 policy rules\n- readline 8.2 (GPL-3.0-only): the Strong Copyleft policy rule",
       "location": null,
       "component": null,
       "license": null,
@@ -335,7 +338,24 @@
             ]
           }
         ]
-      }
+      },
+      "parts": [
+        {
+          "id": "7c72922e996232f2e137ef51a1831930929ba8136995fd6999b11911da12f032",
+          "component": {
+            "name": "readline",
+            "version": "8.2"
+          },
+          "summary": "readline 8.2 carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. shell-tools 2.1 brings it in.",
+          "action": "Review it in Workbench.",
+          "message": "readline 8.2 carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. shell-tools 2.1 brings it in. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/dependencies).",
+          "location": {
+            "path": "package.json",
+            "begin_line": 14,
+            "end_line": null
+          }
+        }
+      ]
     },
     {
       "id": "044e0c8bc94a9f248e3cdbe1cb9eeeef00f3cd536b2d7353ade136d448c681a3",
@@ -345,9 +365,9 @@
       "risk": "medium",
       "blocking": true,
       "title": "Policy warning: src/editor.js",
-      "summary": "This file has a policy warning for strong copyleft licenses.",
+      "summary": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule.",
       "action": "Review it in Workbench.",
-      "message": "This file has a policy warning for strong copyleft licenses. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D).",
+      "message": "This file carries the GPL-3.0-only license, which triggers the Strong Copyleft policy rule. [Review it in Workbench](https://workbench.example.com/nui/scans/42/audit/all?path=c3JjL2VkaXRvci5qcw%3D%3D).",
       "location": {
         "path": "src/editor.js",
         "begin_line": 1,
@@ -368,8 +388,12 @@
             "license": "",
             "category": "STRONG_COPYLEFT"
           }
+        ],
+        "licenses": [
+          "GPL-3.0-only"
         ]
-      }
+      },
+      "parts": []
     },
     {
       "id": "a7514ec7facdd054414613e04cd31b992dc6621b2b9e4c71462d9e10413e36ca",
@@ -395,7 +419,8 @@
           "label": "Identify this file in Workbench"
         }
       ],
-      "details": {}
+      "details": {},
+      "parts": []
     },
     {
       "id": "50407089945c8f2473276d7a3007c59e5c25fefa7b272c42122010e22b69e198",
@@ -448,7 +473,8 @@
             "end_line": 3
           }
         ]
-      }
+      },
+      "parts": []
     }
   ],
   "rules": {

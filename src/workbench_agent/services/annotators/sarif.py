@@ -4,12 +4,13 @@
 SARIF 2.1.0 from gate results, for code scanning tools that read it (GitHub
 code scanning, Azure DevOps, Jenkins Warnings NG).
 
-SARIF results need a file, so only findings with a location are written;
-whole-scan findings stay in the gate annotations and summaries. Each result
-carries the finding's ``id`` as a partial fingerprint, so tools can track it
-across runs.
+SARIF results need a file, so only findings with a location are written, and
+those that group dependencies as one result per part, at its manifest. The rest
+stay in the gate annotations and summaries. Each result carries its ``id`` as a
+partial fingerprint, so tools can track it across runs.
 """
 
+from dataclasses import replace
 from typing import Any, Dict, List
 from urllib.parse import quote
 
@@ -24,6 +25,20 @@ TOOL_NAME = "FossID Workbench Agent"
 TOOL_URI = "https://github.com/fossid-ab/workbench-agent-ce"
 #: The partial fingerprint key that carries ``Finding.id``.
 FINGERPRINT_KEY = "fossidFindingId/v1"
+#: GitHub rejects a file with more results than this in one run.
+MAX_RESULTS = 25_000
+
+
+#: ``security-severity`` by vulnerability rule: GitHub shows a rule's alerts as
+#: critical above 9, high from 7, medium from 4 and low below, and reads it from the
+#: rule only, so it follows Workbench's severity and not the CVSS score of one CVE.
+#: The other rules are about licenses and review, which have no security severity.
+SECURITY_SEVERITY = {
+    "vulnerability/critical": "9.5",
+    "vulnerability/high": "8.0",
+    "vulnerability/medium": "5.5",
+    "vulnerability/low": "2.0",
+}
 
 
 def level(finding: Finding) -> str:
@@ -33,9 +48,37 @@ def level(finding: Finding) -> str:
     return "warning" if finding.risk in ("critical", "high") else "note"
 
 
+def _with_a_file(results: GateResults) -> List[Finding]:
+    """Each finding with a location, and each located part as a finding of its own."""
+    found: List[Finding] = []
+    for finding in results.findings:
+        if finding.location:
+            found.append(finding)
+        found += [
+            replace(
+                finding,
+                id=part.id,
+                component=part.component,
+                summary=part.summary,
+                action=part.action,
+                message=part.message,
+                location=part.location,
+                parts=[],
+            )
+            for part in finding.parts
+        ]
+    return found
+
+
 def located(results: GateResults) -> List[Finding]:
-    """The findings SARIF can hold: those with a file."""
-    return [f for f in results.findings if f.location]
+    """What goes into the SARIF: the first ``MAX_RESULTS`` with a file, riskiest first."""
+    return _with_a_file(results)[:MAX_RESULTS]
+
+
+def left_out_note(results: GateResults) -> str:
+    """How many findings with a file did not fit; empty when all did."""
+    over = len(_with_a_file(results)) - len(located(results))
+    return f"{over:,} more left out, over the SARIF limit" if over else ""
 
 
 def _result(finding: Finding, rule_index: int) -> Dict[str, Any]:
@@ -85,7 +128,11 @@ def to_sarif(results: GateResults) -> Dict[str, Any]:
             )
             if rule.help_url:
                 entry["helpUri"] = rule.help_url
-        entry["properties"] = {"tags": ["fossid", rule_id.split("/")[0]]}
+        tags = ["fossid", rule_id.split("/")[0]]
+        entry["properties"] = {"tags": tags}
+        if rule_id in SECURITY_SEVERITY:
+            tags.append("security")  # GitHub reads the severity of security rules only
+            entry["properties"]["security-severity"] = SECURITY_SEVERITY[rule_id]
         rules.append(entry)
     index = {rule_id: i for i, rule_id in enumerate(rule_ids)}
     return {
@@ -107,4 +154,4 @@ def to_sarif(results: GateResults) -> Dict[str, Any]:
     }
 
 
-__all__ = ["DEFAULT_PATH", "FINGERPRINT_KEY", "level", "located", "to_sarif"]
+__all__ = ["DEFAULT_PATH", "FINGERPRINT_KEY", "left_out_note", "level", "located", "to_sarif"]
