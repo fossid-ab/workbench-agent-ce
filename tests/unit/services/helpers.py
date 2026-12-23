@@ -1,6 +1,7 @@
 """Shared by the gate results and annotator tests."""
 
-from workbench_agent.services.gate_results import add_details, build_summary
+from workbench_agent.services.gate_results.model import GATE_PENDING, GATE_POLICY
+from workbench_agent.services.gates import add_details, build_summary
 
 
 def build_gate_results(
@@ -18,8 +19,7 @@ def build_gate_results(
         build_summary(reads=reads, workbench_links=workbench_links, **summary),
         reads=reads,
         options=options,
-        top_matches=top_matches,
-        policy_lists=policy_lists,
+        details={GATE_PENDING: top_matches, GATE_POLICY: policy_lists},
         workbench_links=workbench_links,
         source_root=source_root,
     )

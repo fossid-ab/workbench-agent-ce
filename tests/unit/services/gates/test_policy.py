@@ -9,15 +9,16 @@ from workbench_agent.api.services.dependency_service import DependencyService
 from workbench_agent.api.services.identification_service import IdentificationService
 from workbench_agent.api.services.links_service import WorkbenchLinks
 from workbench_agent.api.services.policy_service import PolicyService
-from workbench_agent.services.gate_results import GateOptions, GateRead
-from workbench_agent.services.gate_results.gates import policy
-from workbench_agent.services.gate_results.lookups import (
+from workbench_agent.services.gate_results.model import Location, PolicyRule
+from workbench_agent.services.gates import (
+    GateOptions,
+    GateRead,
     PolicyDependency,
     PolicyFile,
     PolicyLists,
     look_up_policy_lists,
+    policy,
 )
-from workbench_agent.services.gate_results.model import Location, PolicyRule
 
 GPL = PolicyRule(license="GPL-2.0-only")
 STRONG = PolicyRule(category="STRONG_COPYLEFT")
@@ -195,7 +196,7 @@ def test_a_failed_license_lookup_keeps_the_file():
 
 
 def test_licenses_are_looked_up_for_the_first_files_only(monkeypatch):
-    monkeypatch.setattr("workbench_agent.services.gate_results.lookups.POLICY_LICENSE_LIMIT", 2)
+    monkeypatch.setattr("workbench_agent.services.gates.policy.POLICY_LICENSE_LIMIT", 2)
     paths = [f"{i}.c" for i in range(5)]
     client = _client(
         [STRONG_ROW],
@@ -216,7 +217,7 @@ def _links(version="2026.3.1"):
 def _findings(lists, by_source, links=None, source_root="/nowhere"):
     read = GateRead("ok", True, False, sum(by_source.values()), by_source=by_source)
     return policy.build_findings(
-        read, GateOptions(fail_on_policy=True), links or _links(), lists, source_root
+        read, lists, GateOptions(fail_on_policy=True), links or _links(), source_root
     )
 
 

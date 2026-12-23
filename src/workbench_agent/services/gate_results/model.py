@@ -3,7 +3,7 @@
 """
 The gate results model: what ``evaluate-gates`` found, independent of any SCM.
 
-``GateResults`` is built once per run by ``builder`` and is
+``GateResults`` is built once per run by ``services.gates.results`` and is
 what annotators render. ``to_dict`` gives its JSON shape (``schema_version``
 ``"1"``), which ``--annotate json`` writes for annotators in later CI
 jobs or other tools.
@@ -235,7 +235,7 @@ class GateResults:
     scan: Target
     gates: Dict[str, GateEntry]
     overall_passed: bool
-    #: What fails the job; empty without ``builder.add_details``.
+    #: What fails the job; empty without ``add_details``.
     findings: List[Finding] = field(default_factory=list)
     #: The rules the findings use, by ``Finding.rule_id``.
     rules: Dict[str, Rule] = field(default_factory=dict)

@@ -16,18 +16,6 @@ import pytest
 
 from workbench_agent.services.annotators import ANNOTATORS, run_annotator
 from workbench_agent.services.annotators.base import MODE_DETAILED
-from workbench_agent.services.gate_results import (
-    GateOptions,
-    GateRead,
-    TopMatches,
-    build_summary,
-)
-from workbench_agent.services.gate_results.lookups import (
-    MatchLookup,
-    PolicyDependency,
-    PolicyFile,
-    PolicyLists,
-)
 from workbench_agent.services.gate_results.model import (
     GATE_APPROVALS,
     GATE_PENDING,
@@ -37,6 +25,16 @@ from workbench_agent.services.gate_results.model import (
     PolicyRule,
     Target,
     TopMatch,
+)
+from workbench_agent.services.gates import (
+    GateOptions,
+    GateRead,
+    MatchLookup,
+    PolicyDependency,
+    PolicyFile,
+    PolicyLists,
+    TopMatches,
+    build_summary,
 )
 
 from ..helpers import build_gate_results
