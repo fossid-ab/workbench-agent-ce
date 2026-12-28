@@ -12,6 +12,8 @@ import pytest
 from workbench_agent.api.exceptions import ApiError, ProjectNotFoundError
 from workbench_agent.utilities.analyze.project_da_settings import (
     SECRET_MASK,
+    ProjectDaSettings,
+    enabled_java_scopes,
     prepare_project_da_settings,
     render_project_settings,
 )
@@ -160,3 +162,66 @@ class TestPrepareProjectDaSettings:
         with caplog.at_level("WARNING", logger="workbench-agent"):
             assert prepare_project_da_settings(client, _params()) is None
         assert "da_proxy_password" in caplog.text
+
+
+class TestJavaScopes:
+    @pytest.fixture(autouse=True)
+    def _no_default_conf(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "workbench_agent.utilities.analyze.project_da_settings.os.path.exists",
+            lambda path: str(path).startswith(str(tmp_path)) and os.path.lexists(path),
+        )
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+
+    def _scopes(self, tmp_path, conf=None, project=None, local=None):
+        paths = []
+        for name, text in (("my.conf", conf), ("project.toml", project), ("local.toml", local)):
+            if text is not None:
+                (tmp_path / name).write_text(text)
+            paths.append(str(tmp_path / name) if text is not None else None)
+        return enabled_java_scopes(*paths)
+
+    def test_off_by_default(self, tmp_path):
+        assert self._scopes(tmp_path) == set()
+
+    def test_workbench_project_setting(self, tmp_path):
+        text, _ = render_project_settings(_delta())
+        assert self._scopes(tmp_path, project=text) == {"test"}
+
+    def test_setting_of_another_language(self, tmp_path):
+        delta = {"languages": {"python": {"settings": {"da_ds_test_dependencies": "1"}}}}
+        text, _ = render_project_settings(delta)
+        assert self._scopes(tmp_path, project=text) == set()
+
+    @pytest.mark.parametrize(
+        "conf, expected",
+        [
+            ("[DEPENDENCY_ANALYSIS]\nda_ds_test_dependencies = 1", {"test"}),
+            ("[DEPENDENCY_ANALYSIS]\nda_java_ds_build_dependencies=true", {"build"}),
+            ("[DEPENDENCY_ANALYSIS]\n; da_ds_test_dependencies = 1\n\n", set()),
+            ("[DEPENDENCY_ANALYSIS]\nda_ds_test_dependencies = 0", set()),
+            ("[CLI]\nda_ds_test_dependencies = 1", set()),
+        ],
+    )
+    def test_fossid_conf(self, tmp_path, conf, expected):
+        assert self._scopes(tmp_path, conf=conf) == expected
+        # Found without an option too.
+        (tmp_path / "my.conf").rename(tmp_path / "fossid.conf")
+        assert enabled_java_scopes(None, None, None) == expected
+
+    def test_later_files_win(self, tmp_path):
+        on = "[DEPENDENCY_ANALYSIS]\nda_ds_test_dependencies = 1"
+        local = "[dependency-analysis.dependency_scopes]\nda_ds_test_dependencies = {}"
+        assert self._scopes(tmp_path, conf=on, local=local.format(0)) == set()
+        assert self._scopes(tmp_path, conf=on, local=local.format('""')) == {"test"}
+        assert self._scopes(tmp_path, project="da_ds_test_dependencies = 0", local=local.format(1))
+
+    def test_java_wins_over_all_languages(self, tmp_path):
+        local = "da_ds_test_dependencies = 1\nda_java_ds_test_dependencies = 0"
+        assert self._scopes(tmp_path, local=local) == set()
+
+    def test_unreadable_file(self, tmp_path, caplog):
+        on = "[DEPENDENCY_ANALYSIS]\nda_ds_test_dependencies = 1"
+        assert self._scopes(tmp_path, conf=on, project="not toml") == {"test"}
+        assert "scope settings" in caplog.text

@@ -22,8 +22,9 @@ import logging
 import os
 import shutil
 import tempfile
+import tomllib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
 
 from workbench_agent.api.exceptions import (
     ApiError,
@@ -166,6 +167,99 @@ def render_project_settings(delta: Dict[str, Any]) -> Tuple[Optional[str], List[
     if not applied:
         return None, skipped
     return "\n".join(lines).rstrip() + "\n", skipped
+
+
+def _fossid_conf_path(configured: Optional[str]) -> Optional[str]:
+    """The fossid.conf that FDA reads: the given one, else the first of its default places."""
+    if configured:
+        return configured
+    home = os.path.expanduser("~")
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+    places = (
+        os.path.join(home, "fossid.conf"),
+        os.path.join(config_home, "fossid", "fossid.conf"),
+        "fossid.conf",
+        "/fossid/etc/fossid.conf",
+        "/etc/fossid.conf",
+    )
+    return next((path for path in places if os.path.exists(path)), None)
+
+
+def _conf_values(path: str) -> Dict[str, str]:
+    """The ``[DEPENDENCY_ANALYSIS]`` section. Other sections are not for FDA scopes."""
+    values: Dict[str, str] = {}
+    section = ""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in map(str.strip, f):
+            if line.startswith("["):
+                section = line.strip("[]").strip()
+            elif section == "DEPENDENCY_ANALYSIS" and "=" in line and line[0] not in ";#":
+                key, _, value = line.partition("=")
+                values[key.strip()] = value.strip().strip("\"'")
+    return values
+
+
+def _toml_values(table: Any, language: str = "") -> Dict[str, str]:
+    """
+    ``da_*`` keys of a settings file, in every shape that FDA accepts.
+
+    A scope key inside a ``[[language]]`` block is for that language only, so it is
+    returned with its full name, e.g. ``da_java_ds_test_dependencies``.
+    """
+    values: Dict[str, str] = {}
+    if isinstance(table, list):
+        for entry in table:
+            values.update(_toml_values(entry, language))
+    elif isinstance(table, dict):
+        if isinstance(table.get("key"), str):
+            table = {table["key"]: table.get("value", "")}
+        for key, value in table.items():
+            if key == "language" and isinstance(value, list):
+                for entry in value:
+                    values.update(_toml_values(entry, str(entry.get("id", ""))))
+            elif isinstance(value, (dict, list)):
+                values.update(_toml_values(value, language))
+            elif key.startswith("da_"):
+                if language and key.startswith("da_ds_"):
+                    key = f"da_{language}_{key[len('da_'):]}"
+                values[key] = str(value).strip().lower()
+    return values
+
+
+def _toml_file_values(path: str) -> Dict[str, str]:
+    with open(path, "rb") as f:
+        return _toml_values(tomllib.load(f))
+
+
+def enabled_java_scopes(
+    fossid_conf_path: Optional[str],
+    project_settings_path: Optional[str],
+    local_settings_path: Optional[str],
+) -> Set[str]:
+    """
+    Which of ``test`` and ``build`` the FDA settings turn on for Java projects.
+
+    Later files win over earlier ones, and an empty value changes nothing. A setting
+    for Java wins over the one for all languages. FDA leaves both out by default.
+    """
+    values: Dict[str, str] = {}
+    for path, read in (
+        (_fossid_conf_path(fossid_conf_path), _conf_values),
+        (project_settings_path, _toml_file_values),
+        (local_settings_path, _toml_file_values),
+    ):
+        if not path:
+            continue
+        try:
+            values.update({key: value for key, value in read(path).items() if value})
+        except (OSError, ValueError) as e:
+            logger.warning("Could not read dependency scope settings from %s: %s", path, e)
+    return {
+        scope
+        for scope in ("test", "build")
+        if values.get(f"da_java_ds_{scope}_dependencies", values.get(f"da_ds_{scope}_dependencies"))
+        in ("1", "true")
+    }
 
 
 def _lookup_project_code(client: "WorkbenchClient", params: argparse.Namespace) -> Optional[str]:

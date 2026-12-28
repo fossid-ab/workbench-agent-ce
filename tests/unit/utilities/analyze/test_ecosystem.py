@@ -10,6 +10,7 @@ from workbench_agent.utilities.analyze.ecosystem import (
     da_pipeline_kwargs,
     ecosystem_first_party_strategy,
     ecosystem_scope_label,
+    prepare_analyze_run,
     supported_ecosystems,
     validate_analyze_ecosystem,
 )
@@ -175,16 +176,36 @@ def test_autodetect_bazel_from_module(tmp_path, capsys):
     assert "Detected bazel project" in capsys.readouterr().out
 
 
-def test_autodetect_rejects_multiple_tools(tmp_path):
-    (tmp_path / "pom.xml").write_text("<project/>")
-    (tmp_path / "WORKSPACE").write_text("")
-    with pytest.raises(ValidationError, match="Several build tools"):
-        validate_analyze_ecosystem(_params(ecosystem=None, path=str(tmp_path)))
+@pytest.mark.parametrize(
+    "files, options, expected",
+    [
+        (("pom.xml", "build.gradle"), {}, "maven"),
+        (("pom.xml", "WORKSPACE"), {}, "maven"),
+        # An option of one build tool chooses it.
+        (("pom.xml", "WORKSPACE"), {"bazel_target": "//app:bin"}, "bazel"),
+        (("pom.xml", "build.gradle"), {"gradle_project": ":app"}, "gradle"),
+    ],
+)
+def test_autodetect_chooses_between_several_tools(tmp_path, capsys, files, options, expected):
+    for name in files:
+        (tmp_path / name).write_text("")
+    params = _params(**{"ecosystem": None, "bazel_target": None, "path": str(tmp_path), **options})
+    assert validate_analyze_ecosystem(params).name == expected
+    assert len(params._other_build_tools) == 1
+    assert "Several build tools found" in capsys.readouterr().out
 
 
-def test_autodetect_rejects_empty_directory(tmp_path):
-    with pytest.raises(ValidationError, match="No supported build tool"):
-        validate_analyze_ecosystem(_params(ecosystem=None, bazel_target=None, path=str(tmp_path)))
+def test_without_a_build_tool_the_manifests_are_used(tmp_path, capsys):
+    params = _params(ecosystem=None, bazel_target=None, path=str(tmp_path))
+    assert prepare_analyze_run(params) is None
+    assert params.buildless is True
+    assert "No Maven, Gradle, Bazel or make build found" in capsys.readouterr().out
+
+
+def test_build_options_need_a_build_tool(tmp_path):
+    params = _params(ecosystem=None, path=str(tmp_path))
+    with pytest.raises(ValidationError, match="No supported build tool.*build options"):
+        prepare_analyze_run(params)
 
 
 def test_explicit_ecosystem_skips_autodetect(tmp_path, capsys):

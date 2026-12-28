@@ -2,14 +2,19 @@
 
 import json
 import os
+import shutil
 from unittest.mock import patch
 
 import pytest
 
 from workbench_agent.utilities.toolbox_wrapper import (
     ToolboxWrapper,
+    build_da_manifest_args,
     build_da_pipeline_args,
+    build_da_resolver_args,
     find_da_settings_file,
+    make_hash_paths_relative,
+    toolbox_at_least,
 )
 
 
@@ -335,3 +340,98 @@ class TestSupportsProjectSettings:
             side_effect=OSError("boom"),
         ):
             assert wrapper.supports_project_settings() is False
+
+
+class TestResolverMode:
+    def test_whole_project(self):
+        assert build_da_resolver_args(
+            input_path="/ws",
+            output_dir="/out",
+            build_tool="gradle",
+            only_build_tool=False,
+            options={"gradle_path": "./gradlew", "gradle_project": ":app", "ecosystem": "gradle"},
+        ) == [
+            "--resolver", "manager", "--input", "/ws", "--output", "/out",
+            "--managers", "gradle", "--gradle-path", "./gradlew", "--gradle-project", ":app",
+        ]  # fmt: skip
+
+    def test_one_build_with_install(self):
+        args = build_da_resolver_args(
+            input_path="/ws",
+            output_dir="/out",
+            build_tool="make",
+            only_build_tool=True,
+            install=True,
+            options={"make_target": "all"},
+        )
+        assert args[6:] == ["--ecosystem", "make", "--make-target", "all", "--install"]
+
+    def test_manifest_scan_can_pin_the_resolver(self):
+        args = build_da_manifest_args(input_path="/ws", output_dir="/out", pin_resolver=True)
+        assert args[:2] == ["--resolver", "kb"]
+
+    @pytest.mark.parametrize(
+        "version, expected",
+        [
+            ("FossID Toolbox version 1.8.14", True),
+            ("FossID Toolbox version 1.10.0", True),
+            ("FossID Toolbox version 1.8.6", False),
+            ("dev build", True),
+        ],
+    )
+    def test_version(self, version, expected):
+        assert toolbox_at_least(version, "1.8.14") is expected
+
+    @pytest.mark.parametrize(
+        "contents",
+        [
+            "[dependency-analysis]\nda_resolver = 'manager'\n",
+            "dependency-analysis.da_resolver_install = 1\n",
+            "[a.b]\nc = [{da_resolver_managers = 'maven'}]\n",
+        ],
+    )
+    def test_repository_cannot_ask_for_a_build(self, tmp_path, caplog, contents):
+        (tmp_path / "fossid-settings.toml").write_text(contents)
+        assert find_da_settings_file(str(tmp_path)) is None
+        assert "da_resolver" in caplog.text
+
+    def test_import_search_uses_only_its_own_settings(self, tmp_path):
+        toolbox = tmp_path / "fossid-toolbox"
+        toolbox.write_text("")
+        toolbox.chmod(0o755)
+        project = tmp_path / "p"
+        project.mkdir()
+        (project / "fossid-settings.toml").write_text("[dependency-analysis]\n")
+
+        def fake_run(cmd, **_):
+            fake_run.cmd = cmd
+            out = cmd[cmd.index("--output") + 1]
+            with open(os.path.join(out, "analyzer-result.json"), "w", encoding="utf-8") as f:
+                f.write("{}")
+            return _CompletedProcess()
+
+        with patch(
+            "workbench_agent.utilities.toolbox_wrapper.subprocess.run", side_effect=fake_run
+        ):
+            result = ToolboxWrapper(str(toolbox)).run_da_import_search(
+                input_path=str(project), settings_path="/own.toml"
+            )
+        shutil.rmtree(result.output_dir)
+        assert fake_run.cmd.count("-s") == 1
+        assert fake_run.cmd[fake_run.cmd.index("-s") + 1] == "/own.toml"
+
+
+def test_hash_paths_become_relative(tmp_path):
+    root = tmp_path / "stage"
+    root.mkdir()
+    entry = {"path": f"{root}/src/ü.c", "size": 1, "hashes_ffm": [{"format": 1, "data": "x"}]}
+    other = '{"path": "/elsewhere/a.c", "size": 1}\n'
+    hashes = tmp_path / "a.fossid"
+    hashes.write_text(json.dumps(entry) + "\n" + other + "not json\n", encoding="utf-8")
+
+    make_hash_paths_relative(str(hashes), str(root))
+
+    first, second, third = hashes.read_text(encoding="utf-8").splitlines(keepends=True)
+    assert json.loads(first) == {**entry, "path": "src/ü.c"}
+    assert (second, third) == (other, "not json\n")
+    assert [path.name for path in tmp_path.glob("a.fossid*")] == ["a.fossid"]

@@ -7,7 +7,7 @@ Importing this module also loads ecosystem plugins.
 from __future__ import annotations
 
 # Importing the plugins registers them.
-from workbench_agent.utilities.analyze.ecosystems import BAZEL, MAVEN
+from workbench_agent.utilities.analyze.ecosystems import BAZEL, GRADLE, MAKE, MAVEN
 from workbench_agent.utilities.analyze.registry import (
     ECOSYSTEMS,
     AnalyzeEcosystem,
@@ -25,6 +25,8 @@ from workbench_agent.utilities.analyze.registry import (
 __all__ = [
     "BAZEL",
     "ECOSYSTEMS",
+    "GRADLE",
+    "MAKE",
     "MAVEN",
     "AnalyzeEcosystem",
     "all_config_display_keys",

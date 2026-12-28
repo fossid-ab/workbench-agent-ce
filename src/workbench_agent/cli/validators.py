@@ -132,6 +132,18 @@ def _validate_analyze_command(args: Namespace) -> None:
 
     prepare_analyze_run(args)
 
+    use_projectscan = getattr(args, "use_projectscan", False)
+    scan_type = getattr(args, "signature_scan_type", None) or (
+        "project" if use_projectscan else "file"
+    )
+    if scan_type == "file" and use_projectscan:
+        raise ValidationError(
+            "--use-projectscan cannot be used with --signature-scan-type file. "
+            "Pass only one of them."
+        )
+    args.signature_scan_type = scan_type
+    args.use_projectscan = scan_type == "project"
+
     da_timeout = getattr(args, "da_timeout", None)
     if da_timeout is not None and da_timeout <= 0:
         raise ValidationError("--da-timeout must be a positive integer.")

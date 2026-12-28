@@ -1,0 +1,20 @@
+# analyze-javascript Specification
+
+## Purpose
+Define what `analyze` does for JavaScript and TypeScript. The Knowledge Base resolves their manifests, so there is no build tool capability for them.
+
+## ADDED Requirements
+
+### Requirement: Installed JavaScript packages
+`node_modules` SHALL be left out everywhere, `bower_components` beside `bower.json`, and `.yarn/cache` beside `yarn.lock`. A `node_modules` folder without a `package.json` beside it MUST be a coverage gap.
+
+#### Scenario: Committed without a manifest
+- **WHEN** `tools/node_modules` exists and `tools/package.json` does not
+- **THEN** it is listed as a gap
+
+### Requirement: JavaScript output
+`.next` and `.nuxt` SHALL be left out beside `package.json`. `dist`, `build` and `out` MUST be scanned unless `.gitignore` or `--exclude` names them, because they can be the files of a copied library.
+
+#### Scenario: Copied library
+- **WHEN** `vendor/jquery/package.json` and `vendor/jquery/dist/jquery.js` are in the tree
+- **THEN** `jquery.js` is scanned

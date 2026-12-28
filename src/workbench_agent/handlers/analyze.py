@@ -16,23 +16,44 @@ from __future__ import annotations
 import argparse
 import logging
 import shutil
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import WorkbenchAgentError
+from workbench_agent.utilities.analyze.coverage import (
+    Gap,
+    find_gaps,
+    find_other_manifests,
+    find_uncovered_packages,
+    find_unread_manifests,
+    print_coverage,
+    print_dependency_result,
+)
 from workbench_agent.utilities.analyze.ecosystem import (
-    da_pipeline_kwargs,
-    ecosystem_first_party_strategy,
-    ecosystem_scope_label,
+    AnalyzeEcosystem,
     prepare_analyze_run,
 )
 from workbench_agent.utilities.analyze.first_party import (
     FirstPartyStrategy,
+    ResolvedFirstParty,
     resolve_first_party,
+)
+from workbench_agent.utilities.analyze.import_search import (
+    collect_imports,
+    compare_imports,
+    name_packages,
+    print_import_search,
 )
 from workbench_agent.utilities.analyze.project_da_settings import (
     ProjectDaSettings,
+    enabled_java_scopes,
     prepare_project_da_settings,
+)
+from workbench_agent.utilities.analyze.registry import other_builds
+from workbench_agent.utilities.analyze.report import (
+    DependencyReport,
+    drop_unshipped_gradle_packages,
+    load_dependency_report,
 )
 from workbench_agent.utilities.analyze.summary import print_analysis_summary
 from workbench_agent.utilities.error_handling import handler_error_wrapper
@@ -44,11 +65,17 @@ from workbench_agent.utilities.resolve_project_scan import (
 from workbench_agent.utilities.scan_workflows import execute_scan_workflow
 from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.toolbox_wrapper import (
+    RESOLVER_TOOLBOX_VERSION,
+    DaPipelineResult,
     ToolboxWrapper,
+    find_da_settings_file,
+    make_hash_paths_relative,
     resolve_fossid_toolbox_path,
+    toolbox_at_least,
     validate_fossid_file,
 )
 from workbench_agent.utilities.upload_data_prep import (
+    SkippedFolder,
     cleanup_temp_path,
     prepare_scan_target,
 )
@@ -111,17 +138,14 @@ def _run_blind_scan_sources(
         enable_lac_extraction=enable_lac,
     )
     try:
+        # Hashes carry the path that was hashed. The staging folder has a new name
+        # on every run, so files would never be recognized again.
+        make_hash_paths_relative(hash_file_path, staging_dir)
         validate_fossid_file(hash_file_path)
         print("Hash validation successful.")
 
         if not scan_is_new:
-            print("\nClearing existing scan content...")
-            try:
-                client.scan_content.remove_uploaded_content(scan_code, "")
-                print("Successfully cleared existing scan content.")
-            except Exception as e:
-                logger.warning("Failed to clear existing scan content: %s", e)
-                print("Continuing with hash upload...")
+            _clear_scan_content(client, scan_code)
 
         print("\nUploading hashes to Workbench...")
         client.scan_content.upload_scan_target(scan_code, hash_file_path)
@@ -134,27 +158,38 @@ def _run_blind_scan_sources(
         cleanup_temp_path(hash_file_path)
 
 
+def _clear_scan_content(client: "WorkbenchClient", scan_code: str) -> None:
+    print("\nClearing existing scan content...")
+    try:
+        client.scan_content.remove_uploaded_content(scan_code, "")
+        print("Successfully cleared existing scan content.")
+    except Exception as e:
+        logger.warning("Failed to clear existing scan content: %s", e)
+        print("Continuing with upload...")
+
+
 def _run_upload_sources(
     client: "WorkbenchClient",
     params: argparse.Namespace,
     scan_code: str,
     scan_is_new: bool,
-    staging_dir: str,
+    sources: ResolvedFirstParty,
     durations: dict,
-    archive_exclusions=None,
 ) -> bool:
-    """Upload staged sources and run the KB scan."""
-    if not scan_is_new:
-        print("\nClearing existing scan content...")
-        try:
-            client.scan_content.remove_uploaded_content(scan_code, "")
-            print("Successfully cleared existing scan content.")
-        except Exception as e:
-            logger.warning("Failed to clear existing scan content: %s", e)
-            print("Continuing with upload...")
-
+    """Upload first-party sources and run the KB scan."""
+    assert sources.scan_root is not None
     print_section("Preparing Scan Target")
-    with prepare_scan_target(staging_dir, exclusions=archive_exclusions) as upload_path:
+    with prepare_scan_target(
+        sources.scan_root,
+        exclusions=sources.archive_exclusions,
+        folder_rules=sources.folder_rules,
+        skipped=sources.skipped,
+        require_files=True,
+        skip_broken_archives=getattr(params, "recursively_extract_archives", True),
+    ) as upload_path:
+        # Cleared only now, so a run with nothing to upload keeps the old content.
+        if not scan_is_new:
+            _clear_scan_content(client, scan_code)
         print("Uploading archive to Workbench...")
         client.scan_content.upload_scan_target(scan_code, upload_path)
         print("✓ Upload complete")
@@ -183,6 +218,10 @@ def _run_upload_sources(
             error_msg = (
                 extraction_result.error_message
                 or "Archive extraction failed. Scan can not continue."
+            )
+            error_msg += (
+                " An archive in the source can be damaged. Leave it out with --exclude, or "
+                "use --disable-recursive-extraction."
             )
             raise ProcessError(f"Archive extraction failed for scan '{scan_code}': {error_msg}")
         print("✓ Archive extracted")
@@ -257,6 +296,142 @@ def _import_da_report(
             ) from e
 
 
+def _run_dependency_analysis(
+    params: argparse.Namespace,
+    toolbox_wrapper: ToolboxWrapper,
+    eco: Optional[AnalyzeEcosystem],
+    *,
+    resolver_mode: bool,
+    emit_sources: bool,
+    project_settings_path: Optional[str],
+) -> DaPipelineResult:
+    """Run the Toolbox mode that fits the build tool and the Toolbox version."""
+    fossid_conf_path = getattr(params, "fossid_conf_path", None)
+    timeout = int(getattr(params, "da_timeout", 3600))
+    if eco is None:
+        return toolbox_wrapper.run_da_manifest_scan(
+            input_path=params.path,
+            ecosystem=(getattr(params, "ecosystem", None) or "").strip() or None,
+            pin_resolver=resolver_mode,
+            fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
+            timeout=timeout,
+        )
+    options = eco.pipeline_kwargs(params)
+    if resolver_mode and eco.resolver_mode:
+        others = other_builds(params)
+        for other in others:
+            options = {**other.pipeline_kwargs(params), **options}
+        return toolbox_wrapper.run_da_resolver(
+            input_path=params.path,
+            build_tool=eco.name,
+            other_build_tools=[other.name for other in others],
+            only_build_tool=not getattr(params, "_ecosystem_detected", False),
+            install=bool(options.get("force_pipeline_build")),
+            options=options,
+            fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
+            timeout=timeout,
+        )
+    return toolbox_wrapper.run_da_pipeline(
+        input_path=params.path,
+        emit_source_files=emit_sources,
+        fossid_conf_path=fossid_conf_path,
+        project_settings_path=project_settings_path,
+        timeout=timeout,
+        **options,
+    )
+
+
+def _drop_unshipped(
+    params: argparse.Namespace,
+    eco: Optional[AnalyzeEcosystem],
+    report_path: str,
+    project_settings_path: Optional[str],
+) -> int:
+    """Apply FDA's own test and build settings to a Gradle report, which Toolbox does not do."""
+    if eco is None or "gradle" not in (eco.name, *(o.name for o in other_builds(params))):
+        return 0
+    scopes = enabled_java_scopes(
+        getattr(params, "fossid_conf_path", None),
+        project_settings_path,
+        find_da_settings_file(params.path),
+    )
+    return drop_unshipped_gradle_packages(
+        report_path,
+        keep_tests="test" in scopes,
+        keep_processors="build" in scopes,
+    )
+
+
+def _check_dependency_report(
+    report: DependencyReport,
+    eco: Optional[AnalyzeEcosystem],
+    other_labels: Tuple[str, ...] = (),
+) -> None:
+    """
+    Stop before Workbench is changed when the build tool did not give a usable report.
+
+    A failure of a second build tool is only a coverage gap.
+    """
+    if eco is None:
+        return
+    failed = [
+        issue
+        for issue in report.issues_of("manager_resolution_failed")
+        if not issue.message.startswith(other_labels)
+    ]
+    if failed:
+        hint = f" {eco.failure_hint}" if eco.failure_hint else ""
+        buildless = (
+            "" if eco.buildless_error else " To resolve from manifests instead, use --buildless."
+        )
+        # Toolbox puts its own summary first, about the Knowledge Base results it
+        # used instead. Those are not imported here, so only the cause is shown.
+        cause = failed[0].message.rpartition("pipeline: ")[2].strip()
+        raise ProcessError(
+            f"{eco.label} could not resolve the project: {cause}{hint} "
+            f"Nothing was imported.{buildless}"
+        )
+    error = eco.check_report(report) if eco.check_report is not None else None
+    if error:
+        raise ProcessError(f"The {eco.label} dependency analysis is incomplete: {error}")
+
+
+def _run_import_search(
+    client: "WorkbenchClient",
+    params: argparse.Namespace,
+    toolbox_wrapper: ToolboxWrapper,
+    report: DependencyReport,
+    source_root: str,
+    scan_code: str,
+    *,
+    kb_performed: bool,
+    gaps: List[Gap],
+) -> None:
+    """Report imported libraries that nothing accounts for. Never fails the command."""
+    try:
+        imports = collect_imports(source_root, getattr(params, "exclude", None))
+        if not imports:
+            return
+        print_section("Imported Libraries")
+        if getattr(params, "no_wait", False):
+            print("Import search was skipped: --no-wait leaves no results to compare with.")
+            return
+        conf_path = getattr(params, "fossid_conf_path", None)
+        timeout = int(getattr(params, "da_timeout", 3600))
+        name_packages(imports, toolbox_wrapper, fossid_conf_path=conf_path, timeout=timeout)
+        matches = client.scans.get_results(scan_code) if kb_performed else []
+        answers = compare_imports(imports, report.packages, matches)
+        print_import_search(
+            answers,
+            signature_scan=kb_performed,
+            incomplete_dependencies=bool(gaps),
+        )
+    except Exception as e:
+        logger.warning("Import search failed, continuing without it: %s", e)
+
+
 @handler_error_wrapper
 def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> bool:
     """
@@ -264,25 +439,23 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
 
     Workflow:
     1. Run FossID Toolbox DA for managed dependencies, with the target
-       project's Workbench DA settings when it has any. The default is
-       ``da --pipeline``. ``--buildless`` runs a manifest scan instead
-       (every ecosystem Toolbox DA supports).
+       project's Workbench DA settings when it has any. The build tool
+       resolves its own build and the Knowledge Base the other manifests.
+       ``--buildless`` runs a manifest scan instead. A failed build stops
+       here, before Workbench is changed.
     2. KB-scan first-party sources per ecosystem strategy (sidecar list
        or project ``--path``), unless ``--dependency-analysis-only``.
        ``--buildless`` always uses the project tree.
     3. Import the Toolbox ``analyzer-result.json`` into the same scan
+    4. Search source imports (``--import-search``) and report the coverage
     """
     print_section(f"Running {params.command.upper()} Command")
-    buildless = bool(getattr(params, "buildless", False))
     eco = prepare_analyze_run(params)
-    if buildless:
+    if eco is None:
         first_party_strategy = FirstPartyStrategy.PATH
-        print(
-            "Buildless mode: resolving dependencies from manifests "
-            "with Toolbox DA (not the build tool)."
-        )
+        print("Resolving dependencies from manifests, without a build tool.")
     else:
-        first_party_strategy = ecosystem_first_party_strategy(params)
+        first_party_strategy = eco.first_party
 
     path = params.path
     blind_scan = bool(getattr(params, "blind_scan", False))
@@ -299,6 +472,21 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     )
     version = toolbox_wrapper.get_version()
     toolbox_wrapper.validate_toolbox_version(version)
+    if eco is not None and eco.minimum_toolbox:
+        if not toolbox_at_least(version, eco.minimum_toolbox):
+            raise ProcessError(
+                f"analyze -e {eco.name} needs FossID Toolbox {eco.minimum_toolbox} or later "
+                f"(found: {version})."
+            )
+    resolver_mode = toolbox_at_least(version, RESOLVER_TOOLBOX_VERSION)
+    # -e asks for one build only. Otherwise the whole project is analyzed.
+    unchecked_manifests: List[str] = []
+    if (
+        eco is not None
+        and getattr(params, "_ecosystem_detected", False)
+        and not (resolver_mode and eco.resolver_mode)
+    ):
+        unchecked_manifests = find_other_manifests(path, eco, getattr(params, "exclude", None))
 
     pipeline_result = None
     staging_dir = None
@@ -312,24 +500,40 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
         # --- 1. Managed deps via Toolbox DA ---
         project_settings = _project_da_settings(client, params, toolbox_wrapper)
         project_settings_path = project_settings.path if project_settings else None
-        if buildless:
-            ecosystem = (getattr(params, "ecosystem", None) or "").strip() or None
-            pipeline_result = toolbox_wrapper.run_da_manifest_scan(
-                input_path=path,
-                ecosystem=ecosystem,
-                fossid_conf_path=getattr(params, "fossid_conf_path", None),
-                project_settings_path=project_settings_path,
-                timeout=int(getattr(params, "da_timeout", 3600)),
+        pipeline_result = _run_dependency_analysis(
+            params,
+            toolbox_wrapper,
+            eco,
+            resolver_mode=resolver_mode,
+            emit_sources=emit_sources,
+            project_settings_path=project_settings_path,
+        )
+        left_out = _drop_unshipped(params, eco, pipeline_result.report_path, project_settings_path)
+        report = load_dependency_report(pipeline_result.report_path)
+        _check_dependency_report(report, eco, tuple(o.label for o in other_builds(params)))
+        print_dependency_result(report, eco)
+        if left_out:
+            print(
+                f"Left out {left_out} {'package' if left_out == 1 else 'packages'} used only by "
+                "tests or annotation processors, as the dependency scope settings say."
             )
-        else:
-            pipeline_result = toolbox_wrapper.run_da_pipeline(
-                input_path=path,
-                emit_source_files=emit_sources,
-                fossid_conf_path=getattr(params, "fossid_conf_path", None),
-                project_settings_path=project_settings_path,
-                timeout=int(getattr(params, "da_timeout", 3600)),
-                **da_pipeline_kwargs(params),
-            )
+        # A sidecar run scans the sources of one target, not the project tree.
+        unread_manifests = (
+            find_unread_manifests(path, eco, getattr(params, "exclude", None))
+            if first_party_strategy is FirstPartyStrategy.PATH
+            else {}
+        )
+        gaps = find_gaps(
+            report,
+            eco,
+            unread_manifests=unread_manifests,
+            unchecked_manifests=unchecked_manifests,
+            unchecked_builds=[
+                name
+                for name in getattr(params, "_other_build_tools", [])
+                if name == "bazel" or not (resolver_mode and eco and eco.resolver_mode)
+            ],
+        )
 
         # --- 2. First-party KB scan (upload or blind) ---
         print_section("Project and Scan Checks")
@@ -348,6 +552,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
         }
         kb_performed = False
         skip_kb_message = None
+        skipped_folders: List[SkippedFolder] = []
 
         if da_only:
             skip_kb_message = (
@@ -361,11 +566,16 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                 user_excludes=getattr(params, "exclude", None),
                 blind_scan=blind_scan,
             )
+            # The upload adds to this list while it builds the archive.
+            skipped_folders = resolved.skipped
+            note = eco.source_scan_note(params) if eco and eco.source_scan_note else None
+            if note:
+                print(note)
             if resolved.scan_root is None:
-                if buildless:
+                if eco is None:
                     scope_label = (getattr(params, "ecosystem", None) or "").strip() or "manifests"
                 else:
-                    scope_label = ecosystem_scope_label(params)
+                    scope_label = eco.scope_label(params)
                 skip_kb_message = (
                     "No first-party source files found for "
                     f"{scope_label}; skipping KB scan and "
@@ -389,9 +599,8 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                         params,
                         scan_code,
                         scan_is_new,
-                        staging_dir,
+                        resolved,
                         durations,
-                        archive_exclusions=resolved.archive_exclusions,
                     )
                 if not kb_ok:
                     return False
@@ -419,6 +628,20 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
             kb_performed=kb_performed,
             da_imported=not getattr(params, "no_wait", False),
         )
+        import_search = getattr(params, "import_search", None)
+        if import_search if import_search is not None else not da_only:
+            _run_import_search(
+                client,
+                params,
+                toolbox_wrapper,
+                report,
+                staging_dir or path,
+                scan_code,
+                kb_performed=kb_performed,
+                gaps=gaps,
+            )
+        gaps += find_uncovered_packages(path, skipped_folders)
+        print_coverage(path, report, gaps, skipped_folders)
         return True
     finally:
         if staging_dir and staging_owned:

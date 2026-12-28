@@ -39,7 +39,7 @@ class TestAnalyzeParsing:
         assert parsed.run_dependency_analysis is False
         assert parsed.recursively_extract_archives is True
         assert parsed.da_timeout == 3600
-        assert parsed.use_projectscan is True
+        assert parsed.use_projectscan is False
 
     def test_parse_blind_scan(self, args, arg_parser, mock_path_exists):
         with patch("os.path.isdir", return_value=True):
@@ -54,7 +54,50 @@ class TestAnalyzeParsing:
 
         assert parsed.blind_scan is True
         assert parsed.bazel_mode == "BZLMOD"
-        assert parsed.use_projectscan is True
+        assert parsed.use_projectscan is False
+
+    @pytest.mark.parametrize(
+        "flags, use_projectscan",
+        [
+            ([], False),
+            (["--signature-scan-type", "project"], True),
+            (["--use-projectscan"], True),
+            (["--signature-scan-type", "file"], False),
+        ],
+    )
+    @pytest.mark.parametrize("extra", [[], ["--blind-scan"]])
+    def test_signature_scan_type(
+        self, args, arg_parser, mock_path_exists, flags, use_projectscan, extra
+    ):
+        with patch("os.path.isdir", return_value=True):
+            cmd_args = args().analyze(bazel_target="//:t").build() + flags + extra
+            parsed = arg_parser(cmd_args)
+
+        assert parsed.use_projectscan is use_projectscan
+
+    @pytest.mark.parametrize(
+        "flags, expected",
+        [
+            ([], True),
+            (["--disable-recursive-extraction"], False),
+            (["--no-recursively-extract-archives"], False),
+            (["--recursively-extract-archives"], True),
+        ],
+    )
+    def test_recursive_extraction(self, args, arg_parser, mock_path_exists, flags, expected):
+        with patch("os.path.isdir", return_value=True):
+            parsed = arg_parser(args().analyze(bazel_target="//:t").build() + flags)
+        assert parsed.recursively_extract_archives is expected
+
+    def test_file_scan_type_rejects_use_projectscan(self, args, arg_parser, mock_path_exists):
+        with patch("os.path.isdir", return_value=True):
+            cmd_args = args().analyze(bazel_target="//:t").build()
+            cmd_args += ["--signature-scan-type", "file", "--use-projectscan"]
+            with pytest.raises(ValidationError) as error:
+                arg_parser(cmd_args)
+
+        assert "--use-projectscan" in str(error.value)
+        assert "--signature-scan-type file" in str(error.value)
 
     def test_parse_dependency_analysis_only(self, args, arg_parser, mock_path_exists):
         with patch("os.path.isdir", return_value=True):
@@ -201,5 +244,5 @@ class TestAnalyzeValidation:
             .flag("--force-pipeline-build")
             .build()
         )
-        with pytest.raises(ValidationError, match="--force-pipeline-build"):
+        with pytest.raises(ValidationError, match="--install"):
             arg_parser(cmd_args)

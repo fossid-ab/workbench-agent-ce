@@ -647,6 +647,33 @@ def test_get_results_success(mock_send, scans_client):
     assert payload["data"]["scan_code"] == "scan1"
 
 
+def _result_pages(total):
+    """Answers like Workbench: rows by page, keyed by id."""
+
+    def send(payload):
+        size, page = payload["data"]["records_per_page"], payload["data"]["page"]
+        ids = range((page - 1) * size, min(page * size, total))
+        return {"status": "1", "data": {str(i): {"id": i, "local_path": f"f{i}"} for i in ids}}
+
+    return send
+
+
+@pytest.mark.parametrize("total, requests", [(10, 1), (500, 2), (1201, 3)])
+@patch.object(BaseAPI, "_send_request")
+def test_get_results_reads_every_page(mock_send, scans_client, total, requests):
+    mock_send.side_effect = _result_pages(total)
+    assert len({row["id"] for row in scans_client.get_results("scan1")}) == total
+    assert mock_send.call_count == requests
+
+
+@patch.object(BaseAPI, "_send_request")
+def test_get_results_stops_when_paging_is_ignored(mock_send, scans_client):
+    rows = {str(i): {"id": i, "local_path": f"f{i}"} for i in range(500)}
+    mock_send.return_value = {"status": "1", "data": rows}
+    assert len(scans_client.get_results("scan1")) == 500
+    assert mock_send.call_count == 2
+
+
 @patch.object(BaseAPI, "_send_request")
 def test_get_results_not_run(mock_send, scans_client):
     mock_send.return_value = {"status": "1", "data": False}

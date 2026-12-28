@@ -11,18 +11,191 @@ Helpers for preparing payloads to be uploaded to the Workbench API:
   cleans it up on exit; passes file inputs through unchanged.
 """
 
+import bz2
+import gzip
 import logging
+import lzma
 import os
 import shutil
+import tarfile
 import tempfile
 import zipfile
+import zlib
 from contextlib import contextmanager
-from pathlib import Path
-from typing import Iterator, List, Optional, Set
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import Path, PurePath
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
-from workbench_agent.exceptions import FileSystemError
+from workbench_agent.exceptions import FileSystemError, ValidationError
 
 logger = logging.getLogger("workbench-agent")
+
+
+@dataclass(frozen=True)
+class FolderRule:
+    """
+    A folder to leave out because of where it is or what it holds, not only its name.
+
+    ``folder``, ``beside``, ``containing`` and ``under`` accept ``*`` patterns.
+    Every condition that is set must hold.
+    """
+
+    #: Folder path relative to its parent project, e.g. ``gradle/wrapper``.
+    folder: str
+    #: One of these files or folders is next to ``folder``.
+    beside: Tuple[str, ...]
+    #: Shown to the user, e.g. ``Maven output``.
+    reason: str
+    #: One of these files or folders is inside ``folder``.
+    containing: Tuple[str, ...] = ()
+    #: One of these files is in a folder above ``folder``, inside the scanned tree.
+    under: Tuple[str, ...] = ()
+
+    def matches(self, root: str, relative_dir: str) -> bool:
+        """Whether ``relative_dir`` (relative to ``root``) is this folder."""
+        parts = PurePath(relative_dir).parts
+        folder_parts = PurePath(self.folder).parts
+        tail = parts[-len(folder_parts) :]
+        if len(tail) != len(folder_parts) or not all(
+            fnmatchcase(part, pattern) for part, pattern in zip(tail, folder_parts)
+        ):
+            return False
+        parents = parts[: -len(folder_parts)]
+        base = os.path.join(root, *parents)
+        if self.beside and not _has_any(base, self.beside):
+            return False
+        if self.containing and not _has_any(os.path.join(root, *parts), self.containing):
+            return False
+        return not self.under or any(
+            _has_any(os.path.join(root, *parents[:depth]), self.under)
+            for depth in range(len(parents) + 1)
+        )
+
+
+def _has_any(directory: str, patterns: Sequence[str]) -> bool:
+    """Whether ``directory`` has an entry for one of ``patterns``."""
+    for pattern in patterns:
+        if "*" not in pattern:
+            if os.path.exists(os.path.join(directory, pattern)):
+                return True
+            continue
+        try:
+            names = os.listdir(directory)
+        except OSError:
+            return False
+        if any(fnmatchcase(name, pattern) for name in names):
+            return True
+    return False
+
+
+@dataclass(frozen=True)
+class SkippedFolder:
+    """A folder or file left out of the source scan, relative to the scanned directory."""
+
+    path: str
+    reason: str
+
+
+def folder_skip_reason(
+    root: str,
+    relative_dir: str,
+    exclusions: Optional[Set[str]] = None,
+    folder_rules: Sequence[FolderRule] = (),
+    gitignore_patterns: Sequence[str] = (),
+) -> Optional[str]:
+    """Why a folder is left out, or ``None`` to keep it."""
+    if UploadArchivePrep.should_exclude_file(relative_dir, exclusions):
+        name = os.path.basename(relative_dir)
+        if name == "node_modules":
+            return "installed packages"
+        return "default" if name in UploadArchivePrep.DEFAULT_EXCLUSIONS else "--exclude"
+    for rule in folder_rules:
+        if rule.matches(root, relative_dir):
+            return rule.reason
+    if gitignore_patterns and UploadArchivePrep._is_excluded_by_gitignore(
+        relative_dir, list(gitignore_patterns), is_dir=True
+    ):
+        return ".gitignore"
+    return None
+
+
+def walk_source_tree(
+    source_path: str,
+    exclusions: Optional[Set[str]] = None,
+    folder_rules: Sequence[FolderRule] = (),
+    skipped: Optional[List[SkippedFolder]] = None,
+) -> Iterator[Tuple[str, bool]]:
+    """
+    Walk the files of a source scan, honoring exclusions and ``.gitignore``.
+
+    Yields ``(path relative to source_path, included)`` for every file in a
+    folder that is kept. Folders left out are appended to ``skipped``.
+    """
+    root_path = os.path.abspath(source_path)
+    patterns = UploadArchivePrep._parse_gitignore(source_path)
+    for root, dirs, files in os.walk(root_path):
+        rel_root = os.path.relpath(root, root_path)
+        rel_root = "" if rel_root == "." else rel_root
+        kept = []
+        for name in dirs:
+            relative_dir = os.path.join(rel_root, name)
+            reason = folder_skip_reason(root_path, relative_dir, exclusions, folder_rules, patterns)
+            if reason is None:
+                kept.append(name)
+                continue
+            logger.debug("Skipped folder %s (%s)", relative_dir, reason)
+            if skipped is not None:
+                skipped.append(SkippedFolder(relative_dir, reason))
+        dirs[:] = kept
+        for name in files:
+            relative_file = os.path.join(rel_root, name)
+            included = not UploadArchivePrep.should_exclude_file(relative_file, exclusions)
+            if included and patterns:
+                included = not UploadArchivePrep._is_excluded_by_gitignore(relative_file, patterns)
+            if not included:
+                logger.debug("Excluded from source scan: %s", relative_file)
+            yield relative_file, included
+
+
+#: ``skipped`` reason of files that :func:`is_broken_archive` finds.
+BROKEN_ARCHIVE = "broken archives"
+_COMPRESSED: Dict[Tuple[str, ...], Callable[..., Any]] = {
+    (".gz", ".tgz"): gzip.open,
+    (".bz2", ".tbz2"): bz2.open,
+    (".xz", ".txz"): lzma.open,
+}
+_TAR_SUFFIXES = (".tar", ".tgz", ".tbz2", ".txz", ".tar.gz", ".tar.bz2", ".tar.xz")
+_SEVEN_ZIP_MAGIC = b"7z\xbc\xaf\x27\x1c"
+
+
+def is_broken_archive(path: str) -> bool:
+    """
+    Whether a file has the name of an archive but cannot be read as one.
+
+    Workbench stops the whole scan when it cannot extract an archive. Such files are
+    common in test data.
+    """
+    name = path.lower()
+    try:
+        if name.endswith(".zip"):
+            return not zipfile.is_zipfile(path)
+        if name.endswith(".7z"):
+            with open(path, "rb") as stream:
+                return stream.read(len(_SEVEN_ZIP_MAGIC)) != _SEVEN_ZIP_MAGIC
+        for suffixes, opener in _COMPRESSED.items():
+            if name.endswith(suffixes):
+                with opener(path, "rb") as stream:
+                    while stream.read(1024 * 1024):
+                        pass
+        if name.endswith(_TAR_SUFFIXES):
+            with tarfile.open(path) as archive:
+                for _ in archive:
+                    pass
+        return False
+    except (tarfile.TarError, EOFError, zlib.error, lzma.LZMAError, OSError, ValueError) as e:
+        logger.debug("%s is not a readable archive: %s", path, e)
+        return True
 
 
 def cleanup_temp_path(path: Optional[str]) -> None:
@@ -54,6 +227,10 @@ def cleanup_temp_path(path: Optional[str]) -> None:
 def prepare_scan_target(
     path: str,
     exclusions: Optional[Set[str]] = None,
+    folder_rules: Sequence[FolderRule] = (),
+    skipped: Optional[List[SkippedFolder]] = None,
+    require_files: bool = False,
+    skip_broken_archives: bool = False,
 ) -> Iterator[str]:
     """
     Yield a file path ready to upload as a scan target.
@@ -67,6 +244,10 @@ def prepare_scan_target(
         path: Source path (directory or file) to prepare for upload.
         exclusions: Optional directory/file name patterns for the ZIP
             (defaults to :attr:`UploadArchivePrep.DEFAULT_EXCLUSIONS`).
+        folder_rules: Folders to leave out by location.
+        skipped: When given, folders left out are appended to it.
+        require_files: Raise ``ValidationError`` when no file is left.
+        skip_broken_archives: Leave out files that would make extraction fail.
 
     Yields:
         str: A file path safe to hand to ``ScanContentService.upload_scan_target``.
@@ -74,7 +255,14 @@ def prepare_scan_target(
     if os.path.isdir(path):
         logger.debug("Target path is a directory; creating ZIP for upload")
         print("Compressing target path...")
-        archive_path = UploadArchivePrep.create_zip_archive(path, exclusions=exclusions)
+        archive_path = UploadArchivePrep.create_zip_archive(
+            path,
+            exclusions=exclusions,
+            folder_rules=folder_rules,
+            skipped=skipped,
+            require_files=require_files,
+            skip_broken_archives=skip_broken_archives,
+        )
         temp_dir = os.path.dirname(archive_path)
         print("✓ Archived target path")
         try:
@@ -84,6 +272,15 @@ def prepare_scan_target(
     else:
         logger.debug("Target path is a file; skipped archiving")
         yield path
+
+
+def _no_files_message(source_path: str, skipped: Sequence[SkippedFolder]) -> str:
+    message = f"No source files were left to scan in {source_path}."
+    if skipped:
+        shown = ", ".join(f"{s.path} ({s.reason})" for s in skipped[:5])
+        more = f" and {len(skipped) - 5} more" if len(skipped) > 5 else ""
+        message += f" Skipped folders: {shown}{more}."
+    return message + " Check --path, --exclude and .gitignore."
 
 
 class UploadArchivePrep:
@@ -113,7 +310,8 @@ class UploadArchivePrep:
         Determines if a file should be excluded from the archive.
 
         Args:
-            file_path: Path to the file to check
+            file_path: Path relative to the scanned directory. Folders above
+                that directory must not decide what is excluded.
             exclusions: Set of patterns to exclude (uses defaults if None)
 
         Returns:
@@ -175,6 +373,10 @@ class UploadArchivePrep:
         source_path: str,
         exclusions: Optional[Set[str]] = None,
         archive_name: Optional[str] = None,
+        folder_rules: Sequence[FolderRule] = (),
+        skipped: Optional[List[SkippedFolder]] = None,
+        require_files: bool = False,
+        skip_broken_archives: bool = False,
     ) -> str:
         """
         Creates a ZIP archive from a directory for upload to Workbench.
@@ -184,12 +386,17 @@ class UploadArchivePrep:
             source_path: Path to the directory to archive
             exclusions: Set of patterns to exclude (uses defaults if None)
             archive_name: Custom archive name (auto-generated if None)
+            folder_rules: Folders to leave out by location
+            skipped: When given, folders left out are appended to it
+            require_files: Raise ``ValidationError`` when no file is left
+            skip_broken_archives: Leave out files that would make extraction fail
 
         Returns:
             str: Path to the created archive
 
         Raises:
             FileSystemError: If archive creation fails
+            ValidationError: If ``require_files`` is set and no file is left
         """
         if not os.path.isdir(source_path):
             raise FileSystemError(f"Source path is not a directory: {source_path}")
@@ -211,92 +418,52 @@ class UploadArchivePrep:
             logger.debug(f"Creating ZIP archive: {archive_path}")
             logger.debug(f"Source directory: {source_path}")
 
-            # Parse gitignore patterns for intelligent exclusions
-            gitignore_patterns = UploadArchivePrep._parse_gitignore(source_path)
-            has_gitignore = len(gitignore_patterns) > 0
-
             files_added = 0
             files_excluded = 0
+            skipped_folders: List[SkippedFolder] = []
 
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zipf:
                 abs_path = os.path.abspath(source_path)
-
                 logger.debug("Creating ZIP (respecting .gitignore)...")
 
-                for root, dirs, files in os.walk(abs_path):
-                    # Get relative path from source directory
-                    rel_root = os.path.relpath(root, abs_path)
-                    normalized_rel_root = "" if rel_root == "." else rel_root
+                for rel_file_path, included in walk_source_tree(
+                    abs_path, exclusions, folder_rules, skipped_folders
+                ):
+                    if not included:
+                        files_excluded += 1
+                        continue
+                    file_path = os.path.join(abs_path, rel_file_path)
 
-                    # Filter out excluded directories early
-                    dirs_to_remove = []
-                    for d in dirs:
-                        dir_path = os.path.join(root, d)
+                    if not UploadArchivePrep.validate_file_for_archive(file_path):
+                        files_excluded += 1
+                        logger.warning(
+                            f"Skipped invalid file: {rel_file_path} "
+                            f"(type: {UploadArchivePrep._get_file_type_description(file_path)})"
+                        )
+                        continue
 
-                        # Check default exclusions
-                        if UploadArchivePrep.should_exclude_file(dir_path, exclusions):
-                            dirs_to_remove.append(d)
-                            files_excluded += 1
-                            continue
+                    if skip_broken_archives and is_broken_archive(file_path):
+                        skipped_folders.append(SkippedFolder(rel_file_path, BROKEN_ARCHIVE))
+                        continue
 
-                        # Check gitignore patterns
-                        if has_gitignore:
-                            relative_dir_path = (
-                                os.path.join(normalized_rel_root, d) if normalized_rel_root else d
-                            )
-                            if UploadArchivePrep._is_excluded_by_gitignore(
-                                relative_dir_path,
-                                gitignore_patterns,
-                                is_dir=True,
-                            ):
-                                dirs_to_remove.append(d)
-                                files_excluded += 1
+                    try:
+                        zipf.write(file_path, rel_file_path)
+                        files_added += 1
 
-                    # Remove excluded directories from processing
-                    for d in dirs_to_remove:
-                        dirs.remove(d)
+                        if files_added % 100 == 0:  # Progress logging
+                            logger.debug(f"Archived {files_added} files...")
 
-                    # Process files
-                    for file in files:
-                        file_path = os.path.join(root, file)
-                        rel_file_path = os.path.relpath(file_path, abs_path)
+                    except Exception as e:
+                        files_excluded += 1
+                        logger.warning(f"Failed to archive {rel_file_path}: {e}")
 
-                        # Check default exclusions
-                        if UploadArchivePrep.should_exclude_file(file_path, exclusions):
-                            files_excluded += 1
-                            logger.debug(f"Excluded from archive: {rel_file_path}")
-                            continue
-
-                        # Check gitignore patterns
-                        if has_gitignore and UploadArchivePrep._is_excluded_by_gitignore(
-                            rel_file_path, gitignore_patterns
-                        ):
-                            files_excluded += 1
-                            logger.debug(f"Excluded by .gitignore: {rel_file_path}")
-                            continue
-
-                        # Validate file
-                        if not UploadArchivePrep.validate_file_for_archive(file_path):
-                            files_excluded += 1
-                            logger.warning(
-                                f"Skipped invalid file: {rel_file_path} "
-                                f"(type: {UploadArchivePrep._get_file_type_description(file_path)})"
-                            )
-                            continue
-
-                        try:
-                            zipf.write(file_path, rel_file_path)
-                            files_added += 1
-
-                            if files_added % 100 == 0:  # Progress logging
-                                logger.debug(f"Archived {files_added} files...")
-
-                        except Exception as e:
-                            files_excluded += 1
-                            logger.warning(f"Failed to archive {rel_file_path}: {e}")
-                            continue
-
+                files_excluded += len(skipped_folders)
                 logger.debug("%d files archived, %d excluded", files_added, files_excluded)
+
+            if skipped is not None:
+                skipped.extend(skipped_folders)
+            if require_files and files_added == 0:
+                raise ValidationError(_no_files_message(source_path, skipped_folders))
 
             # Verify the archive was created successfully
             if not os.path.exists(archive_path) or os.path.getsize(archive_path) == 0:
@@ -309,7 +476,7 @@ class UploadArchivePrep:
 
             return archive_path
 
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, ValidationError):
             cleanup_temp_path(temp_dir)
             raise
         except Exception as e:
@@ -406,55 +573,64 @@ class UploadArchivePrep:
         else:
             dir_path = path
 
-        # Common directory patterns to check specifically
-        if (
-            is_dir
-            and basename in ["build", "dist"]
-            and any(
-                p
-                in [
-                    basename,
-                    basename + "/",
-                    "/" + basename,
-                    "/" + basename + "/",
-                ]
-                for p in gitignore_patterns
-            )
-        ):
-            logger.debug(f"Excluded '{path}' - matched common directory pattern")
-            return True
-
+        excluded = False
         for raw_pattern in gitignore_patterns:
             pattern = raw_pattern.replace(os.sep, "/")
 
+            # An exception brings back what an earlier pattern left out. As in
+            # git, it has no effect inside a folder that is itself left out.
+            if pattern.startswith("!"):
+                if excluded and UploadArchivePrep._matches_gitignore_exception(
+                    path, pattern[1:], is_dir
+                ):
+                    excluded = False
+                continue
+
             # Case 1: Direct matches
             if path == pattern or (is_dir and dir_path == pattern):
-                return True
+                excluded = True
 
-            # Case 2: Pattern with trailing slash (directory only)
-            if (
-                is_dir
-                and pattern.endswith("/")
-                and (dir_path.endswith(pattern) or dir_path == pattern[:-1])
-            ):
-                return True
-
-            # Case 3: Pattern without leading slash (matches anywhere)
-            if not pattern.startswith("/") and (
+            # Case 2: Pattern without leading slash (matches anywhere)
+            elif not pattern.startswith("/") and (
                 basename == pattern
                 or path.endswith("/" + pattern)
                 or (is_dir and pattern.endswith("/") and dir_path.endswith("/" + pattern))
             ):
-                return True
+                excluded = True
 
-            # Case 4: Pattern with leading slash (matches from root)
-            if pattern.startswith("/") and (
+            # Case 3: Pattern with leading slash (matches from root)
+            elif pattern.startswith("/") and (
                 path == pattern[1:] or (is_dir and dir_path == pattern[1:])
             ):
-                return True
+                excluded = True
 
-            # Case 5: Wildcard patterns (*.xyz)
-            if pattern.startswith("*.") and basename.endswith(pattern[1:]):
-                return True
+            # Case 4: Wildcard patterns (*.xyz)
+            elif pattern.startswith("*.") and basename.endswith(pattern[1:]):
+                excluded = True
 
-        return False
+        return excluded
+
+    @staticmethod
+    def _matches_gitignore_exception(path: str, pattern: str, is_dir: bool) -> bool:
+        """Whether a ``!pattern`` names ``path``, with ``*``, ``?`` and ``**``."""
+        if pattern.endswith("/") and not is_dir:
+            return False
+        anchored = "/" in pattern.rstrip("/")
+        parts = pattern.strip("/").split("/")
+        if not anchored:
+            return fnmatchcase(path.rsplit("/", 1)[-1], parts[0])
+        return UploadArchivePrep._match_parts(path.split("/"), parts)
+
+    @staticmethod
+    def _match_parts(path: List[str], pattern: List[str]) -> bool:
+        if not pattern:
+            return not path
+        if pattern[0] == "**":
+            return any(
+                UploadArchivePrep._match_parts(path[i:], pattern[1:]) for i in range(len(path) + 1)
+            )
+        return (
+            bool(path)
+            and fnmatchcase(path[0], pattern[0])
+            and UploadArchivePrep._match_parts(path[1:], pattern[1:])
+        )

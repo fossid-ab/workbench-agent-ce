@@ -75,6 +75,7 @@ _SCAN_OPERATION_PARAMS = frozenset(
 _PROJECTSCAN_PARAMS = frozenset(
     {
         "use_projectscan",
+        "signature_scan_type",
     }
 )
 
@@ -197,7 +198,9 @@ def _print_scan_operation_settings(params: Any) -> None:
 def _print_projectscan_settings(params: Any) -> None:
     """Render the Projectscan section."""
     items = {k: v for k, v in _user_params(params).items() if k in _PROJECTSCAN_PARAMS}
-    _print_section("📁 Projectscan:", items)
+    if "signature_scan_type" in items:
+        items.pop("use_projectscan", None)  # Derived from the scan type.
+    _print_section("📁 Signature Scan:", items)
 
 
 def _print_identification_settings(params: Any) -> None:

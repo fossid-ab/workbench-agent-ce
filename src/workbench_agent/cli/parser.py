@@ -52,8 +52,8 @@ def parse_cmdline_args(argv=None):
 
     from .parent_parsers import (
         create_common_parent_parsers,
-        create_projectscan_parser,
         create_scan_control_parser,
+        create_signature_scan_type_parser,
     )
     from .validators import validate_parsed_args
 
@@ -186,23 +186,29 @@ Examples:
     analyze_parser = subparsers.add_parser(
         "analyze",
         help=(
-            "Run FossID Toolbox DA pipeline and import results into "
-            "Workbench (with first-party KB scan)"
+            "Find the dependencies of a project with its build tool, and scan "
+            "its source code, into one Workbench scan"
         ),
         description=(
-            "Analyze a build-tool project with FossID Toolbox DA pipeline "
-            "mode (fossid-toolbox da) and import the dependency graph into "
-            "a Workbench scan.\n\n"
-            "Requires FossID Toolbox 1.7.11 or later.\n\n"
+            "Let the build tool resolve the dependencies of a project with "
+            "FossID Toolbox, import them into a Workbench scan, and scan the "
+            "source code into the same scan. The run ends with a coverage "
+            "report that says what was not covered.\n\n"
+            "Requires FossID Toolbox 1.7.11 or later. Make projects, and "
+            "projects that mix a build tool with other package managers, need "
+            "1.8.14 or later.\n\n"
             "Pass -e to force a build tool. When -e is omitted, analyze "
             "detects the tool from the project directory when exactly one "
-            "is present (pom.xml for Maven, MODULE.bazel or WORKSPACE for "
-            "Bazel).\n\n"
+            "is present: pom.xml for Maven, build.gradle or settings.gradle for "
+            "Gradle, MODULE.bazel or WORKSPACE for Bazel, and a Makefile with "
+            "C or C++ sources for make. Manifests of other languages in the "
+            "project are analyzed too; with -e, only that build is.\n\n"
             "Managed packages come from the Toolbox graph. First-party "
             "sources are KB-scanned into the same Project/Scan:\n"
             "  - Bazel: Toolbox lists sources for --bazel-target "
             "(--emit-source-files)\n"
-            "  - Maven: the tree under --path is KB-scanned "
+            "  - Maven, Gradle, make: the tree under --path is KB-scanned, "
+            "without build output and installed packages "
             "(use --path to scope monorepos; --exclude for noise)\n\n"
             "By default those sources are uploaded (regular scan). Pass "
             "--blind-scan to hash with FossID Toolbox instead.\n\n"
@@ -216,7 +222,7 @@ Examples:
             parent_parsers["archive_operations"],
             parent_parsers["fossid_toolbox"],
             parent_parsers["scan_control"],
-            create_projectscan_parser(default_use_projectscan=True),
+            create_signature_scan_type_parser(),
             parent_parsers["id_assist_control"],
             parent_parsers["identification_control"],
             parent_parsers["monitoring"],
@@ -224,12 +230,17 @@ Examples:
         ],
         epilog="""
 Examples:
+  # Any project: finds the build tool, or reads the manifests when there is none
+  workbench-agent analyze \\
+      --path . \\
+      --project "MyApp" --scan "main@HEAD"
+
   # Bazel — target-scoped sources + dependency graph
   workbench-agent analyze \\
       -e bazel --bazel-target //myapp:app \\
       --project "MyApp" --scan "myapp@1.0.0"
 
-  # Maven — -e is optional when the directory contains only pom.xml
+  # Maven project in a subdirectory
   workbench-agent analyze \\
       --path ./services/payments \\
       --project "Payments" --scan "payments@1.0.0"
@@ -237,6 +248,17 @@ Examples:
   # Maven from repo root with extra KB excludes
   workbench-agent analyze \\
       -e maven --exclude node_modules,.git \\
+      --project "MyApp" --scan "main@HEAD"
+
+  # Gradle, two subprojects, building first
+  workbench-agent analyze \\
+      -e gradle --gradle-project :app,:lib --install \\
+      --project "MyApp" --scan "main@HEAD"
+
+  # make (C/C++), from the log of a full build, on the Linux build host
+  make clean && make -w V=1 2>&1 | tee build.log
+  workbench-agent analyze \\
+      --make-log build.log \\
       --project "MyApp" --scan "main@HEAD"
 
   # Blind-scan first-party sources (hashes only)
@@ -250,7 +272,7 @@ Examples:
       -e maven --dependency-analysis-only \\
       --project "MyApp" --scan "myapp@1.0.0"
 
-  # Buildless: manifest resolution for any Toolbox DA ecosystem
+  # Read the manifests although the project has a build tool
   workbench-agent analyze \\
       --buildless --path . \\
       --project "MyApp" --scan "manifests@HEAD"
@@ -269,10 +291,11 @@ Examples:
         "--ecosystem",
         dest="ecosystem",
         help=(
-            "Package manager for Toolbox DA. Pipeline mode "
-            f"({', '.join(supported_ecosystems())}) detects a single build "
-            "tool when this is omitted. --buildless accepts any ecosystem "
-            "Toolbox DA supports and, when omitted, scans every manifest."
+            f"Build tool to use ({', '.join(supported_ecosystems())}); only its "
+            "build is analyzed. When omitted, a single build tool is detected "
+            "and other manifests in the project are analyzed too. --buildless "
+            "accepts any ecosystem Toolbox DA supports and, when omitted, scans "
+            "every manifest."
         ),
         required=False,
         metavar="ECOSYSTEM",
@@ -292,7 +315,7 @@ Examples:
     analyze_parser.add_argument(
         "--da-timeout",
         dest="da_timeout",
-        help=("Maximum seconds to wait for fossid-toolbox da --pipeline " "(Default: 3600)"),
+        help="Maximum seconds to wait for fossid-toolbox da (Default: 3600)",
         type=int,
         default=3600,
         metavar="SECONDS",
