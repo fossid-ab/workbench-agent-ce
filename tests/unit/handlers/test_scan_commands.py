@@ -166,3 +166,41 @@ def test_stops_when_an_operation_does_not_end(workbench, command, check):
 def test_a_status_that_cannot_be_read_is_skipped(workbench, command, check):
     workbench.results[check] = [RuntimeError("not supported"), workbench.status()]
     assert _run(workbench, command, new_scan=False) is True
+
+
+@pytest.mark.parametrize("command", STEPS)
+def test_without_waiting(workbench, command):
+    assert _run(workbench, command, "--no-wait", "--run-dependency-analysis") is True
+    assert workbench.calls() == STEPS[command]
+    assert "check_scan_status" not in dict(workbench.waits)
+
+
+def test_the_retry_uses_the_options_of_the_scan(workbench):
+    workbench.results["check_scan_status"] = [
+        workbench.status("FAILED", "lost"),
+        workbench.status(),
+    ]
+    options = ["--signature-scan-type", "project", "--limit", "7", "--reuse-my-identifications"]
+    assert _run(workbench, "scan", *options) is True
+    operations = workbench.client.scan_operations
+    first = dict(operations.start_scan.call_args.kwargs)
+    assert first.pop("scan_failed_only") is False
+    assert (first["use_projectscan"], first["limit"]) == (True, 7)
+    assert first["id_reuse_type"] == "only_me"
+    assert operations.scan_failed_files.call_args.kwargs == first
+
+
+@pytest.mark.parametrize(
+    "options, kb, da, expected",
+    [
+        ([], "FAILED", "FINISHED", False),
+        ([], "CANCELLED", "FINISHED", False),
+        (["--run-dependency-analysis"], "FINISHED", "FAILED", True),
+        (["--dependency-analysis-only"], "FAILED", "FAILED", False),
+        (["--dependency-analysis-only"], "FAILED", "FINISHED", True),
+    ],
+)
+def test_result_of_the_command(workbench, options, kb, da, expected):
+    workbench.results["check_scan_status"] = [workbench.status(kb)]
+    workbench.results["check_dependency_analysis_status"] = [workbench.status(da)]
+    assert _run(workbench, "scan", *options) is expected
