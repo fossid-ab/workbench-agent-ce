@@ -35,9 +35,9 @@ Check that Java is installed and that JAVA_HOME points to it, or pass --maven-pa
 
 `mvnw` is what the project tested with. On Windows `mvnw.cmd` comes first. `--maven-path` overrides both.
 
-### 2. A failed module stops the run
+### 2. A failed module fails the build
 
-This is Toolbox's default. A repository can set `da_pipeline_on_module_failure = warn` to continue. The failed module is then a coverage gap, because its dependencies are missing.
+This is Toolbox's default. `analyze` then reads the manifests, or stops with `--no-buildless-fallback`. A repository can set `da_pipeline_on_module_failure = warn` to continue. The failed module is then a coverage gap, because its dependencies are missing.
 
 ### 3. A Java hint, not a Java check
 

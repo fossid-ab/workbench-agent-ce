@@ -32,6 +32,7 @@ from workbench_agent.api.exceptions import (
     ProjectNotFoundError,
 )
 from workbench_agent.services.resolver_service import ResolverService
+from workbench_agent.utilities.analyze.first_party import parse_exclude_names
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient
@@ -49,6 +50,10 @@ class ProjectDaSettings:
 
     path: str
     directory: str
+
+
+_NODE_MODULES_KEY = "da_allow_node_modules_processing"
+_NODE_MODULES_BLOCK = f'[[setting]]\nkey = "{_NODE_MODULES_KEY}"\nvalue = "1"\n'
 
 
 def _text(value: Any) -> str:
@@ -262,6 +267,58 @@ def enabled_java_scopes(
     }
 
 
+def find_orphan_node_modules(
+    project_path: str, user_excludes: Optional[object] = None
+) -> List[str]:
+    """
+    ``node_modules`` folders to read, because no manifest names what they hold.
+
+    Empty as soon as one of them has a ``package.json`` next to it. The FDA setting
+    covers the whole project, and there it only makes the analysis much slower.
+    """
+    excluded = parse_exclude_names(user_excludes)
+    found: List[str] = []
+    for root, dirs, files in os.walk(project_path):
+        if "node_modules" in dirs and "node_modules" not in excluded:
+            if "package.json" in files:
+                return []
+            found.append(os.path.relpath(os.path.join(root, "node_modules"), project_path))
+        dirs[:] = [
+            name for name in dirs if name not in (".git", "node_modules") and name not in excluded
+        ]
+    return sorted(found)
+
+
+def read_node_modules(settings: Optional[ProjectDaSettings]) -> Optional[ProjectDaSettings]:
+    """
+    Add the FDA setting that reads ``node_modules`` to the project settings of this run.
+
+    A value set in the Workbench project is kept, and the local settings file wins
+    over both.
+    """
+    if settings is None:
+        return _write_project_settings(_NODE_MODULES_BLOCK)
+    with open(settings.path, encoding="utf-8") as f:
+        text = f.read()
+    if _NODE_MODULES_KEY not in _toml_values(tomllib.loads(text)):
+        with open(settings.path, "a", encoding="utf-8") as f:
+            f.write(f"\n{_NODE_MODULES_BLOCK}")
+    return settings
+
+
+def _write_project_settings(text: str) -> ProjectDaSettings:
+    directory = tempfile.mkdtemp(prefix="workbench_agent_fda_settings_")
+    path = os.path.join(directory, PROJECT_SETTINGS_FILE)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+    except (Exception, KeyboardInterrupt):
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+    return ProjectDaSettings(path=path, directory=directory)
+
+
 def _lookup_project_code(client: "WorkbenchClient", params: argparse.Namespace) -> Optional[str]:
     """The target project's code, or None when it does not exist yet."""
     try:
@@ -335,14 +392,8 @@ def prepare_project_da_settings(
         logger.debug("Project '%s' DA settings override nothing applicable.", project_code)
         return None
 
-    directory = tempfile.mkdtemp(prefix="workbench_agent_fda_settings_")
-    path = os.path.join(directory, PROJECT_SETTINGS_FILE)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-    except (Exception, KeyboardInterrupt):
-        shutil.rmtree(directory, ignore_errors=True)
-        raise
-    logger.debug("Project DA settings for '%s' written to %s:\n%s", project_code, path, text)
-    return ProjectDaSettings(path=path, directory=directory)
+    settings = _write_project_settings(text)
+    logger.debug(
+        "Project DA settings for '%s' written to %s:\n%s", project_code, settings.path, text
+    )
+    return settings

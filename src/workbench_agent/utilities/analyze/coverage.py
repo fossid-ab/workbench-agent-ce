@@ -13,14 +13,18 @@ from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 from workbench_agent.utilities.analyze.first_party import path_exclusion_names
 from workbench_agent.utilities.analyze.languages import JAVA, LANGUAGES, all_folder_rules
 from workbench_agent.utilities.analyze.registry import AnalyzeEcosystem
-from workbench_agent.utilities.analyze.report import DependencyReport, ReportIssue
+from workbench_agent.utilities.analyze.report import (
+    BUILD_FAILED,
+    DependencyReport,
+    ReportIssue,
+    failure_cause,
+)
 from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.toolbox_wrapper import RESOLVER_TOOLBOX_VERSION
 from workbench_agent.utilities.upload_data_prep import SkippedFolder, walk_source_tree
 
 _KB_FAILURE = "kb_request_failure"
 _UNRESOLVED = "unresolved_dependency"
-_BUILD_FAILED = "manager_resolution_failed"
 _LEFT_OUT = "manifests_skipped_by_config"
 _SHOWN = 5
 
@@ -113,8 +117,13 @@ def find_gaps(
             title += " (likely caused by the failed requests)"
         gaps.append(Gap(title, _details([issue.message for issue in unresolved])))
 
-    for issue in by_kind.pop(_BUILD_FAILED, []):
-        gaps.append(Gap("A second build failed, so only its manifests were read", (issue.message,)))
+    if any(issue.message.startswith("Maven ") for issue in by_kind.get(BUILD_FAILED, [])):
+        # The cause names the module, and its manifest was read after all.
+        by_kind.pop("maven_module_failed", None)
+    for issue in by_kind.pop(BUILD_FAILED, []):
+        title = f"The {issue.message.split(' ', 1)[0]} build failed, so its manifests were read"
+        title += " instead. Versions can be less exact"
+        gaps.append(Gap(title, _details([failure_cause(issue)])))
 
     gap_kinds = ecosystem.gap_kinds if ecosystem else ()
     for kind, issues in by_kind.items():
@@ -145,14 +154,20 @@ def find_gaps(
     return gaps
 
 
-def find_uncovered_packages(project_path: str, skipped: Sequence[SkippedFolder]) -> List[Gap]:
-    """``node_modules`` is never scanned, so without a manifest nothing reports what it holds."""
+def find_uncovered_packages(
+    project_path: str, skipped: Sequence[SkippedFolder], report: DependencyReport
+) -> List[Gap]:
+    """``node_modules`` is never scanned, so nothing may report what it holds."""
+    manifests = {os.path.realpath(manifest) for manifest in report.manifests if manifest}
     gaps = []
     for folder in skipped:
         parent, name = os.path.split(folder.path)
-        if name == "node_modules" and not os.path.isfile(
+        if name != "node_modules" or os.path.isfile(
             os.path.join(project_path, parent, "package.json")
         ):
+            continue
+        inside = os.path.realpath(os.path.join(project_path, folder.path)) + os.sep
+        if not any(manifest.startswith(inside) for manifest in manifests):
             gaps.append(
                 Gap(f"{folder.path} is not scanned, and there is no package.json next to it")
             )
@@ -221,11 +236,16 @@ def _kb_gap(failures: List[ReportIssue]) -> Gap:
     title += ". Licenses, vulnerabilities and indirect dependencies can be missing"
     if cause in ("HTTP 401", "HTTP 403"):
         title += ". Check that the login Toolbox uses has access to dependency data"
+    if cause == "HTTP 401":
+        title += (
+            ". A login saved with 'fossid-toolbox auth login' is used before the token in "
+            "fossid.conf, also when it has expired: see 'fossid-toolbox auth status'"
+        )
     return Gap(title)
 
 
 def _details(messages: Sequence[str]) -> Tuple[str, ...]:
-    unique = list(dict.fromkeys(messages))
+    unique = list(dict.fromkeys(" ".join(message.split()) for message in messages))
     shown = [message[:300] for message in unique[:_SHOWN]]
     if len(unique) > _SHOWN:
         shown.append(f"and {len(unique) - _SHOWN} more (see the log with --log DEBUG)")

@@ -14,7 +14,9 @@ from workbench_agent.utilities.analyze.project_da_settings import (
     SECRET_MASK,
     ProjectDaSettings,
     enabled_java_scopes,
+    find_orphan_node_modules,
     prepare_project_da_settings,
+    read_node_modules,
     render_project_settings,
 )
 
@@ -225,3 +227,50 @@ class TestJavaScopes:
         on = "[DEPENDENCY_ANALYSIS]\nda_ds_test_dependencies = 1"
         assert self._scopes(tmp_path, conf=on, project="not toml") == {"test"}
         assert "scope settings" in caplog.text
+
+
+class TestNodeModules:
+    KEY = "da_allow_node_modules_processing"
+
+    @pytest.mark.parametrize(
+        "files, excluded, expected",
+        [
+            (["tools/node_modules/a/package.json"], None, ["tools/node_modules"]),
+            (["tools/node_modules/a/package.json"], "tools", []),
+            (["node_modules/a/package.json", "package.json"], None, []),
+            # The setting covers the whole project, so one with a manifest rules it out.
+            (["a/node_modules/x", "b/node_modules/x", "b/package.json"], None, []),
+        ],
+    )
+    def test_finds_folders_that_no_manifest_describes(self, tmp_path, files, excluded, expected):
+        for name in files:
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text("{}")
+        assert find_orphan_node_modules(str(tmp_path), excluded) == expected
+
+    def _read(self, settings):
+        result = read_node_modules(settings)
+        try:
+            with open(result.path, "rb") as f:
+                return tomllib.load(f)
+        finally:
+            shutil.rmtree(result.directory)
+
+    def test_new_file(self):
+        assert self._read(None) == {"setting": [{"key": self.KEY, "value": "1"}]}
+
+    def test_workbench_settings_are_kept(self):
+        settings = prepare_project_da_settings(
+            _client(fda={"has_saved_config": True, "delta": _delta()}), _params()
+        )
+        before = tomllib.loads(open(settings.path, encoding="utf-8").read())
+        after = self._read(settings)
+        assert after["setting"].pop() == {"key": self.KEY, "value": "1"}
+        assert after == before
+
+    def test_value_from_workbench_wins(self):
+        delta = {"settings": {}, "languages": {"javascript": {"settings": {self.KEY: "0"}}}}
+        settings = prepare_project_da_settings(
+            _client(fda={"has_saved_config": True, "delta": delta}), _params()
+        )
+        assert "setting" not in self._read(settings)

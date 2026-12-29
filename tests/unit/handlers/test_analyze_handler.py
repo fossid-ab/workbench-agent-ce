@@ -1,11 +1,12 @@
 """Unit tests for the analyze handler orchestration."""
 
 import argparse
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from workbench_agent.api.exceptions import ProcessError
+from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import ValidationError
 from workbench_agent.handlers.analyze import _run_upload_sources, handle_analyze
 from workbench_agent.utilities.analyze.first_party import ResolvedFirstParty
@@ -550,7 +551,7 @@ class TestWholeProject:
         (tmp_path / "App.java").write_text("class App {}")
         client = MagicMock()
 
-        def _run(version="FossID Toolbox version 1.8.17", **overrides):
+        def _run(version="FossID Toolbox version 1.8.17", pipeline_error=None, **overrides):
             with (
                 patch(
                     "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -571,6 +572,7 @@ class TestWholeProject:
                 wrapper.get_version.return_value = version
                 for name in ("run_da_pipeline", "run_da_resolver", "run_da_manifest_scan"):
                     getattr(wrapper, name).return_value = _pipeline_result()
+                wrapper.run_da_pipeline.side_effect = pipeline_error
                 params = _params(
                     **{
                         "path": str(tmp_path),
@@ -618,25 +620,104 @@ class TestWholeProject:
         wrapper = run(buildless=True)
         assert wrapper.run_da_manifest_scan.call_args.kwargs["pin_resolver"] is True
 
-    def test_failed_build_stops_before_workbench(self, run, dependency_report):
+    FAILED_BUILD = ReportIssue(
+        "manager_resolution_failed",
+        "WARNING",
+        "Maven could not resolve the project, so its manifests were resolved "
+        "against the KB instead: pipeline: 'mvn' was not found.",
+    )
+
+    def test_failed_build_falls_back_to_the_manifests(self, run, dependency_report, capsys):
         dependency_report.return_value = DependencyReport(
-            packages=("pkg:maven/a/b@1",),
-            issues=(
-                ReportIssue(
-                    "manager_resolution_failed",
-                    "WARNING",
-                    "Maven could not resolve the project, so its manifests were resolved "
-                    "against the KB instead: pipeline: 'mvn' was not found.",
-                ),
-            ),
+            packages=("pkg:maven/a/b@1",), issues=(self.FAILED_BUILD,)
+        )
+        wrapper = run()
+        assert wrapper.found.called
+        # Toolbox did it in the same run.
+        wrapper.run_da_manifest_scan.assert_not_called()
+        out = capsys.readouterr().out
+        assert "Warning: Maven could not resolve the project: 'mvn' was not found." in out
+        assert "JAVA_HOME" in out
+        assert "The Maven build failed, so its manifests were read instead" in out
+
+    def test_no_buildless_fallback_stops_before_workbench(self, run, dependency_report):
+        dependency_report.return_value = DependencyReport(
+            packages=("pkg:maven/a/b@1",), issues=(self.FAILED_BUILD,)
         )
         with (
             patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan") as find,
-            pytest.raises(ProcessError, match="'mvn' was not found.*JAVA_HOME.*--buildless"),
+            pytest.raises(ProcessError, match="'mvn' was not found.*Nothing was imported"),
         ):
-            run()
+            run(buildless_fallback=False)
         find.assert_not_called()
         run.client.scan_content.remove_uploaded_content.assert_not_called()
+
+    def test_empty_fallback_does_not_replace_earlier_results(self, run, dependency_report):
+        dependency_report.return_value = DependencyReport(issues=(self.FAILED_BUILD,))
+        with pytest.raises(ProcessError, match="name no dependencies.*Nothing was imported"):
+            run()
+
+    def test_failed_make_build_always_stops(self, run, dependency_report):
+        (run.path / "pom.xml").unlink()
+        (run.path / "Makefile").write_text("all:\n")
+        issue = ReportIssue("manager_resolution_failed", "WARNING", "make: pipeline: exit 2")
+        dependency_report.return_value = DependencyReport(
+            packages=("pkg:pypi/a@1",), issues=(issue,)
+        )
+        with (
+            patch("workbench_agent.utilities.analyze.ecosystems.make.sys.platform", "linux"),
+            pytest.raises(ProcessError, match="exit 2 Nothing was imported") as error,
+        ):
+            run(ecosystem="make")
+        assert "fallback" not in str(error.value)
+
+    OLD = "FossID Toolbox version 1.8.6"
+
+    @pytest.mark.parametrize("ecosystem, limited_to", [(None, None), ("maven", "maven")])
+    def test_older_toolbox_falls_back_in_a_second_run(self, run, capsys, ecosystem, limited_to):
+        (run.path / "web").mkdir()
+        (run.path / "web" / "package.json").write_text("{}")
+        wrapper = run(
+            version=self.OLD, ecosystem=ecosystem, pipeline_error=ProcessError("mvn exited with 1")
+        )
+        assert wrapper.run_da_manifest_scan.call_args.kwargs["ecosystem"] == limited_to
+        assert wrapper.found.called
+        out = capsys.readouterr().out
+        assert "mvn exited with 1" in out
+        # The second run reads all manifests.
+        assert "outside the Maven build not analyzed" not in out
+
+    @pytest.mark.parametrize(
+        "error, options",
+        [
+            (ProcessError("mvn exited with 1"), {"buildless_fallback": False}),
+            (ProcessTimeoutError("timed out"), {}),
+            (ProcessError("bad target"), {"ecosystem": "bazel", "bazel_target": "//a"}),
+        ],
+    )
+    def test_older_toolbox_stops(self, run, error, options):
+        with pytest.raises(type(error), match=str(error)):
+            run(version=self.OLD, pipeline_error=error, **options)
+
+    @pytest.mark.parametrize(
+        "files, options, read",
+        [
+            (["node_modules/a/package.json"], {}, True),
+            (["node_modules/a/package.json"], {"buildless": True}, True),
+            (["node_modules/a/package.json"], {"ecosystem": "maven"}, False),
+            (["node_modules/a/package.json", "package.json"], {}, False),
+        ],
+    )
+    def test_node_modules_without_a_manifest_is_read(self, run, files, options, read):
+        for name in files:
+            (run.path / name).parent.mkdir(parents=True, exist_ok=True)
+            (run.path / name).write_text("{}")
+        wrapper = run(**options)
+        call = wrapper.run_da_manifest_scan.call_args or wrapper.run_da_resolver.call_args
+        path = call.kwargs["project_settings_path"]
+        assert bool(path) is read
+        # Removed when the run ends.
+        assert not path or not os.path.exists(path)
 
     def test_ends_with_the_coverage_report(self, run, capsys):
         (run.path / "target").mkdir()
@@ -698,17 +779,20 @@ class TestWholeProject:
         assert kwargs["other_build_tools"] == ["maven"]
         assert kwargs["options"]["gradle_path"] == "/opt/gradle"
 
-    @pytest.mark.parametrize("failed, stops", [("Maven", True), ("Gradle", False)])
+    @pytest.mark.parametrize("failed", ["Maven", "Gradle"])
+    @pytest.mark.parametrize("fallback", [True, False])
     @patch("workbench_agent.handlers.analyze.drop_unshipped_gradle_packages", return_value=0)
-    def test_only_the_first_build_stops_the_run(self, _drop, run, dependency_report, failed, stops):
+    def test_a_failure_of_either_build(self, _drop, run, dependency_report, fallback, failed):
         (run.path / "build.gradle").write_text("")
         issue = ReportIssue("manager_resolution_failed", "WARNING", f"{failed} could not resolve")
-        dependency_report.return_value = DependencyReport(issues=(issue,))
-        if stops:
-            with pytest.raises(ProcessError, match="Nothing was imported"):
-                run()
-        else:
+        dependency_report.return_value = DependencyReport(
+            packages=("pkg:maven/a/b@1",), issues=(issue,)
+        )
+        if fallback:
             assert run().found.called
+        else:
+            with pytest.raises(ProcessError, match=f"^{failed} could not.*Nothing was imported"):
+                run(buildless_fallback=False)
 
     def test_gradle_test_packages_are_left_out(self, run, capsys):
         (run.path / "pom.xml").unlink()

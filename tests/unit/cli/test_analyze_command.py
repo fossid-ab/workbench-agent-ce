@@ -236,6 +236,18 @@ class TestAnalyzeValidation:
         assert parsed.buildless is True
         assert parsed.ecosystem == "npm"
 
+    def test_buildless_fallback_can_be_turned_off(self, args, arg_parser, tmp_path):
+        def parse(*flags):
+            builder = args().analyze(path=str(tmp_path), bazel_target=None, ecosystem="maven")
+            for flag in flags:
+                builder = builder.flag(flag)
+            return arg_parser(builder.build())
+
+        assert parse().buildless_fallback is True
+        assert parse("--no-buildless-fallback").buildless_fallback is False
+        with pytest.raises(ValidationError, match="--no-buildless-fallback cannot be used"):
+            parse("--no-buildless-fallback", "--buildless")
+
     def test_buildless_rejects_pipeline_flags(self, args, arg_parser, tmp_path):
         cmd_args = (
             args()

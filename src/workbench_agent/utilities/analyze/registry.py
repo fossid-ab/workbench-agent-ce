@@ -62,6 +62,8 @@ class AnalyzeEcosystem:
     selected_by_options: Optional[SelectFn] = None
     #: Why ``--buildless`` cannot be used with this ecosystem.
     buildless_error: Optional[str] = None
+    #: Whether the manifests can stand in for a failed build, as with ``--buildless``.
+    buildless_fallback: bool = False
     check_report: Optional[CheckReportFn] = None
     #: Issue kinds that are coverage gaps although Toolbox reports a warning.
     gap_kinds: Tuple[str, ...] = ()
@@ -123,6 +125,7 @@ def all_config_display_keys() -> frozenset[str]:
         "fossid_conf_path",
         "exclude",
         "buildless",
+        "buildless_fallback",
         "import_search",
     }
     for spec in ECOSYSTEMS.values():
@@ -265,6 +268,8 @@ def prepare_analyze_run(params: Namespace) -> Optional[AnalyzeEcosystem]:
     """
     if not getattr(params, "buildless", False):
         _use_manifests_without_build(params)
+    elif not getattr(params, "buildless_fallback", True):
+        raise ValidationError("--no-buildless-fallback cannot be used with --buildless")
     if getattr(params, "buildless", False):
         reject_buildless_pipeline_flags(params)
         return None

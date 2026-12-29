@@ -6,10 +6,10 @@ Define what `analyze` does for JavaScript and TypeScript. The Knowledge Base res
 ## ADDED Requirements
 
 ### Requirement: Installed JavaScript packages
-`node_modules` SHALL be left out everywhere, `bower_components` beside `bower.json`, and `.yarn/cache` beside `yarn.lock`. A `node_modules` folder without a `package.json` beside it MUST be a coverage gap.
+`node_modules` SHALL be left out everywhere, `bower_components` beside `bower.json`, and `.yarn/cache` beside `yarn.lock`. A `node_modules` folder without a `package.json` beside it MUST be a coverage gap, unless Toolbox read the packages in it.
 
 #### Scenario: Committed without a manifest
-- **WHEN** `tools/node_modules` exists and `tools/package.json` does not
+- **WHEN** `tools/node_modules` has no `package.json` beside it and Toolbox did not read it
 - **THEN** it is listed as a gap
 
 ### Requirement: JavaScript output

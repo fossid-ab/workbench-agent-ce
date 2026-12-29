@@ -71,6 +71,7 @@ GRADLE = register_ecosystem(
             ("gradle_project", "--gradle-project"),
         ),
         resolver_mode=True,
+        buildless_fallback=True,
         prepare=_prepare_gradle,
         source_scan_note=_source_scan_note,
         add_arguments=_add_gradle_arguments,

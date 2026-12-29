@@ -5,12 +5,16 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from workbench_agent.exceptions import WorkbenchAgentError
 
 logger = logging.getLogger("workbench-agent")
+
+
+#: Issue kind of a build tool that failed, so that its manifests were read instead.
+BUILD_FAILED = "manager_resolution_failed"
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,8 @@ class DependencyReport:
     kb_managers: FrozenSet[str] = frozenset()
     #: ``None`` when Toolbox was told not to report issues.
     issues: Optional[Tuple[ReportIssue, ...]] = None
+    #: Paths of the manifests that were read.
+    manifests: Tuple[str, ...] = ()
 
     def issues_of(self, *kinds: str) -> List[ReportIssue]:
         return [issue for issue in self.issues or () if issue.kind in kinds]
@@ -58,6 +64,10 @@ def load_dependency_report(path: str) -> DependencyReport:
             graphs=_scope_counts(result.get("dependency_graphs") or {}),
             kb_managers=_kb_managers(result.get("projects") or [], issues),
             issues=issues,
+            manifests=tuple(
+                str(project.get("definition_file_path") or "")
+                for project in result.get("projects") or []
+            ),
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         raise WorkbenchAgentError(
@@ -66,6 +76,29 @@ def load_dependency_report(path: str) -> DependencyReport:
     for issue in report.issues or ():
         logger.debug("Toolbox DA %s %s: %s", issue.severity, issue.kind, issue.message)
     return report
+
+
+def failure_cause(issue: ReportIssue) -> str:
+    """
+    Why a build tool failed.
+
+    Toolbox puts its own summary first, about the manifests it read instead.
+    """
+    return issue.message.rpartition("pipeline: ")[2].strip()
+
+
+def with_failed_build(report: DependencyReport, label: str, cause: str) -> DependencyReport:
+    """
+    ``report`` of a manifest scan that stands in for a failed build.
+
+    Records the failure the way Toolbox does when it falls back itself.
+    """
+    issue = ReportIssue(BUILD_FAILED, "WARNING", f"{label} could not resolve: pipeline: {cause}")
+    return replace(
+        report,
+        issues=(*(report.issues or ()), issue),
+        kb_managers=frozenset(report.graphs),
+    )
 
 
 def _scope_counts(graphs: Dict[str, Any]) -> Dict[str, Dict[str, int]]:
@@ -91,9 +124,7 @@ def _kb_managers(
         if project.get("definition_file_path") in sources
     }
     # "Gradle could not resolve the project, so its manifests were resolved against the KB"
-    failed = {
-        i.message.split(" ", 1)[0] for i in issues or () if i.kind == "manager_resolution_failed"
-    }
+    failed = {i.message.split(" ", 1)[0] for i in issues or () if i.kind == BUILD_FAILED}
     return frozenset(managers | failed)
 
 

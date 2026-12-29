@@ -45,6 +45,7 @@ MAVEN = register_ecosystem(
         pipeline_attrs=("maven_path", "force_pipeline_build"),
         build_flags=(("maven_path", "--maven-path"),),
         resolver_mode=True,
+        buildless_fallback=True,
         failure_hint="Check that the build works on this machine and that JAVA_HOME is set.",
         prepare=_prepare_maven,
         add_arguments=_add_maven_arguments,

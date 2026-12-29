@@ -35,12 +35,27 @@ After Toolbox finishes, `analyze` SHALL print the number of packages found and, 
 - **WHEN** Maven resolved the backend and the Knowledge Base resolved a `package.json`
 - **THEN** the Maven graph is shown as resolved by the build tool and the NPM graph as resolved by the Knowledge Base
 
-### Requirement: Failed dependency analysis
-When a build tool failed, or the ecosystem judges the report incomplete, `analyze` SHALL raise `ProcessError` before it creates or changes a project or scan. The message MUST give the cause from the report and the next step.
+### Requirement: Fallback for a failed build
+When a Maven or Gradle build failed, `analyze` SHALL import what the manifests say, warn with the cause, and list the failure as a gap. With `--no-buildless-fallback` it MUST raise `ProcessError` instead, for every build that failed. `--no-buildless-fallback` MUST be rejected with `--buildless`.
 
 #### Scenario: Build tool is missing
-- **WHEN** Toolbox exits 0 with a `manager_resolution_failed` issue because `mvn` was not found
-- **THEN** `analyze` fails, nothing is uploaded or imported, and the message names the error and `--buildless`
+- **WHEN** `mvn` was not found and the project has a `pom.xml` with dependencies
+- **THEN** the dependencies from the manifests are imported, the source is scanned, and a gap names the cause
+
+#### Scenario: Fallback turned off
+- **WHEN** `mvn` was not found and `--no-buildless-fallback` is passed
+- **THEN** `analyze` fails, nothing is uploaded or imported, and the message names the cause and the option
+
+#### Scenario: Older Toolbox
+- **WHEN** Maven failed with a Toolbox older than 1.8.14
+- **THEN** `analyze` runs a manifest scan and imports its result
+
+### Requirement: Failed dependency analysis
+`analyze` SHALL raise `ProcessError` when a build tool other than Maven or Gradle failed, when the fallback has no packages, when Toolbox timed out, or when the ecosystem judges the report incomplete. It MUST do so before a project or scan is created or changed, and MUST give the cause and the next step.
+
+#### Scenario: Nothing to fall back to
+- **WHEN** Gradle failed and its manifests name no dependencies
+- **THEN** `analyze` fails and the results of an earlier run stay in Workbench
 
 ### Requirement: Coverage report
 `analyze` SHALL end every run with a coverage report, whether or not `--show-summary` is set. It MUST count manifests, scanned source files, binaries and packages, list each known gap with its cause, and name the folders that were skipped and why. Without gaps it MUST say that there are no known gaps, and MUST NOT call the result complete.
@@ -66,11 +81,11 @@ These SHALL be gaps: a manifest in the scanned tree that was not analyzed, manif
 
 #### Scenario: Knowledge Base refuses the login
 - **WHEN** 46 KB requests failed with 401
-- **THEN** the report has one gap that names the count, the error and Toolbox's access to dependency data
+- **THEN** the report has one gap that names the count, the error, Toolbox's access to dependency data, and that a saved Toolbox login is used before the token in `fossid.conf`
 
 #### Scenario: Second build fails
 - **WHEN** Maven succeeds and the Gradle build next to it fails
-- **THEN** the run continues, and a gap says that only the Gradle manifests were read and why
+- **THEN** the run continues, and a gap says that the Gradle manifests were read instead and why
 
 #### Scenario: Unknown error
 - **WHEN** the report has an error of a kind that CE does not know
@@ -80,16 +95,23 @@ These SHALL be gaps: a manifest in the scanned tree that was not analyzed, manif
 - **WHEN** the Toolbox report has 29 packages and Workbench stored 28 of them
 - **THEN** the missing package is listed
 
+### Requirement: Installed packages without a manifest
+When no `node_modules` folder in the project has a `package.json` next to it, and the run reads npm manifests, `analyze` SHALL have Toolbox read the installed packages, unless the FDA settings turn that off.
+
+#### Scenario: Committed without a manifest
+- **WHEN** `tools/node_modules` is the only such folder and has no `package.json` next to it
+- **THEN** its packages are in the dependency list with their installed versions
+
 ### Requirement: Installed packages
-A folder of installed packages SHALL be covered when the manifest next to it was analyzed: `package.json` for `node_modules`, and `composer.json` or `go.mod` for `vendor`. Manifests inside a covered folder MUST NOT be gaps. A `node_modules` folder that is not covered MUST be a gap, because it is not scanned.
+A folder of installed packages SHALL be covered when the manifest next to it was analyzed: `package.json` for `node_modules`, and `composer.json` or `go.mod` for `vendor`. Manifests inside a covered folder MUST NOT be gaps. A `node_modules` folder that is still not covered MUST be a gap, because it is not scanned.
 
 #### Scenario: Covered
 - **WHEN** `web/package.json` was analyzed and `web/node_modules` exists
 - **THEN** the folder is skipped and is not a gap
 
-#### Scenario: Committed without a manifest
-- **WHEN** `tools/node_modules` has no `package.json` next to it
-- **THEN** it is listed under "Not covered"
+#### Scenario: Committed next to a normal project
+- **WHEN** `tools/node_modules` has no `package.json` next to it and `web/node_modules` has one
+- **THEN** `tools/node_modules` is listed under "Not covered"
 
 #### Scenario: Manifest that was not analyzed
 - **WHEN** `vendor/libx/package.json` is in the scanned tree, no `composer.json` or `go.mod` is next to `vendor`, and the report does not have it

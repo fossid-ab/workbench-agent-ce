@@ -64,8 +64,15 @@ When the KB refuses the login, one line replaces hundreds:
 When the build tool fails:
 
 ```text
+Warning: Maven could not resolve the project: 'mvn' was not found on your PATH.
+The Maven manifests were read instead, so versions can be less exact. Use --no-buildless-fallback to stop here.
+```
+
+With `--no-buildless-fallback`:
+
+```text
 Maven could not resolve the project: 'mvn' was not found on your PATH.
-Nothing was imported. Fix the build, or pass --buildless to resolve the manifests without it.
+Nothing was imported. To read the manifests instead, leave out --no-buildless-fallback.
 ```
 
 | Situation | What the user sees |
@@ -78,7 +85,7 @@ Nothing was imported. Fix the build, or pass --buildless to resolve the manifest
 
 ## Decisions
 
-### 1. Manager mode, with a strict build tool
+### 1. Manager mode, with a fallback
 
 | User passes | Toolbox gets |
 |---|---|
@@ -89,9 +96,11 @@ Nothing was imported. Fix the build, or pass --buildless to resolve the manifest
 
 This closes the largest gap: whole dependency trees whose code is not in the repository, so the signature scan cannot find them either.
 
-Manager mode continues with the KB when a build tool fails, and exits 0. A user who expects the build tool's versions should not get estimated ones, so `analyze` stops on `manager_resolution_failed`. `--no-fallback` is not used: it also rejects every project with a manifest that has no build tool.
+Manager mode continues with the KB when a build tool fails, and exits 0. `analyze` imports that result, because a dependency with an estimated version can be reviewed in Workbench and a missing one cannot. The failure is a gap, and `manager_resolution_failed` stays in the imported report. `--no-buildless-fallback` stops on it, for a CI job that must have the build tool's versions. Toolbox's own `--no-fallback` is not used: it also rejects every project with a manifest that has no build tool.
 
-Below 1.8.14, `--pipeline` is used and the report says what was not checked.
+A fallback without any package stops the run, because importing an empty list would replace the results of an earlier run. make and Bazel always stop: their build files are not manifests.
+
+Below 1.8.14, `--pipeline` is used and the report says what was not checked. When it fails, the agent runs a manifest scan itself. A timeout stops the run.
 
 ### 2. A scanned repository cannot start a build
 
@@ -108,6 +117,8 @@ An upload with no files stops with its own message, in place of the extraction e
 ### 4. A folder is left out only when something else covers it
 
 `node_modules` stays out of the scan, because the dependency graph names its packages. That holds only when the `package.json` next to it was analyzed. The same is true for `vendor` next to `composer.json` or `go.mod`. When it does not hold, the folder is a gap.
+
+For `node_modules` the installed packages can be read instead: when no such folder in the project has a `package.json` next to it, `analyze` turns on `da_allow_node_modules_processing` for that run. The setting covers the whole project and is slow, so it stays off as soon as one folder has its manifest. A value in the Workbench project settings or in the local settings file wins.
 
 Not every scanned folder is searched for manifests. The agent therefore looks for manifests in the scanned tree itself and compares them with the report. Those that are missing are one gap for each folder, with a count.
 
@@ -164,7 +175,7 @@ A build tool is more than a set of flags. Each one has its own meaning of a comp
 | Applies | Build files at the root of `--path` |
 | Can run | Required options, host and Toolbox version. All problems are reported together. |
 | Request | Manager mode and the options that are set |
-| Check the report | Reject a failed build tool |
+| Check the report | Reject a failed build tool, unless its manifests can stand in for it |
 | Source scan | The whole tree, without what the languages leave out |
 
 The handler runs the steps and knows no build tool by name. The buildless checks read each analyzer's options in place of the fixed `_PIPELINE_ONLY_FLAGS` list.
@@ -189,4 +200,4 @@ Specs follow both. A build tool spec says how dependencies are resolved: Java ha
 
 ## Migration Plan
 
-No option is removed. The signature scan type does not change. The release notes name three changes first: manifests outside the Maven build are analyzed unless `-e maven` is passed; folders named `build`, `dist` and `out` are scanned; `analyze` stops when the build tool fails, as before, also in manager mode.
+No option is removed. The signature scan type does not change. The release notes name three changes first: manifests outside the Maven build are analyzed unless `-e maven` is passed; folders named `build`, `dist` and `out` are scanned; `analyze` reads the manifests when Maven or Gradle fails, where it stopped before, unless `--no-buildless-fallback` is passed.

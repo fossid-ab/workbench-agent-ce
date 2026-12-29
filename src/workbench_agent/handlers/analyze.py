@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import logging
 import shutil
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import WorkbenchAgentError
@@ -47,13 +47,18 @@ from workbench_agent.utilities.analyze.import_search import (
 from workbench_agent.utilities.analyze.project_da_settings import (
     ProjectDaSettings,
     enabled_java_scopes,
+    find_orphan_node_modules,
     prepare_project_da_settings,
+    read_node_modules,
 )
 from workbench_agent.utilities.analyze.registry import other_builds
 from workbench_agent.utilities.analyze.report import (
+    BUILD_FAILED,
     DependencyReport,
     drop_unshipped_gradle_packages,
+    failure_cause,
     load_dependency_report,
+    with_failed_build,
 )
 from workbench_agent.utilities.analyze.summary import print_analysis_summary
 from workbench_agent.utilities.error_handling import handler_error_wrapper
@@ -364,38 +369,59 @@ def _drop_unshipped(
     )
 
 
+def _falls_back(params: argparse.Namespace, eco: Optional[AnalyzeEcosystem]) -> bool:
+    """Whether the manifests may stand in for a failed build of ``eco``."""
+    return (
+        eco is not None and eco.buildless_fallback and getattr(params, "buildless_fallback", True)
+    )
+
+
 def _check_dependency_report(
-    report: DependencyReport,
-    eco: Optional[AnalyzeEcosystem],
-    other_labels: Tuple[str, ...] = (),
+    params: argparse.Namespace, report: DependencyReport, eco: Optional[AnalyzeEcosystem]
 ) -> None:
     """
     Stop before Workbench is changed when the build tool did not give a usable report.
 
-    A failure of a second build tool is only a coverage gap.
+    A failed Maven or Gradle build is no reason to stop, unless the user asked for that:
+    the report then has what its manifests say.
     """
     if eco is None:
         return
-    failed = [
-        issue
-        for issue in report.issues_of("manager_resolution_failed")
-        if not issue.message.startswith(other_labels)
-    ]
-    if failed:
-        hint = f" {eco.failure_hint}" if eco.failure_hint else ""
-        buildless = (
-            "" if eco.buildless_error else " To resolve from manifests instead, use --buildless."
-        )
-        # Toolbox puts its own summary first, about the Knowledge Base results it
-        # used instead. Those are not imported here, so only the cause is shown.
-        cause = failed[0].message.rpartition("pipeline: ")[2].strip()
-        raise ProcessError(
-            f"{eco.label} could not resolve the project: {cause}{hint} "
-            f"Nothing was imported.{buildless}"
+    for issue in report.issues_of(BUILD_FAILED):
+        builds = (eco, *other_builds(params))
+        failed = next((build for build in builds if issue.message.startswith(build.label)), eco)
+        hint = f" {failed.failure_hint}" if failed.failure_hint else ""
+        problem = f"{failed.label} could not resolve the project: {failure_cause(issue)}{hint}"
+        if not _falls_back(params, failed):
+            option = (
+                " To read the manifests instead, leave out --no-buildless-fallback."
+                if failed.buildless_fallback
+                else ""
+            )
+            raise ProcessError(f"{problem} Nothing was imported.{option}")
+        if not report.packages:
+            # Importing an empty list would replace the results of an earlier good run.
+            raise ProcessError(
+                f"{problem} Its manifests name no dependencies either. Nothing was imported."
+            )
+        print(f"Warning: {problem}")
+        print(
+            f"The {failed.label} manifests were read instead, so versions can be less exact. "
+            "Use --no-buildless-fallback to stop here."
         )
     error = eco.check_report(report) if eco.check_report is not None else None
     if error:
         raise ProcessError(f"The {eco.label} dependency analysis is incomplete: {error}")
+
+
+def _reads_npm(
+    params: argparse.Namespace, eco: Optional[AnalyzeEcosystem], resolver_mode: bool
+) -> bool:
+    """Whether this run reads the npm manifests of the project."""
+    if eco is not None:
+        detected = getattr(params, "_ecosystem_detected", False)
+        return bool(detected and resolver_mode and eco.resolver_mode)
+    return (getattr(params, "ecosystem", None) or "npm").strip().lower() == "npm"
 
 
 def _run_import_search(
@@ -441,8 +467,10 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     1. Run FossID Toolbox DA for managed dependencies, with the target
        project's Workbench DA settings when it has any. The build tool
        resolves its own build and the Knowledge Base the other manifests.
-       ``--buildless`` runs a manifest scan instead. A failed build stops
-       here, before Workbench is changed.
+       ``--buildless`` runs a manifest scan instead, which also stands in
+       for a failed Maven or Gradle build. Other failed builds, and all of
+       them with ``--no-buildless-fallback``, stop here, before Workbench
+       is changed.
     2. KB-scan first-party sources per ecosystem strategy (sidecar list
        or project ``--path``), unless ``--dependency-analysis-only``.
        ``--buildless`` always uses the project tree.
@@ -479,13 +507,10 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                 f"(found: {version})."
             )
     resolver_mode = toolbox_at_least(version, RESOLVER_TOOLBOX_VERSION)
+    detected = bool(getattr(params, "_ecosystem_detected", False))
     # -e asks for one build only. Otherwise the whole project is analyzed.
     unchecked_manifests: List[str] = []
-    if (
-        eco is not None
-        and getattr(params, "_ecosystem_detected", False)
-        and not (resolver_mode and eco.resolver_mode)
-    ):
+    if eco is not None and detected and not (resolver_mode and eco.resolver_mode):
         unchecked_manifests = find_other_manifests(path, eco, getattr(params, "exclude", None))
 
     pipeline_result = None
@@ -499,18 +524,44 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     try:
         # --- 1. Managed deps via Toolbox DA ---
         project_settings = _project_da_settings(client, params, toolbox_wrapper)
+        if _reads_npm(params, eco, resolver_mode):
+            orphans = find_orphan_node_modules(path, getattr(params, "exclude", None))
+            if orphans and toolbox_wrapper.supports_project_settings():
+                project_settings = read_node_modules(project_settings)
+                print(
+                    f"No package.json next to {orphans[0]}: reading the installed packages instead."
+                )
         project_settings_path = project_settings.path if project_settings else None
-        pipeline_result = _run_dependency_analysis(
-            params,
-            toolbox_wrapper,
-            eco,
-            resolver_mode=resolver_mode,
-            emit_sources=emit_sources,
-            project_settings_path=project_settings_path,
-        )
+        build_error: Optional[ProcessError] = None
+        try:
+            pipeline_result = _run_dependency_analysis(
+                params,
+                toolbox_wrapper,
+                eco,
+                resolver_mode=resolver_mode,
+                emit_sources=emit_sources,
+                project_settings_path=project_settings_path,
+            )
+        except ProcessError as e:
+            # A later Toolbox falls back itself, and says so in its report.
+            timed_out = isinstance(e, ProcessTimeoutError)
+            if resolver_mode or timed_out or not _falls_back(params, eco):
+                raise
+            build_error = e
+            pipeline_result = toolbox_wrapper.run_da_manifest_scan(
+                input_path=path,
+                ecosystem=None if detected else params.ecosystem,
+                fossid_conf_path=getattr(params, "fossid_conf_path", None),
+                project_settings_path=project_settings_path,
+                timeout=int(getattr(params, "da_timeout", 3600)),
+            )
+            unchecked_manifests = []
         left_out = _drop_unshipped(params, eco, pipeline_result.report_path, project_settings_path)
         report = load_dependency_report(pipeline_result.report_path)
-        _check_dependency_report(report, eco, tuple(o.label for o in other_builds(params)))
+        if build_error and eco:
+            report = with_failed_build(report, eco.label, str(build_error))
+        _check_dependency_report(params, report, eco)
+        build_failed = bool(report.issues_of(BUILD_FAILED))
         print_dependency_result(report, eco)
         if left_out:
             print(
@@ -519,7 +570,9 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
             )
         # A sidecar run scans the sources of one target, not the project tree.
         unread_manifests = (
-            find_unread_manifests(path, eco, getattr(params, "exclude", None))
+            find_unread_manifests(
+                path, None if build_failed else eco, getattr(params, "exclude", None)
+            )
             if first_party_strategy is FirstPartyStrategy.PATH
             else {}
         )
@@ -531,7 +584,8 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
             unchecked_builds=[
                 name
                 for name in getattr(params, "_other_build_tools", [])
-                if name == "bazel" or not (resolver_mode and eco and eco.resolver_mode)
+                if name == "bazel"
+                or not (build_error or (resolver_mode and eco and eco.resolver_mode))
             ],
         )
 
@@ -640,7 +694,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                 kb_performed=kb_performed,
                 gaps=gaps,
             )
-        gaps += find_uncovered_packages(path, skipped_folders)
+        gaps += find_uncovered_packages(path, skipped_folders, report)
         print_coverage(path, report, gaps, skipped_folders)
         return True
     finally:

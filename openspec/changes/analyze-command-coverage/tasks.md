@@ -38,6 +38,8 @@ Each group can be released by itself. Verify each task with `pytest -m unit` and
 - [x] 4.7 Analyze manifests when there is no build, run Maven and Gradle together, and choose a build tool by its options; unit tests and functional runs
 - [x] 4.8 Follow the FDA settings for dependency scopes, also for Gradle; unit tests and functional runs
 - [x] 4.9 Leave broken archives out of the upload and list them; unit tests, and a functional run on a repository that failed before
+- [x] 4.10 Read the manifests when Maven or Gradle fails, with `--no-buildless-fallback` to stop; unit tests and functional runs
+- [x] 4.11 Read `node_modules` when no folder has its `package.json`, and explain a saved login on a 401; unit tests and a functional run
 
 ## 5. Docs
 

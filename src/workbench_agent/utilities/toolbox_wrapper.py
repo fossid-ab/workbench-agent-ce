@@ -21,7 +21,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from packaging import version as packaging_version
 
-from workbench_agent.api.exceptions import ProcessError
+from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import FileSystemError, ValidationError
 from workbench_agent.utilities.upload_data_prep import cleanup_temp_path
 
@@ -871,7 +871,7 @@ class ToolboxWrapper:
             raise
         except subprocess.TimeoutExpired as e:
             shutil.rmtree(output_dir, ignore_errors=True)
-            raise ProcessError(
+            raise ProcessTimeoutError(
                 f"Toolbox DA {mode_label} scan timed out after {run_timeout} seconds"
             ) from e
         except OSError as e:

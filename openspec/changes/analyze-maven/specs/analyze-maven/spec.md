@@ -25,7 +25,7 @@ Without `--maven-path`, `analyze` SHALL use the wrapper in the project directory
 
 #### Scenario: No Java
 - **WHEN** `./mvnw --version` fails
-- **THEN** `analyze` fails and the message suggests to check Java, `JAVA_HOME` or `--maven-path`
+- **THEN** a warning suggests to check the build and `JAVA_HOME`, and the manifests are read instead, or `analyze` fails with `--no-buildless-fallback`
 
 ### Requirement: Maven output
 The source scan SHALL skip `target` and `.mvn/wrapper` when they are next to a `pom.xml`, and MUST scan any other folder named `target`.
@@ -39,11 +39,11 @@ The source scan SHALL skip `target` and `.mvn/wrapper` when they are next to a `
 - **THEN** the file is scanned
 
 ### Requirement: Failed Maven module
-When Maven cannot resolve a reactor module, `analyze` SHALL stop before it changes Workbench and name the module. When the FDA settings allow the run to continue, the module MUST be a coverage gap.
+When Maven cannot resolve a reactor module, `analyze` SHALL name the module and read the manifests instead. With `--no-buildless-fallback` it MUST stop before it changes Workbench. When the FDA settings allow the run to continue, the module MUST be a coverage gap.
 
 #### Scenario: Default settings
 - **WHEN** module `bad` cannot be resolved
-- **THEN** `analyze` fails and the message names `bad` and the cause
+- **THEN** a warning and a gap name `bad` and the cause, and the manifests are read instead
 
 #### Scenario: Settings allow it
 - **WHEN** `da_pipeline_on_module_failure = warn` is set

@@ -511,6 +511,16 @@ def create_analyze_shared_parser():
         default=False,
     )
     analyze_shared_args.add_argument(
+        "--no-buildless-fallback",
+        dest="buildless_fallback",
+        help=(
+            "Stop when Maven or Gradle fails. By default the manifests are read "
+            "instead, as with --buildless, and versions can be less exact."
+        ),
+        action="store_false",
+        default=True,
+    )
+    analyze_shared_args.add_argument(
         "--install",
         "--force-pipeline-build",
         dest="force_pipeline_build",

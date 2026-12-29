@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Dependency-analysis modes
-`analyze` SHALL let the build tool resolve its own build by default, and SHALL scan manifests only when `--buildless` is set. For every ecosystem except Bazel it MUST use Toolbox manager mode. Without `--ecosystem`, manifests outside the build MUST be resolved against the Knowledge Base in the same report; with `--ecosystem`, only that build is analyzed. Bazel MUST use pipeline mode, and MUST emit the first-party source sidecar only when a KB scan will run. With a Toolbox older than 1.8.14, it SHALL use pipeline mode and say that other manifests are not analyzed. All modes MUST honor `--fossid-conf-path` and `--da-timeout`, whose default is 3600 seconds. Success MUST produce `analyzer-result.json` under a temporary Toolbox output directory.
+`analyze` SHALL let the build tool resolve its own build by default, and SHALL scan manifests when `--buildless` is set or a Maven or Gradle build failed. For every ecosystem except Bazel it MUST use Toolbox manager mode. Without `--ecosystem`, manifests outside the build MUST be resolved against the Knowledge Base in the same report; with `--ecosystem`, only that build is analyzed. Bazel MUST use pipeline mode, and MUST emit the first-party source sidecar only when a KB scan will run. With a Toolbox older than 1.8.14, it SHALL use pipeline mode and say that other manifests are not analyzed. All modes MUST honor `--fossid-conf-path` and `--da-timeout`, whose default is 3600 seconds. Success MUST produce `analyzer-result.json` under a temporary Toolbox output directory.
 
 #### Scenario: Mixed repository
 - **WHEN** `analyze` runs without `-e` on a Maven project with an npm frontend

@@ -87,7 +87,12 @@ class TestGaps:
         assert len(gaps) == 1
         assert "46 requests" in gaps[0].title
         assert "HTTP 401" in gaps[0].title
-        assert "login" in gaps[0].title
+        assert "fossid-toolbox auth status" in gaps[0].title
+
+    def test_missing_permission_is_not_an_expired_login(self):
+        (gap,) = find_gaps(_report(_kb_failure(1, "403 Forbidden")), None)
+        assert "login" in gap.title
+        assert "auth status" not in gap.title
 
     def test_server_error_does_not_blame_the_login(self):
         assert "login" not in find_gaps(_report(_kb_failure(1, "503 Unavailable")), None)[0].title
@@ -150,8 +155,12 @@ def test_node_modules_without_a_manifest(tmp_path):
         (tmp_path / name / "node_modules").mkdir(parents=True)
     (tmp_path / "web" / "package.json").write_text("{}")
     skipped = [SkippedFolder(f"{n}/node_modules", "installed packages") for n in ("web", "tools")]
-    (gap,) = find_uncovered_packages(str(tmp_path), skipped)
+    (gap,) = find_uncovered_packages(str(tmp_path), skipped, _report())
     assert "tools/node_modules" in gap.title
+
+    manifest = str(tmp_path / "tools" / "node_modules" / "a" / "package.json")
+    report = DependencyReport(manifests=(manifest,))
+    assert find_uncovered_packages(str(tmp_path), skipped, report) == []
 
 
 class TestPrintCoverage:
@@ -249,9 +258,23 @@ class TestUnshippedGradlePackages:
         assert ("lombok" not in self._drop(report)[1]) is dropped
 
 
-def test_a_failed_second_build_is_a_gap():
-    message = "Gradle could not resolve the project, so its manifests were resolved ..."
+def test_a_failed_build_is_a_gap():
+    message = "Gradle could not resolve the project, so ... instead: pipeline: exit code 1"
     report = _report(ReportIssue("manager_resolution_failed", "WARNING", message))
     (gap,) = find_gaps(report, MAVEN)
-    assert "second build failed" in gap.title
-    assert gap.details == (message,)
+    assert gap.title.startswith("The Gradle build failed, so its manifests were read")
+    assert gap.details == ("exit code 1",)
+
+
+def test_a_failed_module_is_not_missing_after_the_fallback():
+    module = ReportIssue("maven_module_failed", "ERROR", "module 'core' is missing")
+    failed = ReportIssue(
+        "manager_resolution_failed",
+        "WARNING",
+        "Maven could not resolve: pipeline: 1 module failed:\n  - core",
+    )
+    (gap,) = find_gaps(_report(module, failed), MAVEN)
+    assert gap.details == ("1 module failed: - core",)
+    # Without the fallback, the module is the gap.
+    (gap,) = find_gaps(_report(module), MAVEN)
+    assert "maven_module_failed" in gap.title
