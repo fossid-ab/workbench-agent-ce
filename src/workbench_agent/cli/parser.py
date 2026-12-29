@@ -53,7 +53,6 @@ def parse_cmdline_args(argv=None):
     from .parent_parsers import (
         create_common_parent_parsers,
         create_scan_control_parser,
-        create_signature_scan_type_parser,
     )
     from .validators import validate_parsed_args
 
@@ -101,7 +100,7 @@ For more information on a specific command, use:
             parent_parsers["workbench_connection"],
             parent_parsers["archive_operations"],
             parent_parsers["scan_operations"],
-            parent_parsers["projectscan"],
+            parent_parsers["signature_scan"],
             parent_parsers["scan_control"],
             parent_parsers["project_scan_target"],
             parent_parsers["id_assist_control"],
@@ -149,7 +148,7 @@ Examples:
             parent_parsers["project_scan_target"],
             parent_parsers["fossid_toolbox"],
             parent_parsers["scan_operations"],
-            parent_parsers["projectscan"],
+            parent_parsers["signature_scan"],
             parent_parsers["scan_control"],
             parent_parsers["id_assist_control"],
             parent_parsers["identification_control"],
@@ -220,7 +219,7 @@ Examples:
             parent_parsers["archive_operations"],
             parent_parsers["fossid_toolbox"],
             parent_parsers["scan_control"],
-            create_signature_scan_type_parser(),
+            parent_parsers["signature_scan"],
             parent_parsers["id_assist_control"],
             parent_parsers["identification_control"],
             parent_parsers["monitoring"],
@@ -804,7 +803,7 @@ Examples:
             parent_parsers["project_scan_target"],
             parent_parsers["git_options"],
             parent_parsers["scan_operations"],
-            parent_parsers["projectscan"],
+            parent_parsers["signature_scan"],
             parent_parsers["scan_control"],
             parent_parsers["id_assist_control"],
             parent_parsers["identification_control"],

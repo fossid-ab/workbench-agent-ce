@@ -44,21 +44,6 @@ When a scan root exists, `--blind-scan` SHALL hash that staging directory and up
 - **WHEN** dependency import raises
 - **THEN** owned staging and Toolbox output are still removed
 
-### Requirement: Signature scan type
-`analyze` SHALL accept `--signature-scan-type` with `file` or `project`. `file` MUST be the default and runs the classic file scan; `project` runs Workbench in projectscan mode. The type SHALL apply to uploaded and blind scans. `--use-projectscan` SHALL be accepted as another name for `project`, and MUST be rejected together with `file`.
-
-#### Scenario: Default
-- **WHEN** `analyze` runs without the option
-- **THEN** Workbench runs a file scan
-
-#### Scenario: Undeclared jar
-- **WHEN** `analyze` runs without the option on a tree with an undeclared jar that the KB knows
-- **THEN** the jar has a signature match in the scan
-
-#### Scenario: Contradicting options
-- **WHEN** `analyze --signature-scan-type file --use-projectscan` is run
-- **THEN** validation raises `ValidationError` that names both options
-
 ### Requirement: Dependency scopes
 Which scopes are reported, such as development, test and build dependencies, SHALL be decided by FDA's settings only: `fossid.conf`, the project's Dependency Analysis settings in Workbench, and `fossid-settings.toml` in the project, where later ones win. `analyze` MUST NOT have its own option for it, and MUST import the scopes that Toolbox reports.
 

@@ -132,17 +132,7 @@ def _validate_analyze_command(args: Namespace) -> None:
 
     prepare_analyze_run(args)
 
-    use_projectscan = getattr(args, "use_projectscan", False)
-    scan_type = getattr(args, "signature_scan_type", None) or (
-        "project" if use_projectscan else "file"
-    )
-    if scan_type == "file" and use_projectscan:
-        raise ValidationError(
-            "--use-projectscan cannot be used with --signature-scan-type file. "
-            "Pass only one of them."
-        )
-    args.signature_scan_type = scan_type
-    args.use_projectscan = scan_type == "project"
+    _resolve_signature_scan_type(args)
 
     da_timeout = getattr(args, "da_timeout", None)
     if da_timeout is not None and da_timeout <= 0:
@@ -183,8 +173,25 @@ def _validate_scan_commands(args: Namespace) -> None:
             if timeout is not None and timeout <= 0:
                 raise ValidationError("fossid-toolbox-timeout must be a positive integer.")
 
+    _resolve_signature_scan_type(args)
+
     # Validate ID reuse parameters
     _validate_id_reuse_args(args)
+
+
+def _resolve_signature_scan_type(args: Namespace) -> None:
+    """Turn ``--signature-scan-type`` or its older name into ``use_projectscan``."""
+    use_projectscan = getattr(args, "use_projectscan", False)
+    scan_type = getattr(args, "signature_scan_type", None) or (
+        "project" if use_projectscan else "file"
+    )
+    if scan_type == "file" and use_projectscan:
+        raise ValidationError(
+            "--use-projectscan cannot be used with --signature-scan-type file. "
+            "Pass only one of them."
+        )
+    args.signature_scan_type = scan_type
+    args.use_projectscan = scan_type == "project"
 
 
 def _validate_id_reuse_args(args: Namespace) -> None:

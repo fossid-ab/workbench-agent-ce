@@ -244,27 +244,11 @@ def create_scan_operations_parser():
     return scan_operations_parent
 
 
-def create_projectscan_parser():
-    """Create parent parser for Workbench projectscan mode options."""
-    projectscan_parent = argparse.ArgumentParser(add_help=False)
-    projectscan_args = projectscan_parent.add_argument_group("Projectscan")
-    projectscan_args.add_argument(
-        "--use-projectscan",
-        help=(
-            "Run Workbench projectscan mode on the scan server "
-            "(setscan + grouped filescan) instead of classic file scan."
-        ),
-        action="store_true",
-        default=False,
-    )
-    return projectscan_parent
-
-
-def create_signature_scan_type_parser():
-    """Create parent parser for the ``analyze`` signature scan type.
+def create_signature_scan_parser():
+    """Create parent parser for the signature scan type.
 
     The validator turns the choice into ``use_projectscan``, which the scan
-    workflow reads for every command.
+    workflow reads.
     """
     scan_type_parent = argparse.ArgumentParser(add_help=False)
     scan_type_args = scan_type_parent.add_argument_group("Signature Scan")
@@ -560,7 +544,7 @@ def create_common_parent_parsers():
         "scan_control": create_scan_control_parser(),
         "archive_operations": create_archive_operations_parser(),
         "scan_operations": create_scan_operations_parser(),
-        "projectscan": create_projectscan_parser(),
+        "signature_scan": create_signature_scan_parser(),
         "monitoring": create_monitoring_parser(),
         "result_options": create_result_options_parser(),
         "project_scan_target": create_project_scan_target_parser(),
