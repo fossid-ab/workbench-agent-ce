@@ -206,4 +206,4 @@ def test_gitignore_exceptions(patterns, path, is_dir, excluded):
 def test_languages_are_consistent():
     assert len({language.name for language in LANGUAGES}) == len(LANGUAGES)
     assert [language.name for language in import_search_languages()] == ["python", "go"]
-    assert all(lang.import_setting and lang.purl_type for lang in import_search_languages())
+    assert all(lang.imports and lang.purl_type for lang in import_search_languages())

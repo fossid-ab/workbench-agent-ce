@@ -45,7 +45,10 @@ MAVEN = register_ecosystem(
         required_flags=(),
         pipeline_attrs=("maven_path", "force_pipeline_build"),
         build_flags=(("maven_path", "--maven-path"),),
+        detection_order=10,
         resolver_mode=True,
+        # The failed build names the module, and its manifest was read after all.
+        build_only_issues=("maven_module_failed",),
         buildless_fallback=True,
         failure_hint="Check that the build works on this machine and that JAVA_HOME is set.",
         prepare=_prepare_maven,

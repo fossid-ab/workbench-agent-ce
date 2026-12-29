@@ -8,12 +8,11 @@ import pytest
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.utilities.analyze.coverage import (
     find_gaps,
-    find_other_manifests,
     find_uncovered_packages,
-    find_unread_manifests,
     print_coverage,
     print_dependency_result,
 )
+from workbench_agent.utilities.analyze.discovery import find_other_manifests, find_unread_manifests
 from workbench_agent.utilities.analyze.ecosystem import BAZEL, MAKE, MAVEN
 from workbench_agent.utilities.analyze.report import (
     DependencyReport,

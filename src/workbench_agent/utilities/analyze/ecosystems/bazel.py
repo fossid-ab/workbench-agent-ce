@@ -61,6 +61,8 @@ BAZEL = register_ecosystem(
             ("bazel_mode", "--bazel-mode"),
         ),
         scope_attr="bazel_target",
+        # After those that run without options, because it needs a target.
+        detection_order=30,
         normalize=_normalize_bazel,
         add_arguments=_add_bazel_arguments,
         config_display_keys=("bazel_target", "bazel_path", "bazel_mode"),

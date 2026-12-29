@@ -8,16 +8,19 @@ import pytest
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import ValidationError
-from workbench_agent.handlers.analyze import _run_upload_sources, handle_analyze
+from workbench_agent.handlers.analyze import handle_analyze
 from workbench_agent.utilities.analyze.first_party import ResolvedFirstParty
 from workbench_agent.utilities.analyze.report import DependencyReport, ReportIssue
+from workbench_agent.utilities.analyze.source_scan import upload_sources
 from workbench_agent.utilities.toolbox_wrapper import DaPipelineResult
 
 
 @pytest.fixture(autouse=True)
 def dependency_report():
     """The Toolbox report every run reads. Tests can set ``return_value``."""
-    with patch("workbench_agent.handlers.analyze.load_dependency_report") as mock_load:
+    with patch(
+        "workbench_agent.utilities.analyze.dependencies.load_dependency_report"
+    ) as mock_load:
         mock_load.return_value = DependencyReport(packages=("pkg:pypi/a@1",), issues=())
         yield mock_load
 
@@ -100,11 +103,11 @@ class TestHandleAnalyze:
         with pytest.raises(ValidationError, match="--bazel-target"):
             handle_analyze(client, _params(bazel_target=None))
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
@@ -135,11 +138,11 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
         assert mock_upload.call_args.args[2] == "SCAN"
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
@@ -168,11 +171,11 @@ class TestHandleAnalyze:
             "/tmp/out/first-party-sources.json"
         )
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=ResolvedFirstParty(
             scan_root="/ws", owned=False, archive_exclusions={"target", ".git"}
         ),
@@ -208,11 +211,11 @@ class TestHandleAnalyze:
             assert call.args[0] != "/ws"
         mock_import.assert_called_once()
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_blind_scan_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.blind_scan_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
@@ -235,7 +238,7 @@ class TestHandleAnalyze:
         mock_resolve.return_value = ("PROJ", "SCAN", True)
         client = MagicMock()
 
-        with patch("workbench_agent.handlers.analyze._run_upload_sources") as mock_upload:
+        with patch("workbench_agent.utilities.analyze.source_scan.upload_sources") as mock_upload:
             ok = handle_analyze(client, _params(blind_scan=True))
 
         assert ok is True
@@ -243,8 +246,8 @@ class TestHandleAnalyze:
         mock_upload.assert_not_called()
         mock_import.assert_called_once()
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
@@ -265,11 +268,11 @@ class TestHandleAnalyze:
 
         with (
             patch(
-                "workbench_agent.handlers.analyze.resolve_first_party",
+                "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
                 return_value=ResolvedFirstParty(scan_root=None, owned=False),
             ),
-            patch("workbench_agent.handlers.analyze._run_upload_sources") as mock_upload,
-            patch("workbench_agent.handlers.analyze._run_blind_scan_sources") as mock_blind,
+            patch("workbench_agent.utilities.analyze.source_scan.upload_sources") as mock_upload,
+            patch("workbench_agent.utilities.analyze.source_scan.blind_scan_sources") as mock_blind,
         ):
             ok = handle_analyze(client, _params())
 
@@ -278,8 +281,8 @@ class TestHandleAnalyze:
         mock_blind.assert_not_called()
         mock_import.assert_called_once()
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
@@ -299,9 +302,11 @@ class TestHandleAnalyze:
         client = MagicMock()
 
         with (
-            patch("workbench_agent.handlers.analyze.resolve_first_party") as mock_first_party,
-            patch("workbench_agent.handlers.analyze._run_upload_sources") as mock_upload,
-            patch("workbench_agent.handlers.analyze._run_blind_scan_sources") as mock_blind,
+            patch(
+                "workbench_agent.utilities.analyze.source_scan.resolve_first_party"
+            ) as mock_first_party,
+            patch("workbench_agent.utilities.analyze.source_scan.upload_sources") as mock_upload,
+            patch("workbench_agent.utilities.analyze.source_scan.blind_scan_sources") as mock_blind,
         ):
             ok = handle_analyze(client, _params(dependency_analysis_only=True))
 
@@ -312,11 +317,11 @@ class TestHandleAnalyze:
         mock_blind.assert_not_called()
         mock_import.assert_called_once()
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
@@ -344,11 +349,11 @@ class TestHandleAnalyze:
 
         mock_preflight.assert_not_called()
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
@@ -378,11 +383,11 @@ class TestHandleAnalyze:
 
         mock_preflight.assert_called_once_with(client, "SCAN", params)
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=ResolvedFirstParty(scan_root="/ws", owned=False, archive_exclusions={".git"}),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
@@ -417,15 +422,15 @@ class TestHandleAnalyze:
 
 
 class TestProjectDaSettings:
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.prepare_project_da_settings")
+    @patch("workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -459,15 +464,15 @@ class TestProjectDaSettings:
         assert kwargs["project_settings_path"] == "/tmp/ps/fda-settings.toml"
         assert any(c.args[0] == "/tmp/ps" for c in mock_rmtree.call_args_list)
 
-    @patch("workbench_agent.handlers.analyze.shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze._import_da_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True)
+    @patch("shutil.rmtree")
+    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
-        "workbench_agent.handlers.analyze.resolve_first_party",
+        "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
     @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.prepare_project_da_settings")
+    @patch("workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -511,7 +516,7 @@ class TestRunUploadSources:
         client = MagicMock()
 
         with pytest.raises(ValidationError, match="No source files were left to scan"):
-            _run_upload_sources(
+            upload_sources(
                 client,
                 _params(),
                 "SCAN",
@@ -523,13 +528,13 @@ class TestRunUploadSources:
         client.scan_content.remove_uploaded_content.assert_not_called()
         client.scan_content.upload_scan_target.assert_not_called()
 
-    @patch("workbench_agent.handlers.analyze.execute_scan_workflow", return_value=True)
+    @patch("workbench_agent.utilities.analyze.source_scan.execute_scan_workflow", return_value=True)
     def test_existing_content_is_cleared_before_the_upload(self, _workflow, tmp_path):
         (tmp_path / "a.c").write_text("x")
         client = MagicMock()
         client.scan_content.extract_archives.return_value = False
 
-        _run_upload_sources(
+        upload_sources(
             client,
             _params(),
             "SCAN",
@@ -558,13 +563,20 @@ class TestWholeProject:
                     return_value="/toolbox",
                 ),
                 patch("workbench_agent.handlers.analyze.ToolboxWrapper") as wrapper_cls,
-                patch("workbench_agent.handlers.analyze.prepare_project_da_settings") as settings,
+                patch(
+                    "workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings"
+                ) as settings,
                 patch(
                     "workbench_agent.handlers.analyze.find_or_create_project_and_scan",
                     return_value=("PROJ", "SCAN", True),
                 ) as find,
-                patch("workbench_agent.handlers.analyze._run_upload_sources", return_value=True),
-                patch("workbench_agent.handlers.analyze._import_da_report", return_value=True),
+                patch(
+                    "workbench_agent.utilities.analyze.source_scan.upload_sources",
+                    return_value=True,
+                ),
+                patch(
+                    "workbench_agent.handlers.analyze.import_dependency_report", return_value=True
+                ),
                 patch("workbench_agent.handlers.analyze.print_analysis_summary"),
             ):
                 settings.return_value = None
@@ -729,7 +741,8 @@ class TestWholeProject:
     def test_import_search_does_not_fail_the_run(self, run, capsys, caplog):
         (run.path / "a.py").write_text("import yaml")
         with patch(
-            "workbench_agent.handlers.analyze.name_packages", side_effect=RuntimeError("boom")
+            "workbench_agent.utilities.analyze.import_search.name_packages",
+            side_effect=RuntimeError("boom"),
         ):
             run(import_search=True)
         assert "boom" in caplog.text
@@ -737,7 +750,7 @@ class TestWholeProject:
 
     def test_import_search_is_skipped_without_results(self, run, capsys):
         (run.path / "a.py").write_text("import yaml")
-        with patch("workbench_agent.handlers.analyze.name_packages") as name:
+        with patch("workbench_agent.utilities.analyze.import_search.name_packages") as name:
             run(no_wait=True)
         name.assert_not_called()
         assert "Import search was skipped" in capsys.readouterr().out
@@ -752,7 +765,7 @@ class TestWholeProject:
         ],
     )
     def test_import_search_runs_by_default(self, run, options, searched):
-        with patch("workbench_agent.handlers.analyze._run_import_search") as search:
+        with patch("workbench_agent.handlers.analyze.run_import_search") as search:
             run(**options)
         assert search.called is searched
 

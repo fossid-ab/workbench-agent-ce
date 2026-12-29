@@ -13,6 +13,7 @@ from workbench_agent.handlers.analyze import handle_analyze
 from workbench_agent.utilities.toolbox_wrapper import DaPipelineResult
 
 HANDLER = "workbench_agent.handlers.analyze"
+STEPS = "workbench_agent.utilities.analyze"
 
 GRADLE_REPORT = {
     "analyzer": {
@@ -76,13 +77,13 @@ def run(tmp_path, monkeypatch):
         with (
             patch(f"{HANDLER}.resolve_fossid_toolbox_path", return_value="/toolbox"),
             patch(f"{HANDLER}.ToolboxWrapper") as wrapper_cls,
-            patch(f"{HANDLER}.prepare_project_da_settings", return_value=None),
+            patch(f"{STEPS}.dependencies.prepare_project_da_settings", return_value=None),
             patch(
                 f"{HANDLER}.find_or_create_project_and_scan",
                 return_value=("PROJ", "SCAN", scan_is_new),
             ),
             patch(f"{HANDLER}.scan_pre_flight_check"),
-            patch(f"{HANDLER}.execute_scan_workflow", return_value=kb_ok) as workflow,
+            patch(f"{STEPS}.source_scan.execute_scan_workflow", return_value=kb_ok) as workflow,
             patch(f"{HANDLER}.print_analysis_summary") as state.summary,
         ):
             state.workflow = workflow

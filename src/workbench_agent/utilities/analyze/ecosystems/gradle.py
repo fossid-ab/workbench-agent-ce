@@ -71,6 +71,7 @@ GRADLE = register_ecosystem(
             ("gradle_path", "--gradle-path"),
             ("gradle_project", "--gradle-project"),
         ),
+        detection_order=20,
         resolver_mode=True,
         buildless_fallback=True,
         prepare=_prepare_gradle,

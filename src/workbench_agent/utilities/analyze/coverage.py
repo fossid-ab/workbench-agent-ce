@@ -6,31 +6,26 @@ import os
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from fnmatch import fnmatchcase
 from pathlib import PurePath
-from typing import Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
-from workbench_agent.utilities.analyze.first_party import path_exclusion_names
-from workbench_agent.utilities.analyze.languages import LANGUAGES, all_folder_rules
-from workbench_agent.utilities.analyze.registry import AnalyzeEcosystem
+from workbench_agent.utilities.analyze.languages import LANGUAGES
+from workbench_agent.utilities.analyze.registry import ECOSYSTEMS, AnalyzeEcosystem
 from workbench_agent.utilities.analyze.report import (
     BUILD_FAILED,
     DependencyReport,
     ReportIssue,
+    failed_build,
     failure_cause,
 )
 from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.toolbox_wrapper import RESOLVER_TOOLBOX_VERSION
-from workbench_agent.utilities.upload_data_prep import SkippedFolder, walk_source_tree
+from workbench_agent.utilities.upload_data_prep import SkippedFolder
 
 _KB_FAILURE = "kb_request_failure"
 _UNRESOLVED = "unresolved_dependency"
 _LEFT_OUT = "manifests_skipped_by_config"
 _SHOWN = 5
-
-# Toolbox never reads manifests below a folder with one of these names, and does
-# not say so.
-_UNREAD_FOLDERS = frozenset({"target", "dist", "build", "__pycache__", ".venv", "venv", "vendor"})
 
 # Left out of every scan and never of interest to the user.
 _QUIET_FOLDERS = frozenset({".git", ".svn", ".hg", ".idea", ".vscode", "__pycache__"})
@@ -42,47 +37,6 @@ class Gap:
 
     title: str
     details: Tuple[str, ...] = ()
-
-
-def find_unread_manifests(
-    project_path: str,
-    builds: Sequence[AnalyzeEcosystem],
-    user_excludes: Optional[object] = None,
-) -> Dict[str, int]:
-    """
-    Count manifests in scanned folders that Toolbox does not look into.
-
-    ``builds`` are the build tools that ran and did not fail. They read the
-    manifests of their own modules themselves, so those are not counted.
-    """
-    found: Counter[str] = Counter()
-    for path in _manifests(project_path, builds, user_excludes):
-        for depth, part in enumerate(path.parts[:-1], start=1):
-            if part in _UNREAD_FOLDERS:
-                found[str(PurePath(*path.parts[:depth]))] += 1
-                break
-    return dict(found)
-
-
-def find_other_manifests(
-    project_path: str,
-    builds: Sequence[AnalyzeEcosystem],
-    user_excludes: Optional[object] = None,
-) -> List[str]:
-    """List manifests in the source tree that none of ``builds`` reads."""
-    return sorted(str(path) for path in _manifests(project_path, builds, user_excludes))
-
-
-def _manifests(
-    project_path: str, builds: Sequence[AnalyzeEcosystem], user_excludes: Optional[object]
-) -> Iterator[PurePath]:
-    covered = {name for build in builds for name in build.reads_manifests}
-    names = [name for language in LANGUAGES for name in language.manifests if name not in covered]
-    tree = walk_source_tree(project_path, path_exclusion_names(user_excludes), all_folder_rules())
-    for relative_file, included in tree:
-        path = PurePath(relative_file)
-        if included and any(fnmatchcase(path.name, name) for name in names):
-            yield path
 
 
 def find_gaps(
@@ -117,11 +71,14 @@ def find_gaps(
             title += " (likely caused by the failed requests)"
         gaps.append(Gap(title, _details([issue.message for issue in unresolved])))
 
-    if any(issue.message.startswith("Maven ") for issue in by_kind.get(BUILD_FAILED, [])):
-        # The cause names the module, and its manifest was read after all.
-        by_kind.pop("maven_module_failed", None)
-    for issue in by_kind.pop(BUILD_FAILED, []):
-        title = f"The {issue.message.split(' ', 1)[0]} build failed, so its manifests were read"
+    failures = by_kind.pop(BUILD_FAILED, [])
+    failed = {failed_build(issue) for issue in failures}
+    for build in ECOSYSTEMS.values():
+        if build.label in failed:
+            for kind in build.build_only_issues:
+                by_kind.pop(kind, None)
+    for issue in failures:
+        title = f"The {failed_build(issue)} build failed, so its manifests were read"
         title += " instead. Versions can be less exact"
         gaps.append(Gap(title, _details([failure_cause(issue)])))
 
@@ -147,8 +104,8 @@ def find_gaps(
             else "Analyze them with --buildless in another scan"
         )
         gaps.append(Gap(title, _details(unchecked_manifests)))
-    for build in unchecked_builds:
-        gaps.append(Gap(f"The {build} build was not analyzed. Use -e {build} in another scan"))
+    for name in unchecked_builds:
+        gaps.append(Gap(f"The {name} build was not analyzed. Use -e {name} in another scan"))
     if report.issues is None:
         gaps.append(Gap("Toolbox did not report issues, so problems it found are not listed here"))
     return gaps
@@ -157,19 +114,23 @@ def find_gaps(
 def find_uncovered_packages(
     project_path: str, skipped: Sequence[SkippedFolder], report: DependencyReport
 ) -> List[Gap]:
-    """``node_modules`` is never scanned, so nothing may report what it holds."""
+    """Installed packages are never scanned, so nothing may report what they hold."""
     manifests = {os.path.realpath(manifest) for manifest in report.manifests if manifest}
+    kinds = [language.installed_packages for language in LANGUAGES if language.installed_packages]
     gaps = []
     for folder in skipped:
         parent, name = os.path.split(folder.path)
-        if name != "node_modules" or os.path.isfile(
-            os.path.join(project_path, parent, "package.json")
+        installed = next((packages for packages in kinds if packages.folder == name), None)
+        if installed is None or os.path.isfile(
+            os.path.join(project_path, parent, installed.manifest)
         ):
             continue
         inside = os.path.realpath(os.path.join(project_path, folder.path)) + os.sep
         if not any(manifest.startswith(inside) for manifest in manifests):
             gaps.append(
-                Gap(f"{folder.path} is not scanned, and there is no package.json next to it")
+                Gap(
+                    f"{folder.path} is not scanned, and there is no {installed.manifest} next to it"
+                )
             )
     return gaps
 
@@ -183,8 +144,9 @@ def print_dependency_result(
         by_build_tool = ecosystem is not None and manager not in report.kb_managers
         resolver = "the Knowledge Base"
         if by_build_tool and ecosystem:
-            # Maven and Gradle can run together. Other tools name packages of any manager.
-            resolver = manager if manager in ("Maven", "Gradle") else ecosystem.label
+            # Several build tools can run together. Some name packages of other managers.
+            is_build_tool = manager in {build.label for build in ECOSYSTEMS.values()}
+            resolver = manager if is_build_tool else ecosystem.label
         counts = ", ".join(f"{scope} {count}" for scope, count in sorted(scopes.items()))
         print(f"  - {manager}, resolved by {resolver}: {counts or 'no direct packages'}")
 

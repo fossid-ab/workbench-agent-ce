@@ -29,6 +29,16 @@ def _has_c_sources(project_dir: str) -> bool:
     return any(included and path.lower().endswith(_C_SUFFIXES) for path, included in tree)
 
 
+def _configure_hint(project_dir: str) -> Optional[str]:
+    scripts = ("configure", "configure.ac", "configure.in")
+    if not any(os.path.isfile(os.path.join(project_dir, name)) for name in scripts):
+        return None
+    return (
+        "This project has a configure script but no Makefile: run ./configure first to analyze it "
+        "with make."
+    )
+
+
 def _prepare_make(params: Namespace) -> None:
     problems = []
     log = getattr(params, "make_log", None)
@@ -117,11 +127,13 @@ MAKE = register_ecosystem(
             ("make_path", "--make-path"),
             ("make_target", "--make-target"),
         ),
+        detection_order=40,
         resolver_mode=True,
         minimum_toolbox="1.8.14",
         last_resort=True,
         applies=_has_c_sources,
         selected_by_options=lambda params: bool(getattr(params, "make_log", None)),
+        missing_build_hint=_configure_hint,
         buildless_error=(
             "-e make cannot be used with --buildless: a Makefile is not a manifest, so there is "
             "nothing to resolve without make."

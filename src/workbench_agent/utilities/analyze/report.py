@@ -77,6 +77,12 @@ def load_dependency_report(path: str) -> DependencyReport:
     return report
 
 
+def failed_build(issue: ReportIssue) -> str:
+    """Label of the build tool that a ``BUILD_FAILED`` issue is about."""
+    # "Gradle could not resolve the project, so its manifests were resolved against the KB"
+    return issue.message.split(" ", 1)[0].rstrip(":")
+
+
 def failure_cause(issue: ReportIssue) -> str:
     """
     Why a build tool failed.
@@ -122,8 +128,7 @@ def _kb_managers(
         for project in projects
         if project.get("definition_file_path") in sources
     }
-    # "Gradle could not resolve the project, so its manifests were resolved against the KB"
-    failed = {i.message.split(" ", 1)[0] for i in issues or () if i.kind == BUILD_FAILED}
+    failed = {failed_build(i) for i in issues or () if i.kind == BUILD_FAILED}
     return frozenset(managers | failed)
 
 

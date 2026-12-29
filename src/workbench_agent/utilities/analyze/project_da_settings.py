@@ -32,7 +32,6 @@ from workbench_agent.api.exceptions import (
     ProjectNotFoundError,
 )
 from workbench_agent.services.resolver_service import ResolverService
-from workbench_agent.utilities.analyze.first_party import parse_exclude_names
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient
@@ -50,10 +49,6 @@ class ProjectDaSettings:
 
     path: str
     directory: str
-
-
-_NODE_MODULES_KEY = "da_allow_node_modules_processing"
-_NODE_MODULES_BLOCK = f'[[setting]]\nkey = "{_NODE_MODULES_KEY}"\nvalue = "1"\n'
 
 
 def _text(value: Any) -> str:
@@ -174,42 +169,21 @@ def render_project_settings(delta: Dict[str, Any]) -> Tuple[Optional[str], List[
     return "\n".join(lines).rstrip() + "\n", skipped
 
 
-def find_orphan_node_modules(
-    project_path: str, user_excludes: Optional[object] = None
-) -> List[str]:
+def with_setting_on(settings: Optional[ProjectDaSettings], key: str) -> ProjectDaSettings:
     """
-    ``node_modules`` folders to read, because no manifest names what they hold.
-
-    Empty as soon as one of them has a ``package.json`` next to it. The FDA setting
-    covers the whole project, and there it only makes the analysis much slower.
-    """
-    excluded = parse_exclude_names(user_excludes)
-    found: List[str] = []
-    for root, dirs, files in os.walk(project_path):
-        if "node_modules" in dirs and "node_modules" not in excluded:
-            if "package.json" in files:
-                return []
-            found.append(os.path.relpath(os.path.join(root, "node_modules"), project_path))
-        dirs[:] = [
-            name for name in dirs if name not in (".git", "node_modules") and name not in excluded
-        ]
-    return sorted(found)
-
-
-def read_node_modules(settings: Optional[ProjectDaSettings]) -> Optional[ProjectDaSettings]:
-    """
-    Add the FDA setting that reads ``node_modules`` to the project settings of this run.
+    Turn on an FDA setting in the project settings of this run.
 
     A value set in the Workbench project is kept, and the local settings file wins
     over both.
     """
+    block = f'[[setting]]\nkey = "{key}"\nvalue = "1"\n'
     if settings is None:
-        return _write_project_settings(_NODE_MODULES_BLOCK)
+        return _write_project_settings(block)
     with open(settings.path, encoding="utf-8") as f:
         text = f.read()
-    if not _sets_key(tomllib.loads(text), _NODE_MODULES_KEY):
+    if not _sets_key(tomllib.loads(text), key):
         with open(settings.path, "a", encoding="utf-8") as f:
-            f.write(f"\n{_NODE_MODULES_BLOCK}")
+            f.write(f"\n{block}")
     return settings
 
 

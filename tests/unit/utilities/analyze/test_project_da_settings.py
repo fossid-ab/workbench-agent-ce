@@ -10,13 +10,14 @@ from unittest.mock import MagicMock
 import pytest
 
 from workbench_agent.api.exceptions import ApiError, ProjectNotFoundError
+from workbench_agent.utilities.analyze.discovery import find_orphan_packages
+from workbench_agent.utilities.analyze.languages import JAVASCRIPT
 from workbench_agent.utilities.analyze.project_da_settings import (
     SECRET_MASK,
     ProjectDaSettings,
-    find_orphan_node_modules,
     prepare_project_da_settings,
-    read_node_modules,
     render_project_settings,
+    with_setting_on,
 )
 
 
@@ -182,10 +183,12 @@ class TestNodeModules:
         for name in files:
             (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / name).write_text("{}")
-        assert find_orphan_node_modules(str(tmp_path), excluded) == expected
+        assert (
+            find_orphan_packages(str(tmp_path), JAVASCRIPT.installed_packages, excluded) == expected
+        )
 
     def _read(self, settings):
-        result = read_node_modules(settings)
+        result = with_setting_on(settings, "da_allow_node_modules_processing")
         try:
             with open(result.path, "rb") as f:
                 return tomllib.load(f)
