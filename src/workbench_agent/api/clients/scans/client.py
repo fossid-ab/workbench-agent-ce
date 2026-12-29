@@ -255,7 +255,8 @@ class ScansClient:
 
         Returns file-client match rows (``local_path``, ``match_type``,
         ``artifact``, ``version``, etc.). Empty when the scan has not been run
-        or has no matches.
+        or has no matches. Reads every page: without paging fields Workbench
+        returns the first ten rows only.
 
         Args:
             scan_code: Code of the scan to get matches from
@@ -268,11 +269,38 @@ class ScansClient:
             ScanNotFoundError: If the scan doesn't exist
             NetworkError: If there are network issues
         """
+        matches: List[Dict[str, Any]] = []
+        page = 1
+        while True:
+            rows = self._get_results_page(scan_code, page)
+            if page > 1 and rows and rows[0] in matches[:1]:
+                break  # This Workbench ignores the paging fields.
+            matches.extend(rows)
+            if len(rows) != self._RESULTS_PAGE_SIZE:
+                break
+            page += 1
+        matches.sort(
+            key=lambda row: (
+                str(row.get("local_path", "")).lower(),
+                str(row.get("id", "")),
+            )
+        )
+        logger.debug("Fetched %d KB matches for scan '%s'.", len(matches), scan_code)
+        return matches
+
+    _RESULTS_PAGE_SIZE = 500
+
+    def _get_results_page(self, scan_code: str, page: int) -> List[Dict[str, Any]]:
+        """One page of ``get_results`` rows, in the order Workbench sends them."""
         logger.debug("Fetching KB scan matches for scan '%s'...", scan_code)
         payload = {
             "group": "scans",
             "action": "get_results",
-            "data": {"scan_code": scan_code},
+            "data": {
+                "scan_code": scan_code,
+                "records_per_page": self._RESULTS_PAGE_SIZE,
+                "page": page,
+            },
         }
         response = self._api._send_request(payload)
 
@@ -282,19 +310,7 @@ class ScansClient:
                 logger.info("Scan '%s' has not been run or has no KB matches.", scan_code)
                 return []
             if isinstance(data, dict):
-                matches = list(data.values())
-                matches.sort(
-                    key=lambda row: (
-                        str(row.get("local_path", "")).lower(),
-                        str(row.get("id", "")),
-                    )
-                )
-                logger.debug(
-                    "Successfully fetched %d KB matches for scan '%s'.",
-                    len(matches),
-                    scan_code,
-                )
-                return matches
+                return list(data.values())
             if isinstance(data, list):
                 return data
             logger.warning(

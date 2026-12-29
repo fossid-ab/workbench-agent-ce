@@ -52,7 +52,11 @@ Command capabilities use the directory name `<command>-command`, for example `sc
 | `utilities/scan_workflows.py`, `utilities/resolve_id_reuse.py`, `utilities/post_scan_summary.py` | `scan-execution-workflow` |
 | `utilities/upload_data_prep.py` | `upload-and-temporary-data` |
 | `utilities/toolbox_wrapper.py` | `toolbox-runtime`, `toolbox-hash-generation`, `toolbox-dependency-analysis` |
-| `utilities/analyze/` | `analyze-ecosystems-and-first-party` |
+| `utilities/analyze/registry.py`, `utilities/analyze/first_party.py` | `analyze-ecosystems-and-first-party` |
+| `utilities/analyze/ecosystems/` | `analyze-maven`, `analyze-gradle`, `analyze-bazel`, `analyze-make` |
+| `utilities/analyze/languages.py` | `analyze-languages`, `analyze-java`, `analyze-javascript`, `analyze-python`, `analyze-go`, `analyze-c-cpp` |
+| `utilities/analyze/import_search.py` | `analyze-import-search` |
+| `utilities/analyze/coverage.py`, `utilities/analyze/report.py` | `analyze-command`, `toolbox-dependency-analysis` |
 | `utilities/sbom_validator.py`, `utilities/result_utilities.py`, `utilities/vulnerability_display.py`, `utilities/post_import_summary.py`, `utilities/post_report_summary.py` | `report-validation-and-results` |
 | `utilities/error_handling.py`, `utilities/redaction.py`, `utilities/section.py` | `handler-errors-and-redaction` |
 | `services/gate_results/`, `services/annotators/` | `gate-results`, `scm-annotations` |

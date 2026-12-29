@@ -50,11 +50,19 @@ def _add_bazel_arguments(group: _ArgumentGroup) -> None:
 BAZEL = register_ecosystem(
     AnalyzeEcosystem(
         name="bazel",
+        label="Bazel",
         manifests=("MODULE.bazel", "WORKSPACE.bazel", "WORKSPACE"),
         first_party=FirstPartyStrategy.SIDECAR,
         required_flags=(("bazel_target", "--bazel-target", "//myapp:app"),),
         pipeline_attrs=("bazel_target", "bazel_path", "bazel_mode"),
+        build_flags=(
+            ("bazel_target", "--bazel-target"),
+            ("bazel_path", "--bazel-path"),
+            ("bazel_mode", "--bazel-mode"),
+        ),
         scope_attr="bazel_target",
+        # After those that run without options, because it needs a target.
+        detection_order=30,
         normalize=_normalize_bazel,
         add_arguments=_add_bazel_arguments,
         config_display_keys=("bazel_target", "bazel_path", "bazel_mode"),

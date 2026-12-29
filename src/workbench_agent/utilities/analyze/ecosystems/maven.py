@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import logging
 import os
 from argparse import Namespace, _ArgumentGroup
 
+from workbench_agent.utilities.analyze.ecosystems.wrapper import use_project_wrapper
 from workbench_agent.utilities.analyze.first_party import FirstPartyStrategy
 from workbench_agent.utilities.analyze.registry import AnalyzeEcosystem, register_ecosystem
-
-logger = logging.getLogger("workbench-agent")
 
 
 def _wrapper_names() -> tuple[str, ...]:
@@ -21,20 +19,7 @@ def _wrapper_names() -> tuple[str, ...]:
 
 def _prepare_maven(params: Namespace) -> None:
     """Prefer the project Maven wrapper when ``--maven-path`` is unset."""
-    if getattr(params, "maven_path", None):
-        return
-    project = getattr(params, "path", None) or "."
-    for name in _wrapper_names():
-        candidate = os.path.join(project, name)
-        if os.path.isfile(candidate):
-            # ``./`` makes FDA resolve the wrapper against --input on every OS.
-            # A bare name would be a PATH lookup.
-            params.maven_path = f"./{name}"
-            logger.info(
-                "Using Maven wrapper at %s (pass --maven-path to override)",
-                candidate,
-            )
-            return
+    use_project_wrapper(params, "maven_path", "--maven-path", _wrapper_names())
 
 
 def _add_maven_arguments(group: _ArgumentGroup) -> None:
@@ -53,10 +38,19 @@ def _add_maven_arguments(group: _ArgumentGroup) -> None:
 MAVEN = register_ecosystem(
     AnalyzeEcosystem(
         name="maven",
+        label="Maven",
         manifests=("pom.xml",),
+        reads_manifests=("pom.xml",),
         first_party=FirstPartyStrategy.PATH,
         required_flags=(),
         pipeline_attrs=("maven_path", "force_pipeline_build"),
+        build_flags=(("maven_path", "--maven-path"),),
+        detection_order=10,
+        resolver_mode=True,
+        # The failed build names the module, and its manifest was read after all.
+        build_only_issues=("maven_module_failed",),
+        buildless_fallback=True,
+        failure_hint="Check that the build works on this machine and that JAVA_HOME is set.",
         prepare=_prepare_maven,
         add_arguments=_add_maven_arguments,
         config_display_keys=("maven_path", "force_pipeline_build"),

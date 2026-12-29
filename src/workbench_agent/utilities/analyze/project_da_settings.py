@@ -22,6 +22,7 @@ import logging
 import os
 import shutil
 import tempfile
+import tomllib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
@@ -168,6 +169,50 @@ def render_project_settings(delta: Dict[str, Any]) -> Tuple[Optional[str], List[
     return "\n".join(lines).rstrip() + "\n", skipped
 
 
+def with_setting_on(settings: Optional[ProjectDaSettings], key: str) -> ProjectDaSettings:
+    """
+    Turn on an FDA setting in the project settings of this run.
+
+    A value set in the Workbench project is kept, and the local settings file wins
+    over both.
+    """
+    block = f'[[setting]]\nkey = "{key}"\nvalue = "1"\n'
+    if settings is None:
+        return _write_project_settings(block)
+    with open(settings.path, encoding="utf-8") as f:
+        text = f.read()
+    if not _sets_key(tomllib.loads(text), key):
+        with open(settings.path, "a", encoding="utf-8") as f:
+            f.write(f"\n{block}")
+    return settings
+
+
+def _sets_key(table: Any, key: str) -> bool:
+    """Whether a settings file sets ``key``, in any shape that FDA accepts."""
+    if isinstance(table, list):
+        return any(_sets_key(entry, key) for entry in table)
+    if not isinstance(table, dict):
+        return False
+    return (
+        key in table
+        or table.get("key") == key
+        or any(_sets_key(value, key) for value in table.values())
+    )
+
+
+def _write_project_settings(text: str) -> ProjectDaSettings:
+    directory = tempfile.mkdtemp(prefix="workbench_agent_fda_settings_")
+    path = os.path.join(directory, PROJECT_SETTINGS_FILE)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+    except (Exception, KeyboardInterrupt):
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+    return ProjectDaSettings(path=path, directory=directory)
+
+
 def _lookup_project_code(client: "WorkbenchClient", params: argparse.Namespace) -> Optional[str]:
     """The target project's code, or None when it does not exist yet."""
     try:
@@ -241,14 +286,8 @@ def prepare_project_da_settings(
         logger.debug("Project '%s' DA settings override nothing applicable.", project_code)
         return None
 
-    directory = tempfile.mkdtemp(prefix="workbench_agent_fda_settings_")
-    path = os.path.join(directory, PROJECT_SETTINGS_FILE)
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-    except (Exception, KeyboardInterrupt):
-        shutil.rmtree(directory, ignore_errors=True)
-        raise
-    logger.debug("Project DA settings for '%s' written to %s:\n%s", project_code, path, text)
-    return ProjectDaSettings(path=path, directory=directory)
+    settings = _write_project_settings(text)
+    logger.debug(
+        "Project DA settings for '%s' written to %s:\n%s", project_code, settings.path, text
+    )
+    return settings

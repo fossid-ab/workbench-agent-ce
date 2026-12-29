@@ -7,6 +7,7 @@ Used for blind-scan hashing (``fossid-toolbox hash``) and for the
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -17,11 +18,11 @@ import tempfile
 import tomllib
 import traceback
 from dataclasses import dataclass
-from typing import Any, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from packaging import version as packaging_version
 
-from workbench_agent.api.exceptions import ProcessError
+from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.exceptions import FileSystemError, ValidationError
 from workbench_agent.utilities.upload_data_prep import cleanup_temp_path
 
@@ -41,7 +42,13 @@ DA_SETTINGS_NAME = "fossid-settings.toml"
 # file that sets one is not forwarded, since passing it with ``-s`` would
 # make Toolbox trust it as if the user had named it.
 _UNTRUSTED_SETTINGS_KEYS = ("da_host",)
-_UNTRUSTED_SETTINGS_PREFIXES = ("da_artifactory_", "da_nexus_", "da_private_repo_")
+_UNTRUSTED_SETTINGS_PREFIXES = (
+    "da_artifactory_",
+    "da_nexus_",
+    "da_private_repo_",
+    # Can make Toolbox run a build that the user did not ask for.
+    "da_resolver",
+)
 
 
 def _toml_keys(node: Any) -> Iterator[str]:
@@ -78,11 +85,64 @@ _DA_PIPELINE_STRING_FLAGS = (
 )
 
 
+#: First Toolbox version with ``da --resolver manager``.
+RESOLVER_TOOLBOX_VERSION = "1.8.14"
+
+# Build tool options of ``da --resolver manager``.
+_DA_RESOLVER_FLAGS = (
+    ("maven_path", "--maven-path"),
+    ("gradle_path", "--gradle-path"),
+    ("gradle_project", "--gradle-project"),
+    ("make_path", "--make-path"),
+    ("make_target", "--make-target"),
+    ("make_log", "--make-log"),
+)
+
+
+def build_da_resolver_args(
+    *,
+    input_path: str,
+    output_dir: str,
+    build_tool: str,
+    only_build_tool: bool,
+    other_build_tools: Sequence[str] = (),
+    install: bool = False,
+    options: Optional[Dict[str, Any]] = None,
+) -> List[str]:
+    """
+    Build the argument list for ``fossid-toolbox da --resolver manager``.
+
+    ``build_tool`` and ``other_build_tools`` resolve their own builds. The Knowledge
+    Base resolves the other manifests, unless ``only_build_tool`` is set.
+    """
+    args = ["--resolver", "manager", "--input", input_path, "--output", output_dir]
+    if only_build_tool:
+        args.extend(["--ecosystem", build_tool])
+    else:
+        args.extend(["--managers", ",".join([build_tool, *other_build_tools])])
+    for attr, flag in _DA_RESOLVER_FLAGS:
+        value = (options or {}).get(attr)
+        if value:
+            args.extend([flag, str(value)])
+    if install:
+        args.append("--install")
+    return args
+
+
+def toolbox_at_least(version_string: str, minimum: str) -> bool:
+    """Whether ``--version`` output names ``minimum`` or later. Unreadable counts as yes."""
+    match = re.search(r"(\d+\.\d+(?:\.\d+)*)", version_string)
+    if not match:
+        return True
+    return packaging_version.parse(match.group(1)) >= packaging_version.parse(minimum)
+
+
 def build_da_manifest_args(
     *,
     input_path: str,
     output_dir: str,
     ecosystem: Optional[str] = None,
+    pin_resolver: bool = False,
 ) -> List[str]:
     """
     Build the argument list for a manifest scan (``fossid-toolbox da``
@@ -90,8 +150,10 @@ def build_da_manifest_args(
 
     Toolbox resolves coordinates from the manifests under ``input_path``.
     ``--ecosystem`` limits the scan to one package manager when set.
+    ``pin_resolver`` keeps settings from turning it into a build.
     """
-    args = [
+    args = ["--resolver", "kb"] if pin_resolver else []
+    args += [
         "--input",
         input_path,
         "--output",
@@ -157,7 +219,7 @@ def find_da_settings_file(input_path: str) -> Optional[str]:
     there is no such file, when it is not readable TOML, or when it sets a
     key, at any depth, that FDA does not accept from settings found in the
     scanned code (``da_host``, ``da_artifactory_*``, ``da_nexus_*``,
-    ``da_private_repo_*``); those cases log a warning. Toolbox fails the
+    ``da_private_repo_*``, ``da_resolver*``); those cases log a warning. Toolbox fails the
     run on an invalid ``-s`` file, so a broken one is never forwarded.
     """
     if not input_path or not os.path.isdir(input_path):
@@ -180,9 +242,10 @@ def find_da_settings_file(input_path: str) -> Optional[str]:
     )
     if restricted:
         logger.warning(
-            "Ignoring %s: it sets %s, which FDA does not accept from settings "
-            "found in the scanned code. Put these in fossid.conf "
-            "(--fossid-conf-path) instead.",
+            "Ignoring %s: it sets %s, which is not accepted from settings "
+            "found in the scanned code. Put connection settings in fossid.conf "
+            "(--fossid-conf-path), and choose how dependencies are resolved with "
+            "the command's options.",
             candidate,
             ", ".join(restricted),
         )
@@ -206,6 +269,44 @@ def resolve_fossid_toolbox_path(configured: Optional[str]) -> str:
             "pass --fossid-toolbox-path with the path to the executable."
         )
     return resolved
+
+
+def make_hash_paths_relative(file_path: str, root: str) -> None:
+    """
+    Make the ``path`` of every entry in a .fossid file relative to ``root``.
+
+    Lines that are not entries below ``root`` are kept as they are, so that
+    ``validate_fossid_file`` reports them.
+    """
+    prefixes = tuple(
+        prefix.replace(os.sep, "/").rstrip("/") + "/"
+        for prefix in (os.path.abspath(root), os.path.realpath(root))
+    )
+    relative_file = f"{file_path}.relative"
+    try:
+        with (
+            open(file_path, encoding="utf-8", errors="surrogateescape", newline="\n") as source,
+            open(
+                relative_file, "w", encoding="utf-8", errors="surrogateescape", newline="\n"
+            ) as target,
+        ):
+            for line in source:
+                target.write(_with_relative_path(line, prefixes))
+        os.replace(relative_file, file_path)
+    finally:
+        with contextlib.suppress(FileNotFoundError):  # Moved when it succeeded.
+            os.unlink(relative_file)
+
+
+def _with_relative_path(line: str, prefixes: Tuple[str, ...]) -> str:
+    try:
+        entry = json.loads(line)
+        path = entry["path"].replace("\\", "/") if os.sep == "\\" else entry["path"]
+        prefix = next(prefix for prefix in prefixes if path.startswith(prefix))
+    except (ValueError, KeyError, TypeError, AttributeError, StopIteration):
+        return line
+    entry["path"] = path[len(prefix) :]
+    return json.dumps(entry, separators=(",", ":")) + "\n"
 
 
 def validate_fossid_file(file_path: str) -> None:
@@ -610,11 +711,80 @@ class ToolboxWrapper:
             input_path=input_path,
         )
 
+    def run_da_resolver(
+        self,
+        *,
+        input_path: str,
+        build_tool: str,
+        only_build_tool: bool,
+        other_build_tools: Sequence[str] = (),
+        install: bool = False,
+        options: Optional[Dict[str, Any]] = None,
+        fossid_conf_path: Optional[str] = None,
+        project_settings_path: Optional[str] = None,
+        timeout: Optional[int] = None,
+    ) -> DaPipelineResult:
+        """
+        Run ``fossid-toolbox da --resolver manager`` and return the report.
+
+        A build tool that fails does not fail this run: Toolbox records a
+        ``manager_resolution_failed`` issue. Callers own cleanup of
+        ``DaPipelineResult.output_dir``.
+        """
+        output_dir = tempfile.mkdtemp(prefix="workbench_agent_da_")
+        args = build_da_resolver_args(
+            input_path=input_path,
+            output_dir=output_dir,
+            build_tool=build_tool,
+            only_build_tool=only_build_tool,
+            other_build_tools=other_build_tools,
+            install=install,
+            options=options,
+        )
+        return self._execute_da(
+            args,
+            output_dir=output_dir,
+            fossid_conf_path=fossid_conf_path,
+            project_settings_path=project_settings_path,
+            timeout=timeout,
+            emit_source_files=False,
+            mode_label="build tool",
+            input_path=input_path,
+        )
+
+    def run_da_import_search(
+        self,
+        *,
+        input_path: str,
+        settings_path: str,
+        fossid_conf_path: Optional[str] = None,
+        timeout: Optional[int] = None,
+    ) -> DaPipelineResult:
+        """
+        Run ``fossid-toolbox da`` with ``settings_path`` only, to name imported packages.
+
+        Callers own cleanup of ``DaPipelineResult.output_dir``.
+        """
+        output_dir = tempfile.mkdtemp(prefix="workbench_agent_da_")
+        return self._execute_da(
+            ["--input", input_path, "--output", output_dir],
+            output_dir=output_dir,
+            fossid_conf_path=fossid_conf_path,
+            project_settings_path=None,
+            timeout=timeout,
+            emit_source_files=False,
+            mode_label="import search",
+            input_path=input_path,
+            settings_path=settings_path,
+            announce="Searching source imports with Toolbox...",
+        )
+
     def run_da_manifest_scan(
         self,
         *,
         input_path: str,
         ecosystem: Optional[str] = None,
+        pin_resolver: bool = False,
         fossid_conf_path: Optional[str] = None,
         project_settings_path: Optional[str] = None,
         timeout: Optional[int] = None,
@@ -631,6 +801,7 @@ class ToolboxWrapper:
             input_path=input_path,
             output_dir=output_dir,
             ecosystem=ecosystem,
+            pin_resolver=pin_resolver,
         )
         return self._execute_da(
             args,
@@ -654,6 +825,8 @@ class ToolboxWrapper:
         emit_source_files: bool,
         mode_label: str,
         input_path: str,
+        settings_path: Optional[str] = None,
+        announce: str = "Scanning Project with Toolbox Dependency Analysis...",
     ) -> DaPipelineResult:
         """
         Run ``fossid-toolbox da`` and return the written report.
@@ -663,11 +836,13 @@ class ToolboxWrapper:
         keys) apply to the run. ``project_settings_path`` (a Workbench
         project's DA settings) is passed with ``--project-settings``; FDA
         applies it before the ``-s`` overlay, so the repository file wins.
+        ``settings_path`` replaces the repository file.
         """
-        settings_path = find_da_settings_file(input_path)
-        if settings_path:
-            logger.debug("Applying FDA settings from %s", settings_path)
-            print("Applied local FDA settings file.")
+        if settings_path is None:
+            settings_path = find_da_settings_file(input_path)
+            if settings_path:
+                logger.debug("Applying FDA settings from %s", settings_path)
+                print("Applied local FDA settings file.")
         cmd = [self.toolbox_path]
         if fossid_conf_path:
             cmd.extend(["-c", fossid_conf_path])
@@ -680,7 +855,7 @@ class ToolboxWrapper:
 
         run_timeout = timeout if timeout is not None else int(self.timeout)
         logger.debug("Running Toolbox DA %s: %s", mode_label, " ".join(cmd))
-        print("Scanning Project with Toolbox Dependency Analysis...")
+        print(announce)
 
         try:
             result = subprocess.run(
@@ -697,7 +872,7 @@ class ToolboxWrapper:
             raise
         except subprocess.TimeoutExpired as e:
             shutil.rmtree(output_dir, ignore_errors=True)
-            raise ProcessError(
+            raise ProcessTimeoutError(
                 f"Toolbox DA {mode_label} scan timed out after {run_timeout} seconds"
             ) from e
         except OSError as e:

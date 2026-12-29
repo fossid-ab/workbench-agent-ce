@@ -1,4 +1,6 @@
+import gzip
 import os
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -6,8 +8,9 @@ from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
 
-from workbench_agent.exceptions import FileSystemError
+from workbench_agent.exceptions import FileSystemError, ValidationError
 from workbench_agent.utilities.upload_data_prep import (
+    SkippedFolder,
     UploadArchivePrep,
     cleanup_temp_path,
     prepare_scan_target,
@@ -538,6 +541,53 @@ def test_create_zip_archive_integration():
                 pass  # Ignore cleanup errors
 
 
+@pytest.mark.parametrize("parent", ["node_modules", ".vscode", ".git"])
+def test_scan_archive_ignores_folders_above_the_project(tmp_path, parent):
+    """`scan` uses the defaults; only the path below the project counts."""
+    project = tmp_path / parent / "app"
+    (project / ".vscode").mkdir(parents=True)
+    (project / "main.py").write_text("x")
+    (project / ".vscode" / "settings.json").write_text("{}")
+
+    with prepare_scan_target(str(project)) as archive:
+        assert zipfile.ZipFile(archive).namelist() == ["main.py"]
+
+
+@pytest.mark.parametrize("pattern", ["/build", "/build/"])
+def test_anchored_gitignore_folder_matches_only_at_the_root(tmp_path, pattern):
+    for folder in ("build", "src/com/acme/build"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "A.java").write_text("x")
+    (tmp_path / ".gitignore").write_text(pattern)
+
+    with prepare_scan_target(str(tmp_path)) as archive:
+        names = set(zipfile.ZipFile(archive).namelist())
+    assert names == {".gitignore", "src/com/acme/build/A.java"}
+
+
+def test_gitignore_folder_matches_the_whole_name(tmp_path):
+    for folder in ("build", "src/build", "mybuild"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "a.c").write_text("x")
+    (tmp_path / ".gitignore").write_text("build/")
+
+    with prepare_scan_target(str(tmp_path)) as archive:
+        assert set(zipfile.ZipFile(archive).namelist()) == {".gitignore", "mybuild/a.c"}
+
+
+def test_no_files_left_names_the_skipped_folders(tmp_path):
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "i.js").write_text("x")
+
+    with patch("workbench_agent.utilities.upload_data_prep.cleanup_temp_path") as cleanup:
+        with pytest.raises(
+            ValidationError, match=r"No source files.*node_modules \(installed packages\)"
+        ):
+            with prepare_scan_target(str(tmp_path), require_files=True):
+                pass
+    cleanup.assert_called_once()
+
+
 # --- Tests for cleanup_temp_path ---
 class TestCleanupTempPath:
     """Tests for the shared cleanup_temp_path helper."""
@@ -649,7 +699,14 @@ class TestPreparedScanTarget:
             with prepare_scan_target("/path/to/source") as upload_path:
                 assert upload_path == "/tmp/abc/source.zip"
                 mock_cleanup.assert_not_called()  # not yet
-            mock_create.assert_called_once_with("/path/to/source", exclusions=None)
+            mock_create.assert_called_once_with(
+                "/path/to/source",
+                exclusions=None,
+                folder_rules=(),
+                skipped=None,
+                require_files=False,
+                skip_broken_archives=False,
+            )
             mock_cleanup.assert_called_once_with("/tmp/abc")
 
     def test_cleanup_runs_on_exception(self):
@@ -671,3 +728,43 @@ class TestPreparedScanTarget:
                 with prepare_scan_target("/path/to/source") as upload_path:
                     failing_upload(upload_path)
             mock_cleanup.assert_called_once_with("/tmp/abc")
+
+
+class TestBrokenArchives:
+    @pytest.fixture
+    def tree(self, tmp_path):
+        (tmp_path / "a.c").write_text("int x;")
+        (tmp_path / "good.gz").write_bytes(gzip.compress(b"x"))
+        with tarfile.open(tmp_path / "good.tar.gz", "w:gz") as archive:
+            archive.add(tmp_path / "a.c", "a.c")
+        with zipfile.ZipFile(tmp_path / "good.zip", "w") as archive:
+            archive.writestr("a.c", "int x;")
+        return tmp_path
+
+    def _upload(self, tree, **options):
+        skipped = []
+        with prepare_scan_target(str(tree), skipped=skipped, **options) as archive:
+            with zipfile.ZipFile(archive) as content:
+                return set(content.namelist()), skipped
+
+    def test_good_archives_are_uploaded(self, tree):
+        names, skipped = self._upload(tree, skip_broken_archives=True)
+        assert names == {"a.c", "good.gz", "good.tar.gz", "good.zip"}
+        assert skipped == []
+
+    @pytest.mark.parametrize(
+        "name", ["x.zip", "x.tar", "x.TGZ", "x.tar.gz", "x.gz", "x.bz2", "x.xz", "x.7z"]
+    )
+    def test_text_with_an_archive_name(self, tree, name):
+        (tree / name).write_text("not an archive")
+        names, skipped = self._upload(tree, skip_broken_archives=True)
+        assert name not in names
+        assert skipped == [SkippedFolder(name, "broken archives")]
+        # Other commands keep every file.
+        assert name in self._upload(tree)[0]
+
+    @pytest.mark.parametrize("name", ["good.zip", "good.gz", "good.tar.gz"])
+    def test_cut_off(self, tree, name):
+        data = (tree / name).read_bytes()
+        (tree / name).write_bytes(data[:-12])
+        assert self._upload(tree, skip_broken_archives=True)[1][0].path == name

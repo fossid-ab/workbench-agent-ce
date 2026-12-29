@@ -16,6 +16,7 @@ from workbench_agent.utilities.scan_workflows import (
 from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.toolbox_wrapper import (
     ToolboxWrapper,
+    make_hash_paths_relative,
     resolve_fossid_toolbox_path,
     validate_fossid_file,
 )
@@ -99,12 +100,16 @@ def handle_blind_scan(client: "WorkbenchClient", params: argparse.Namespace) -> 
             enable_lac = not getattr(params, "skip_lac_extraction", False)
 
             print("Hashing Target Path with Toolbox...")
+            source_dir = os.path.abspath(params.path)
             hash_file_path = toolbox_wrapper.generate_hashes(
-                path=params.path,
+                path=source_dir,
                 run_dependency_analysis=getattr(params, "run_dependency_analysis", False),
                 enable_lac_extraction=enable_lac,
             )
             should_cleanup = True
+            # As in ``scan``, Workbench gets paths inside the project only. They do not
+            # depend on the machine or on how --path was written.
+            make_hash_paths_relative(hash_file_path, source_dir)
 
             print("\nValidating generated .fossid file...")
             validate_fossid_file(hash_file_path)

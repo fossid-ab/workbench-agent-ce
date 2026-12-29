@@ -2,25 +2,31 @@
 
 Each build-tool ecosystem is a small plugin (:class:`AnalyzeEcosystem`).
 The handler and CLI validators stay generic: add a module under
-``ecosystems/`` and register it in ``ecosystems/__init__.py``.
+``ecosystems/`` and register it in ``ecosystems/__init__.py``. ``builds.py``
+chooses among them.
 """
 
 from __future__ import annotations
 
 import logging
-import os
 from argparse import ArgumentParser, Namespace, _ArgumentGroup
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Tuple
 
 from workbench_agent.exceptions import ValidationError
 from workbench_agent.utilities.analyze.first_party import FirstPartyStrategy
+
+if TYPE_CHECKING:
+    from workbench_agent.utilities.analyze.report import DependencyReport
 
 logger = logging.getLogger("workbench-agent")
 
 NormalizeFn = Callable[[Namespace], None]
 PrepareFn = Callable[[Namespace], None]
 AddArgumentsFn = Callable[[_ArgumentGroup], None]
+SelectFn = Callable[[Namespace], bool]
+#: Returns why a report must not be imported, or ``None``.
+CheckReportFn = Callable[["DependencyReport"], Optional[str]]
 
 
 @dataclass(frozen=True)
@@ -30,6 +36,8 @@ class AnalyzeEcosystem:
     name: str
     #: Project-root filenames that identify this ecosystem. Used when ``-e`` is omitted.
     manifests: Tuple[str, ...] = ()
+    #: Manifests that the build tool reads itself, in any folder of its build.
+    reads_manifests: Tuple[str, ...] = ()
     first_party: FirstPartyStrategy = FirstPartyStrategy.SIDECAR
     # (namespace attr, CLI flag, optional example value)
     required_flags: Tuple[Tuple[str, str, Optional[str]], ...] = ()
@@ -40,6 +48,38 @@ class AnalyzeEcosystem:
     prepare: Optional[PrepareFn] = None
     add_arguments: Optional[AddArgumentsFn] = None
     config_display_keys: Tuple[str, ...] = field(default_factory=tuple)
+    #: Name shown to the user.
+    label: str = ""
+    #: (namespace attr, CLI flag) of options that need this build tool.
+    build_flags: Tuple[Tuple[str, str], ...] = ()
+    #: Runs with ``--resolver manager`` when Toolbox has it. Otherwise ``--pipeline``.
+    resolver_mode: bool = False
+    #: Lowest Toolbox version, when later than the agent's own minimum.
+    minimum_toolbox: Optional[str] = None
+    #: Which build tool runs when a project has several and no option of one is given.
+    #: The lowest wins.
+    detection_order: int = 100
+    #: Detected only when no other ecosystem is.
+    last_resort: bool = False
+    #: Extra check for detection, given the project directory.
+    applies: Optional[Callable[[str], bool]] = None
+    #: Whether the options alone select this ecosystem, without ``-e``.
+    selected_by_options: Optional[SelectFn] = None
+    #: What to do when the project directory has no build of any kind yet.
+    missing_build_hint: Optional[Callable[[str], Optional[str]]] = None
+    #: Why ``--buildless`` cannot be used with this ecosystem.
+    buildless_error: Optional[str] = None
+    #: Whether the manifests can stand in for a failed build, as with ``--buildless``.
+    buildless_fallback: bool = False
+    check_report: Optional[CheckReportFn] = None
+    #: Issue kinds that are coverage gaps although Toolbox reports a warning.
+    gap_kinds: Tuple[str, ...] = ()
+    #: Issue kinds that no longer apply once the manifests were read instead of the build.
+    build_only_issues: Tuple[str, ...] = ()
+    #: Printed before the source scan, e.g. when options limit only the dependencies.
+    source_scan_note: Optional[Callable[[Namespace], Optional[str]]] = None
+    #: Added to the message when the build tool fails.
+    failure_hint: str = ""
 
     def validate(self, params: Namespace) -> None:
         if self.normalize is not None:
@@ -86,6 +126,11 @@ def supported_ecosystems() -> Tuple[str, ...]:
     return tuple(sorted(ECOSYSTEMS))
 
 
+def first_party_strategy(ecosystem: Optional[AnalyzeEcosystem]) -> FirstPartyStrategy:
+    """Without a build tool, the whole project tree is scanned."""
+    return ecosystem.first_party if ecosystem else FirstPartyStrategy.PATH
+
+
 def all_config_display_keys() -> frozenset[str]:
     keys = {
         "ecosystem",
@@ -94,6 +139,8 @@ def all_config_display_keys() -> frozenset[str]:
         "fossid_conf_path",
         "exclude",
         "buildless",
+        "buildless_fallback",
+        "import_search",
     }
     for spec in ECOSYSTEMS.values():
         keys.update(spec.config_display_keys)
@@ -109,102 +156,3 @@ def register_ecosystem_cli_arguments(parser: ArgumentParser) -> None:
             continue
         group = parser.add_argument_group(f"{name} options")
         spec.add_arguments(group)
-
-
-def detect_ecosystems(project_dir: str) -> List[str]:
-    """Return supported ecosystems whose marker files exist in ``project_dir``."""
-    found: List[str] = []
-    for name in supported_ecosystems():
-        spec = ECOSYSTEMS[name]
-        if any(os.path.isfile(os.path.join(project_dir, marker)) for marker in spec.manifests):
-            found.append(name)
-    return found
-
-
-def resolve_analyze_ecosystem(params: Namespace) -> AnalyzeEcosystem:
-    name = (getattr(params, "ecosystem", None) or "").strip().lower()
-    if not name:
-        name = _autodetect_ecosystem(params)
-        params.ecosystem = name
-    spec = ECOSYSTEMS.get(name)
-    if spec is None:
-        supported = ", ".join(f"-e {eco}" for eco in supported_ecosystems())
-        raise ValidationError(f"analyze currently supports {supported} (got {name!r})")
-    return spec
-
-
-def _autodetect_ecosystem(params: Namespace) -> str:
-    """Pick the ecosystem when ``-e`` was omitted. Exactly one marker set must match."""
-    project_dir = getattr(params, "path", None) or "."
-    found = detect_ecosystems(project_dir)
-    supported = ", ".join(f"-e {eco}" for eco in supported_ecosystems())
-    if len(found) == 1:
-        chosen = found[0]
-        print(
-            f"Detected {chosen} project in {project_dir}. "
-            f"Pass -e to choose a different build tool."
-        )
-        logger.info("Auto-selected analyze ecosystem %s for %s", chosen, project_dir)
-        return chosen
-    if not found:
-        raise ValidationError(
-            f"No supported build tool detected in {project_dir}. " f"Pass {supported}."
-        )
-    listed = ", ".join(found)
-    raise ValidationError(
-        f"Several build tools detected in {project_dir} ({listed}). "
-        f"Pass {supported} to choose one."
-    )
-
-
-# Flags that only apply to ``fossid-toolbox da --pipeline``.
-_PIPELINE_ONLY_FLAGS = (
-    ("force_pipeline_build", "--force-pipeline-build"),
-    ("bazel_target", "--bazel-target"),
-    ("bazel_path", "--bazel-path"),
-    ("bazel_mode", "--bazel-mode"),
-    ("maven_path", "--maven-path"),
-)
-
-
-def reject_buildless_pipeline_flags(params: Namespace) -> None:
-    """``--buildless`` resolves manifests; pipeline flags do not apply."""
-    if not getattr(params, "buildless", False):
-        return
-    for attr, flag in _PIPELINE_ONLY_FLAGS:
-        value = getattr(params, attr, None)
-        if value:
-            raise ValidationError(f"{flag} cannot be used with --buildless")
-
-
-def prepare_analyze_run(params: Namespace) -> Optional[AnalyzeEcosystem]:
-    """Validate analyze flags.
-
-    Returns the ecosystem plugin for a pipeline run, or ``None`` for
-    ``--buildless`` (any Toolbox DA ecosystem, no build tool).
-    """
-    if getattr(params, "buildless", False):
-        reject_buildless_pipeline_flags(params)
-        return None
-    return validate_analyze_ecosystem(params)
-
-
-def validate_analyze_ecosystem(params: Namespace) -> AnalyzeEcosystem:
-    """Validate ecosystem-specific analyze flags. Mutates params if needed."""
-    spec = resolve_analyze_ecosystem(params)
-    spec.validate(params)
-    return spec
-
-
-def da_pipeline_kwargs(params: Namespace) -> Dict[str, Any]:
-    """Keyword args to pass through to ``ToolboxWrapper.run_da_pipeline``."""
-    return resolve_analyze_ecosystem(params).pipeline_kwargs(params)
-
-
-def ecosystem_scope_label(params: Namespace) -> str:
-    """User-facing label for the analyzed unit (target, module, …)."""
-    return resolve_analyze_ecosystem(params).scope_label(params)
-
-
-def ecosystem_first_party_strategy(params: Namespace) -> FirstPartyStrategy:
-    return resolve_analyze_ecosystem(params).first_party

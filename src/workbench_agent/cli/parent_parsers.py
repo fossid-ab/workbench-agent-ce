@@ -181,8 +181,16 @@ def create_archive_operations_parser():
         "Archive Extraction Operations"
     )
     archive_operations_args.add_argument(
+        "--disable-recursive-extraction",
+        dest="recursively_extract_archives",
+        help="Do not extract archives inside the uploaded source (Default: they are extracted).",
+        action="store_false",
+        default=True,
+    )
+    # Earlier name of the same setting. --no-recursively-extract-archives still works.
+    archive_operations_args.add_argument(
         "--recursively-extract-archives",
-        help="Recursively extract nested archives (Default: True).",
+        help=argparse.SUPPRESS,
         action=argparse.BooleanOptionalAction,
         default=True,
     )
@@ -236,20 +244,34 @@ def create_scan_operations_parser():
     return scan_operations_parent
 
 
-def create_projectscan_parser(*, default_use_projectscan: bool = False):
-    """Create parent parser for Workbench projectscan mode options."""
-    projectscan_parent = argparse.ArgumentParser(add_help=False)
-    projectscan_args = projectscan_parent.add_argument_group("Projectscan")
-    projectscan_args.add_argument(
-        "--use-projectscan",
+def create_signature_scan_parser():
+    """Create parent parser for the signature scan type.
+
+    The validator turns the choice into ``use_projectscan``, which the scan
+    workflow reads.
+    """
+    scan_type_parent = argparse.ArgumentParser(add_help=False)
+    scan_type_args = scan_type_parent.add_argument_group("Signature Scan")
+    scan_type_args.add_argument(
+        "--signature-scan-type",
+        dest="signature_scan_type",
         help=(
-            "Run Workbench projectscan mode on the scan server "
-            "(setscan + grouped filescan) instead of classic file scan."
+            "How the signature scan matches source files (Default: file).\n"
+            "  file: matches every file by itself. Finds libraries copied into\n"
+            "        other code and single archives such as a jar.\n"
+            "  project: matches folders as a whole. Fewer matches to review, but\n"
+            "           a copied library can be named after the project around it."
         ),
-        action="store_true",
-        default=default_use_projectscan,
+        choices=["file", "project"],
+        default=None,
     )
-    return projectscan_parent
+    scan_type_args.add_argument(
+        "--use-projectscan",
+        help="Same as --signature-scan-type project.",
+        action="store_true",
+        default=False,
+    )
+    return scan_type_parent
 
 
 def create_monitoring_parser():
@@ -453,10 +475,10 @@ def create_analyze_shared_parser():
         "--exclude",
         dest="exclude",
         help=(
-            "Comma-separated directory or file names to skip when the "
-            "KB scan covers the project tree (Maven pipeline and --buildless). "
-            "Merged with defaults (.git, node_modules, target, …). "
-            "Bazel pipeline uses the Toolbox source list and ignores this flag."
+            "Comma-separated folder or file names to leave out of the source scan. "
+            "Added to what is left out already: .git, installed packages, and build "
+            "output next to its build file, e.g. target beside pom.xml. "
+            "No effect on a Bazel build, which lists its own source files."
         ),
         required=False,
         metavar="NAMES",
@@ -465,23 +487,44 @@ def create_analyze_shared_parser():
         "--buildless",
         dest="buildless",
         help=(
-            "Resolve dependencies from manifests with FossID Toolbox "
-            "(fossid-toolbox da, no --pipeline) instead of the build tool. "
-            "Covers every ecosystem Toolbox DA supports. The project tree "
-            "is still KB-scanned unless --dependency-analysis-only is set."
+            "Read the manifests instead of running the build tool. Works for every "
+            "ecosystem that Toolbox supports. Used automatically when the project has "
+            "no Maven, Gradle, Bazel or make build."
         ),
         action="store_true",
         default=False,
     )
     analyze_shared_args.add_argument(
+        "--no-buildless-fallback",
+        dest="buildless_fallback",
+        help=(
+            "Stop when Maven or Gradle fails. By default the manifests are read "
+            "instead, as with --buildless, and versions can be less exact."
+        ),
+        action="store_false",
+        default=True,
+    )
+    analyze_shared_args.add_argument(
+        "--install",
         "--force-pipeline-build",
         dest="force_pipeline_build",
         help=(
-            "Build the project before extracting the dependency graph "
-            "(mvn clean install). Used by Maven. Ignored for Bazel."
+            "Let the build tool build the project before its dependencies are "
+            "read (Maven, Gradle, make). Bazel does not need it."
         ),
         action="store_true",
         default=False,
+    )
+    analyze_shared_args.add_argument(
+        "--import-search",
+        dest="import_search",
+        help=(
+            "Read the imports in Python and Go source files and list the libraries that "
+            "neither the dependency list nor the signature scan accounts for "
+            "(Default: on, except with --dependency-analysis-only)."
+        ),
+        action=argparse.BooleanOptionalAction,
+        default=None,
     )
     return analyze_shared_parent
 
@@ -501,7 +544,7 @@ def create_common_parent_parsers():
         "scan_control": create_scan_control_parser(),
         "archive_operations": create_archive_operations_parser(),
         "scan_operations": create_scan_operations_parser(),
-        "projectscan": create_projectscan_parser(),
+        "signature_scan": create_signature_scan_parser(),
         "monitoring": create_monitoring_parser(),
         "result_options": create_result_options_parser(),
         "project_scan_target": create_project_scan_target_parser(),
