@@ -40,6 +40,7 @@ MAVEN = register_ecosystem(
         name="maven",
         label="Maven",
         manifests=("pom.xml",),
+        reads_manifests=("pom.xml",),
         first_party=FirstPartyStrategy.PATH,
         required_flags=(),
         pipeline_attrs=("maven_path", "force_pipeline_build"),

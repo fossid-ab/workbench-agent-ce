@@ -46,16 +46,14 @@ from workbench_agent.utilities.analyze.import_search import (
 )
 from workbench_agent.utilities.analyze.project_da_settings import (
     ProjectDaSettings,
-    enabled_java_scopes,
     find_orphan_node_modules,
     prepare_project_da_settings,
     read_node_modules,
 )
-from workbench_agent.utilities.analyze.registry import other_builds
+from workbench_agent.utilities.analyze.registry import ECOSYSTEMS, other_builds
 from workbench_agent.utilities.analyze.report import (
     BUILD_FAILED,
     DependencyReport,
-    drop_unshipped_gradle_packages,
     failure_cause,
     load_dependency_report,
     with_failed_build,
@@ -73,7 +71,6 @@ from workbench_agent.utilities.toolbox_wrapper import (
     RESOLVER_TOOLBOX_VERSION,
     DaPipelineResult,
     ToolboxWrapper,
-    find_da_settings_file,
     make_hash_paths_relative,
     resolve_fossid_toolbox_path,
     toolbox_at_least,
@@ -348,27 +345,6 @@ def _run_dependency_analysis(
     )
 
 
-def _drop_unshipped(
-    params: argparse.Namespace,
-    eco: Optional[AnalyzeEcosystem],
-    report_path: str,
-    project_settings_path: Optional[str],
-) -> int:
-    """Apply FDA's own test and build settings to a Gradle report, which Toolbox does not do."""
-    if eco is None or "gradle" not in (eco.name, *(o.name for o in other_builds(params))):
-        return 0
-    scopes = enabled_java_scopes(
-        getattr(params, "fossid_conf_path", None),
-        project_settings_path,
-        find_da_settings_file(params.path),
-    )
-    return drop_unshipped_gradle_packages(
-        report_path,
-        keep_tests="test" in scopes,
-        keep_processors="build" in scopes,
-    )
-
-
 def _falls_back(params: argparse.Namespace, eco: Optional[AnalyzeEcosystem]) -> bool:
     """Whether the manifests may stand in for a failed build of ``eco``."""
     return (
@@ -391,7 +367,10 @@ def _check_dependency_report(
         builds = (eco, *other_builds(params))
         failed = next((build for build in builds if issue.message.startswith(build.label)), eco)
         hint = f" {failed.failure_hint}" if failed.failure_hint else ""
-        problem = f"{failed.label} could not resolve the project: {failure_cause(issue)}{hint}"
+        cause = failure_cause(issue)
+        if not cause.endswith((".", "!", "?")):
+            cause += "."
+        problem = f"{failed.label} could not resolve the project: {cause}{hint}"
         if not _falls_back(params, failed):
             option = (
                 " To read the manifests instead, leave out --no-buildless-fallback."
@@ -511,7 +490,12 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     # -e asks for one build only. Otherwise the whole project is analyzed.
     unchecked_manifests: List[str] = []
     if eco is not None and detected and not (resolver_mode and eco.resolver_mode):
-        unchecked_manifests = find_other_manifests(path, eco, getattr(params, "exclude", None))
+        unchecked_manifests = find_other_manifests(
+            path,
+            # The builds that do not run are listed on their own.
+            [eco, *(ECOSYSTEMS[name] for name in getattr(params, "_other_build_tools", []))],
+            getattr(params, "exclude", None),
+        )
 
     pipeline_result = None
     staging_dir = None
@@ -556,23 +540,20 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                 timeout=int(getattr(params, "da_timeout", 3600)),
             )
             unchecked_manifests = []
-        left_out = _drop_unshipped(params, eco, pipeline_result.report_path, project_settings_path)
         report = load_dependency_report(pipeline_result.report_path)
         if build_error and eco:
             report = with_failed_build(report, eco.label, str(build_error))
         _check_dependency_report(params, report, eco)
-        build_failed = bool(report.issues_of(BUILD_FAILED))
+        ran = [eco] if eco else []
+        if resolver_mode and eco and eco.resolver_mode:
+            ran += other_builds(params)
+        failures = [issue.message for issue in report.issues_of(BUILD_FAILED)]
+        # The Knowledge Base read the manifests of the others.
+        ran = [build for build in ran if not any(m.startswith(build.label) for m in failures)]
         print_dependency_result(report, eco)
-        if left_out:
-            print(
-                f"Left out {left_out} {'package' if left_out == 1 else 'packages'} used only by "
-                "tests or annotation processors, as the dependency scope settings say."
-            )
         # A sidecar run scans the sources of one target, not the project tree.
         unread_manifests = (
-            find_unread_manifests(
-                path, None if build_failed else eco, getattr(params, "exclude", None)
-            )
+            find_unread_manifests(path, ran, getattr(params, "exclude", None))
             if first_party_strategy is FirstPartyStrategy.PATH
             else {}
         )

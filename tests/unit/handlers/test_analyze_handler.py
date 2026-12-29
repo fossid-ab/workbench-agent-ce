@@ -666,7 +666,9 @@ class TestWholeProject:
         )
         with (
             patch("workbench_agent.utilities.analyze.ecosystems.make.sys.platform", "linux"),
-            pytest.raises(ProcessError, match="exit 2 Nothing was imported") as error,
+            pytest.raises(
+                ProcessError, match=r"exit 2\. Check that .*--make-log\. Nothing was imported"
+            ) as error,
         ):
             run(ecosystem="make")
         assert "fallback" not in str(error.value)
@@ -770,8 +772,7 @@ class TestWholeProject:
         run()
         assert "The bazel build was not analyzed" in capsys.readouterr().out
 
-    @patch("workbench_agent.handlers.analyze.drop_unshipped_gradle_packages", return_value=0)
-    def test_two_builds_run_together(self, _drop, run):
+    def test_two_builds_run_together(self, run):
         (run.path / "build.gradle").write_text("")
         kwargs = run(gradle_path="/opt/gradle").run_da_resolver.call_args.kwargs
         # The option chooses the first one.
@@ -781,8 +782,7 @@ class TestWholeProject:
 
     @pytest.mark.parametrize("failed", ["Maven", "Gradle"])
     @pytest.mark.parametrize("fallback", [True, False])
-    @patch("workbench_agent.handlers.analyze.drop_unshipped_gradle_packages", return_value=0)
-    def test_a_failure_of_either_build(self, _drop, run, dependency_report, fallback, failed):
+    def test_a_failure_of_either_build(self, run, dependency_report, fallback, failed):
         (run.path / "build.gradle").write_text("")
         issue = ReportIssue("manager_resolution_failed", "WARNING", f"{failed} could not resolve")
         dependency_report.return_value = DependencyReport(
@@ -794,25 +794,28 @@ class TestWholeProject:
             with pytest.raises(ProcessError, match=f"^{failed} could not.*Nothing was imported"):
                 run(buildless_fallback=False)
 
-    def test_gradle_test_packages_are_left_out(self, run, capsys):
-        (run.path / "pom.xml").unlink()
+    @pytest.mark.parametrize(
+        "failed, manifest, is_gap",
+        [
+            ("Gradle", "pom.xml", False),
+            ("Gradle", "build.gradle", True),
+            ("Maven", "pom.xml", True),
+            ("Maven", "build.gradle", False),
+        ],
+    )
+    def test_only_the_failed_build_leaves_manifests_unread(
+        self, run, dependency_report, capsys, failed, manifest, is_gap
+    ):
+        """Toolbox skips ``vendor``, but a build that ran read its own modules there."""
         (run.path / "build.gradle").write_text("")
-        target = "workbench_agent.handlers.analyze.drop_unshipped_gradle_packages"
-        with patch(target, return_value=2) as drop:
-            run(gradle_path="gradle")
-        assert drop.call_args.kwargs == {"keep_tests": False, "keep_processors": False}
-        assert "Left out 2 packages used only by tests" in capsys.readouterr().out
-
-    def test_gradle_follows_the_local_settings_file(self, run):
-        (run.path / "pom.xml").unlink()
-        (run.path / "build.gradle").write_text("")
-        (run.path / "fossid-settings.toml").write_text(
-            "[dependency-analysis]\nda_ds_test_dependencies = 1\n"
+        (run.path / "vendor" / "lib").mkdir(parents=True)
+        (run.path / "vendor" / "lib" / manifest).write_text("")
+        issue = ReportIssue("manager_resolution_failed", "WARNING", f"{failed} could not resolve")
+        dependency_report.return_value = DependencyReport(
+            packages=("pkg:maven/a/b@1",), issues=(issue,)
         )
-        target = "workbench_agent.handlers.analyze.drop_unshipped_gradle_packages"
-        with patch(target, return_value=0) as drop:
-            run(gradle_path="gradle")
-        assert drop.call_args.kwargs["keep_tests"] is True
+        run()
+        assert ("vendor: 1 manifest not analyzed" in capsys.readouterr().out) is is_gap
 
     def test_make_needs_a_later_toolbox(self, run):
         (run.path / "pom.xml").unlink()

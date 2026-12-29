@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 from workbench_agent.exceptions import WorkbenchAgentError
 
@@ -143,89 +142,3 @@ def _issues(result: Dict[str, Any]) -> Optional[Tuple[ReportIssue, ...]]:
         )
         for issue in raw
     )
-
-
-# --- Gradle configurations that do not ship ---
-
-
-def drop_unshipped_gradle_packages(path: str, *, keep_tests: bool, keep_processors: bool) -> int:
-    """
-    Remove packages that only test or annotation processor configurations use.
-
-    Toolbox leaves such scopes out for every build tool except Gradle, whose
-    configurations it reports by name. Rewrites the report and returns the number of
-    packages removed.
-    """
-    try:
-        with open(path, encoding="utf-8") as stream:
-            document = json.load(stream)
-        result = document["analyzer"]["result"]
-        graph = (result.get("dependency_graphs") or {}).get("Gradle")
-        if not graph:
-            return 0
-        scopes = {
-            name: roots
-            for name, roots in (graph.get("scopes") or {}).items()
-            if not _is_unshipped(name.rsplit(":", 1)[-1], keep_tests, keep_processors)
-        }
-        if len(scopes) == len(graph.get("scopes") or {}):
-            return 0
-        before = set(graph["packages"])
-        _keep_scopes(graph, scopes)
-        used = {name for g in result["dependency_graphs"].values() for name in g["packages"]}
-        packages = result["packages"]
-        result["packages"] = [
-            entry
-            for entry in packages
-            if entry["package"]["id"] in used or entry["package"]["id"] not in before
-        ]
-        with open(path, "w", encoding="utf-8") as stream:
-            json.dump(document, stream)
-    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
-        raise WorkbenchAgentError(
-            f"Could not read the Toolbox dependency analysis report {path}: {e}"
-        ) from e
-    return len(packages) - len(result["packages"])
-
-
-def _is_unshipped(configuration: str, keep_tests: bool, keep_processors: bool) -> bool:
-    """Compare whole camelCase words: ``latestApi`` is not a test configuration."""
-    words = [word.lower() for word in re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+", configuration)]
-    pairs = set(zip(words, words[1:]))
-    if {"ksp", "kapt"} & set(words) or ("annotation", "processor") in pairs:
-        return not keep_processors
-    return bool({"test", "tests"} & set(words)) and not keep_tests
-
-
-def _keep_scopes(graph: Dict[str, Any], scopes: Dict[str, Any]) -> None:
-    """Reduce a graph to what ``scopes`` reach. Toolbox leaves out indexes that are 0."""
-    children: Dict[int, List[int]] = {}
-    for edge in graph.get("edges") or []:
-        children.setdefault(edge.get("from", 0), []).append(edge.get("to", 0))
-    pending = [root.get("root", 0) for roots in scopes.values() for root in roots]
-    reached: Set[int] = set()
-    while pending:
-        node = pending.pop()
-        if node not in reached:
-            reached.add(node)
-            pending.extend(children.get(node, []))
-    nodes = {old: new for new, old in enumerate(sorted(reached))}
-    used = sorted({graph["nodes"][old].get("pkg", 0) for old in nodes})
-    packages = {old: new for new, old in enumerate(used)}
-
-    for old in nodes:
-        node = graph["nodes"][old]
-        package = packages[node.pop("pkg", 0)]
-        if package:
-            node["pkg"] = package
-    graph["nodes"] = [graph["nodes"][old] for old in nodes]
-    graph["packages"] = [graph["packages"][old] for old in used]
-    graph["edges"] = [
-        {**edge, "from": nodes[edge.get("from", 0)], "to": nodes[edge.get("to", 0)]}
-        for edge in graph.get("edges") or []
-        if edge.get("from", 0) in nodes
-    ]
-    graph["scopes"] = {
-        name: [{**root, "root": nodes[root.get("root", 0)]} for root in roots]
-        for name, roots in scopes.items()
-    }

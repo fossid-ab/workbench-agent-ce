@@ -64,6 +64,7 @@ GRADLE = register_ecosystem(
             "settings.gradle",
             "settings.gradle.kts",
         ),
+        reads_manifests=("build.gradle", "build.gradle.kts", "gradle.lockfile"),
         first_party=FirstPartyStrategy.PATH,
         pipeline_attrs=("gradle_path", "gradle_project", "force_pipeline_build"),
         build_flags=(

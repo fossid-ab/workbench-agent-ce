@@ -41,17 +41,9 @@ The source scan SHALL skip `.gradle`, `build` and `gradle/wrapper` next to a Gra
 - **WHEN** the project has `gradle/wrapper/gradle-wrapper.jar` and `gradle/libs/foo.jar`
 - **THEN** the wrapper is skipped and `foo.jar` is scanned
 
-### Requirement: Gradle configurations that do not ship
-Toolbox reports every configuration of a Gradle build. `analyze` SHALL remove packages that only test or annotation processor configurations use, before the import. A configuration is one of these when a camelCase word of its name is `test`, `tests`, `ksp` or `kapt`, or its name has the words `annotation processor`. Each group MUST be kept when the FDA settings turn on test or build dependencies for Java or for all languages.
+### Requirement: Gradle configurations
+`analyze` SHALL import every configuration of a Gradle build that Toolbox reports, also those for tests and annotation processors. It MUST show them by name in the dependency result.
 
 #### Scenario: Test library
-- **WHEN** only `testImplementation` has `junit`
-- **THEN** `junit` and the packages only it needs are not imported
-
-#### Scenario: Shared library
-- **WHEN** `testRuntimeClasspath` and `runtimeClasspath` both have `gson`
-- **THEN** `gson` is imported
-
-#### Scenario: Similar name
-- **WHEN** a configuration is named `latestImplementation`
-- **THEN** its packages are imported
+- **WHEN** Gradle resolves the project and only `testImplementation` has `junit`
+- **THEN** `junit` is imported, and `testRuntimeClasspath` is among the scopes shown

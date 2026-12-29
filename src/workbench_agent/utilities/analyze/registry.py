@@ -36,6 +36,8 @@ class AnalyzeEcosystem:
     name: str
     #: Project-root filenames that identify this ecosystem. Used when ``-e`` is omitted.
     manifests: Tuple[str, ...] = ()
+    #: Manifests that the build tool reads itself, in any folder of its build.
+    reads_manifests: Tuple[str, ...] = ()
     first_party: FirstPartyStrategy = FirstPartyStrategy.SIDECAR
     # (namespace attr, CLI flag, optional example value)
     required_flags: Tuple[Tuple[str, str, Optional[str]], ...] = ()

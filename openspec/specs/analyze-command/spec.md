@@ -60,14 +60,14 @@ When a scan root exists, `--blind-scan` SHALL hash that staging directory and up
 - **THEN** validation raises `ValidationError` that names both options
 
 ### Requirement: Dependency scopes
-Which scopes are reported, such as development, test and build dependencies, SHALL be decided by FDA's settings only: `fossid.conf`, the project's Dependency Analysis settings in Workbench, and `fossid-settings.toml` in the project, where later ones win. `analyze` MUST NOT have its own option for it. When `analyze` itself removes packages from a report to apply these settings, it MUST print how many.
+Which scopes are reported, such as development, test and build dependencies, SHALL be decided by FDA's settings only: `fossid.conf`, the project's Dependency Analysis settings in Workbench, and `fossid-settings.toml` in the project, where later ones win. `analyze` MUST NOT have its own option for it, and MUST import the scopes that Toolbox reports.
 
 #### Scenario: Default
-- **WHEN** no setting turns on test dependencies
+- **WHEN** Maven resolves the project and no setting turns on test dependencies
 - **THEN** packages used only by tests are not in the imported report
 
 #### Scenario: Project setting in Workbench
-- **WHEN** the project turns on test dependencies for Java
+- **WHEN** Maven resolves the project, and it turns on test dependencies for Java in Workbench
 - **THEN** the packages that only Java tests use are in the imported report
 
 ### Requirement: Dependency result
@@ -124,6 +124,10 @@ These SHALL be gaps: manifests and installed packages that `analyze-languages` a
 #### Scenario: Second build fails
 - **WHEN** Maven succeeds and the Gradle build next to it fails
 - **THEN** the run continues, and a gap says that the Gradle manifests were read instead and why
+
+#### Scenario: Manifests of the build that succeeded
+- **WHEN** Maven succeeds, Gradle fails, and `vendor/lib` has a `pom.xml`
+- **THEN** the `pom.xml` is not a gap, because Maven reads its own modules
 
 #### Scenario: Unknown error
 - **WHEN** the report has an error of a kind that CE does not know

@@ -130,6 +130,10 @@ MAKE = register_ecosystem(
         add_arguments=_add_make_arguments,
         config_display_keys=("make_path", "make_target", "make_log", "force_pipeline_build"),
         check_report=_check_make_report,
+        failure_hint=(
+            "Check that the project builds with make on this host, or pass the log of a full "
+            "build with --make-log."
+        ),
         gap_kinds=("make_library_unresolved", "make_library_unowned"),
     )
 )

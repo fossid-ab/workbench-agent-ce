@@ -11,7 +11,7 @@ from pathlib import PurePath
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from workbench_agent.utilities.analyze.first_party import path_exclusion_names
-from workbench_agent.utilities.analyze.languages import JAVA, LANGUAGES, all_folder_rules
+from workbench_agent.utilities.analyze.languages import LANGUAGES, all_folder_rules
 from workbench_agent.utilities.analyze.registry import AnalyzeEcosystem
 from workbench_agent.utilities.analyze.report import (
     BUILD_FAILED,
@@ -46,17 +46,17 @@ class Gap:
 
 def find_unread_manifests(
     project_path: str,
-    ecosystem: Optional[AnalyzeEcosystem],
+    builds: Sequence[AnalyzeEcosystem],
     user_excludes: Optional[object] = None,
 ) -> Dict[str, int]:
     """
     Count manifests in scanned folders that Toolbox does not look into.
 
-    Maven and Gradle read the manifests of their own modules themselves, so
-    those are not counted when one of them ran.
+    ``builds`` are the build tools that ran and did not fail. They read the
+    manifests of their own modules themselves, so those are not counted.
     """
     found: Counter[str] = Counter()
-    for path in _manifests(project_path, ecosystem, user_excludes):
+    for path in _manifests(project_path, builds, user_excludes):
         for depth, part in enumerate(path.parts[:-1], start=1):
             if part in _UNREAD_FOLDERS:
                 found[str(PurePath(*path.parts[:depth]))] += 1
@@ -66,17 +66,17 @@ def find_unread_manifests(
 
 def find_other_manifests(
     project_path: str,
-    ecosystem: AnalyzeEcosystem,
+    builds: Sequence[AnalyzeEcosystem],
     user_excludes: Optional[object] = None,
 ) -> List[str]:
-    """List manifests in the source tree that do not belong to the build of ``ecosystem``."""
-    return sorted(str(path) for path in _manifests(project_path, ecosystem, user_excludes))
+    """List manifests in the source tree that none of ``builds`` reads."""
+    return sorted(str(path) for path in _manifests(project_path, builds, user_excludes))
 
 
 def _manifests(
-    project_path: str, ecosystem: Optional[AnalyzeEcosystem], user_excludes: Optional[object]
+    project_path: str, builds: Sequence[AnalyzeEcosystem], user_excludes: Optional[object]
 ) -> Iterator[PurePath]:
-    covered = JAVA.manifests if ecosystem and ecosystem.name in ("maven", "gradle") else ()
+    covered = {name for build in builds for name in build.reads_manifests}
     names = [name for language in LANGUAGES for name in language.manifests if name not in covered]
     tree = walk_source_tree(project_path, path_exclusion_names(user_excludes), all_folder_rules())
     for relative_file, included in tree:

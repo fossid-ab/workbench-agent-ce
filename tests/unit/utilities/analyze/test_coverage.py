@@ -18,7 +18,6 @@ from workbench_agent.utilities.analyze.ecosystem import BAZEL, MAKE, MAVEN
 from workbench_agent.utilities.analyze.report import (
     DependencyReport,
     ReportIssue,
-    drop_unshipped_gradle_packages,
     load_dependency_report,
 )
 from workbench_agent.utilities.upload_data_prep import SkippedFolder
@@ -122,7 +121,7 @@ def test_other_manifests_beside_bazel(tmp_path):
     for name in ("MODULE.bazel", "web/package.json", "web/node_modules/a/package.json"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text("")
-    found = find_other_manifests(str(tmp_path), BAZEL)
+    found = find_other_manifests(str(tmp_path), [BAZEL])
     assert [Path(name).as_posix() for name in found] == ["web/package.json"]
     (gap,) = find_gaps(_report(), BAZEL, unchecked_manifests=found)
     assert "--buildless" in gap.title and "Toolbox" not in gap.title
@@ -139,15 +138,15 @@ class TestUnreadManifests:
 
     def test_folder_that_toolbox_does_not_read(self, tmp_path):
         self._project(tmp_path)
-        assert find_unread_manifests(str(tmp_path), None) == {"vendor": 3}
+        assert find_unread_manifests(str(tmp_path), []) == {"vendor": 3}
 
     def test_maven_reads_its_own_modules(self, tmp_path):
         self._project(tmp_path)
-        assert find_unread_manifests(str(tmp_path), MAVEN) == {"vendor": 2}
+        assert find_unread_manifests(str(tmp_path), [MAVEN]) == {"vendor": 2}
 
     def test_folder_the_user_excluded(self, tmp_path):
         self._project(tmp_path)
-        assert find_unread_manifests(str(tmp_path), None, "vendor") == {}
+        assert find_unread_manifests(str(tmp_path), [], "vendor") == {}
 
 
 def test_node_modules_without_a_manifest(tmp_path):
@@ -181,81 +180,6 @@ class TestPrintCoverage:
         assert "-e maven covers one build" in out
         assert f"{tmp_path}" not in out
         assert out.endswith("No known gaps.\n")
-
-
-class TestUnshippedGradlePackages:
-    @pytest.fixture
-    def report(self, tmp_path):
-        """app uses lib, which uses util. Tests use junit, which uses util and hamcrest."""
-        names = ["junit", "lib", "util", "hamcrest", "lombok"]
-        scopes = {
-            "testRuntimeClasspath": [0, 1],
-            "runtimeClasspath": [1],
-            "annotationProcessor": [4],
-        }
-        result = {
-            "packages": [
-                {"package": {"id": f"Maven:g:{n}:1", "purl": f"pkg:maven/g/{n}@1"}}
-                for n in [*names, "elsewhere"]
-            ],
-            "dependency_graphs": {
-                "Gradle": {
-                    "packages": [f"Maven:g:{n}:1" for n in names],
-                    "scopes": {
-                        f"::build.gradle:N/A:{scope}": [{"root": r} for r in roots]
-                        for scope, roots in scopes.items()
-                    },
-                    # Toolbox leaves out indexes that are 0.
-                    "nodes": [{}, {"pkg": 1}, {"pkg": 2}, {"pkg": 3}, {"pkg": 4}],
-                    "edges": [{"to": 2}, {"to": 3}, {"from": 1, "to": 2}],
-                }
-            },
-        }
-        path = tmp_path / "analyzer-result.json"
-        path.write_text(json.dumps({"analyzer": {"result": result}}))
-        return path
-
-    def _drop(self, path, **options):
-        options = {"keep_tests": False, "keep_processors": False, **options}
-        removed = drop_unshipped_gradle_packages(str(path), **options)
-        result = json.loads(path.read_text())["analyzer"]["result"]
-        names = [entry["package"]["id"].split(":")[2] for entry in result["packages"]]
-        return removed, names, result["dependency_graphs"]["Gradle"]
-
-    def test_only_what_ships_is_kept(self, report):
-        removed, names, graph = self._drop(report)
-        assert (removed, names) == (3, ["lib", "util", "elsewhere"])
-        assert graph == {
-            "packages": ["Maven:g:lib:1", "Maven:g:util:1"],
-            "scopes": {"::build.gradle:N/A:runtimeClasspath": [{"root": 0}]},
-            "nodes": [{}, {"pkg": 1}],
-            "edges": [{"from": 0, "to": 1}],
-        }
-
-    def test_settings_keep_a_group(self, report):
-        removed, names, graph = self._drop(report, keep_tests=True)
-        assert (removed, "junit" in names, "lombok" in names) == (1, True, False)
-        assert len(graph["edges"]) == 3
-
-    def test_all_kept_leaves_the_file_alone(self, report):
-        before = report.read_bytes()
-        assert self._drop(report, keep_tests=True, keep_processors=True)[0] == 0
-        assert report.read_bytes() == before
-
-    @pytest.mark.parametrize(
-        "scope, dropped",
-        [
-            ("integrationTestImplementation", True),
-            ("debugUnitTestRuntimeClasspath", True),
-            ("testFixturesApi", True),
-            ("kspAndroid", True),
-            ("latestImplementation", False),
-            ("contestApi", False),
-        ],
-    )
-    def test_names_are_compared_by_word(self, report, scope, dropped):
-        report.write_text(report.read_text().replace("annotationProcessor", scope))
-        assert ("lombok" not in self._drop(report)[1]) is dropped
 
 
 def test_a_failed_build_is_a_gap():
