@@ -24,7 +24,7 @@ For an existing scan, `scan` SHALL remove all uploaded content before upload unl
 - **THEN** the command warns and continues with the upload
 
 ### Requirement: Archive extraction gate
-After upload, `scan` SHALL request archive extraction with `--recursively-extract-archives` and `--jar-file-extraction`. When extraction is triggered, it MUST wait with `scan_number_of_tries` and a 5-second interval. Status `FAILED` or `CANCELLED` MUST raise `ProcessError` and MUST NOT start the scan workflow. When extraction is not triggered, the command MUST continue.
+After upload, `scan` SHALL request archive extraction, following `--disable-recursive-extraction` and `--jar-file-extraction`. When extraction is triggered, it MUST wait with `scan_number_of_tries` and a 5-second interval. Status `FAILED` or `CANCELLED` MUST raise `ProcessError` and MUST NOT start the scan workflow. When extraction is not triggered, the command MUST continue.
 
 #### Scenario: Extraction fails
 - **WHEN** the extraction status is `FAILED`
@@ -40,3 +40,10 @@ After upload, `scan` SHALL request archive extraction with `--recursively-extrac
 #### Scenario: Workflow returns success
 - **WHEN** the scan workflow finishes and returns true
 - **THEN** `handle_scan` returns true
+
+### Requirement: Nested archives
+Archives inside the upload SHALL be extracted by default. `--disable-recursive-extraction` SHALL leave them closed, and `--no-recursively-extract-archives` MUST be accepted as another name for it.
+
+#### Scenario: Nested archives are left closed
+- **WHEN** `scan --disable-recursive-extraction` is run
+- **THEN** Workbench is asked not to extract archives inside the upload
