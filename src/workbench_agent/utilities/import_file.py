@@ -78,7 +78,7 @@ def import_file(
         ProcessError: Workbench could not import the file, or did not finish in time.
         WorkbenchAgentError: A request failed.
     """
-    print(f"\nUploading {kind.name} file...")
+    print(f"Uploading {kind.name} file...")
     with _explained(f"Failed to upload {kind.name} file"):
         kind.upload(client, scan_code, path)
 

@@ -7,6 +7,7 @@ Used for blind-scan hashing (``fossid-toolbox hash``) and for the
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import json
 import logging
@@ -269,6 +270,17 @@ def resolve_fossid_toolbox_path(configured: Optional[str]) -> str:
             "pass --fossid-toolbox-path with the path to the executable."
         )
     return resolved
+
+
+def find_toolbox(params: argparse.Namespace) -> Tuple[ToolboxWrapper, str]:
+    """The Toolbox to use and its version, when it is recent enough."""
+    toolbox = ToolboxWrapper(
+        toolbox_path=resolve_fossid_toolbox_path(getattr(params, "fossid_toolbox_path", None)),
+        timeout=str(getattr(params, "fossid_toolbox_timeout", 300)),
+    )
+    version = toolbox.get_version()
+    toolbox.validate_toolbox_version(version)
+    return toolbox, version
 
 
 def make_hash_paths_relative(file_path: str, root: str) -> None:

@@ -74,7 +74,7 @@ class TestBlindScanIntegration:
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):
@@ -123,13 +123,13 @@ class TestBlindScanIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):
@@ -177,13 +177,13 @@ class TestBlindScanIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):
@@ -231,13 +231,13 @@ class TestBlindScanIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):
@@ -285,13 +285,13 @@ class TestBlindScanIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):
@@ -406,7 +406,7 @@ class TestBlindScanIntegration:
         mock_toolbox_cls = MagicMock()
 
         with patch(
-            "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+            "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
             mock_toolbox_cls,
         ):
             args = [
@@ -518,13 +518,13 @@ class TestBlindScanIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):
@@ -571,13 +571,13 @@ class TestBlindScanIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
         ):

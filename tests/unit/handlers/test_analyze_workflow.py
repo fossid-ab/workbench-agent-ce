@@ -80,8 +80,11 @@ def run(tmp_path, monkeypatch):
         names = ["--project-name", "P", "--scan-name", "S", "--path", str(project)]
         params = parse_cmdline_args(["analyze", *connection, *names, *options])
         with (
-            patch(f"{HANDLER}.resolve_fossid_toolbox_path", return_value="/toolbox"),
-            patch(f"{HANDLER}.ToolboxWrapper") as wrapper_cls,
+            patch(
+                "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
+                return_value="/toolbox",
+            ),
+            patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper") as wrapper_cls,
             patch(f"{STEPS}.dependencies.prepare_project_da_settings", return_value=None),
             patch(
                 "workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan",
@@ -192,15 +195,6 @@ def test_a_failed_extraction_stops_before_the_import(run, status):
         run.run()
     run.workflow.assert_not_called()
     run.client.scan_content.upload_da_results.assert_not_called()
-
-
-def test_extraction_time_is_in_the_summary(run):
-    run.client.scan_content.extract_archives.return_value = True
-    run.client.status_check.check_extract_archives_status.return_value = SimpleNamespace(
-        status="FINISHED", duration=7.0, error_message=None
-    )
-    run.run()
-    assert run.summary.call_args.args[3]["extraction_duration"] == 7.0
 
 
 @pytest.mark.parametrize("options", [["--blind-scan"], []])

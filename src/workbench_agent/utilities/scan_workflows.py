@@ -158,7 +158,7 @@ def execute_scan_workflow(
     client: "WorkbenchClient",
     params: argparse.Namespace,
     scan_code: str,
-    durations: Dict[str, float],
+    durations: Optional[Dict[str, float]] = None,
     *,
     target_project_code: Optional[str] = None,
     emit_summary: bool = True,
@@ -178,6 +178,7 @@ def execute_scan_workflow(
     Returns False when the KB scan, or a dependency analysis run on its own,
     did not finish: its results are incomplete.
     """
+    durations = {} if durations is None else durations
     scan_operations = _determine_scans_to_run(params)
     da_completed = False
     succeeded = True
