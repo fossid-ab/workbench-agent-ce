@@ -5,6 +5,7 @@ import os
 import shutil
 import stat
 import tomllib
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -202,7 +203,7 @@ class TestNodeModules:
         settings = prepare_project_da_settings(
             _client(fda={"has_saved_config": True, "delta": _delta()}), _params()
         )
-        before = tomllib.loads(open(settings.path, encoding="utf-8").read())
+        before = tomllib.loads(Path(settings.path).read_text(encoding="utf-8"))
         after = self._read(settings)
         assert after["setting"].pop() == {"key": self.KEY, "value": "1"}
         assert after == before

@@ -1,6 +1,7 @@
 """``analyze`` from the Toolbox report to the import. Only Toolbox and Workbench are mocked."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -204,7 +205,7 @@ def test_an_existing_scan_is_cleared_first(run, options, caplog):
 def test_blind_scan_uploads_hashes_only(run):
     uploaded = []
     run.client.scan_content.upload_scan_target.side_effect = lambda _scan, path: uploaded.append(
-        (path, open(path, encoding="utf-8").read())
+        (path, Path(path).read_text(encoding="utf-8"))
     )
     assert run.run("--blind-scan") is True
     ((path, content),) = uploaded
