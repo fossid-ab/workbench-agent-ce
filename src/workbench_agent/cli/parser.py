@@ -197,22 +197,20 @@ Examples:
             "Requires FossID Toolbox 1.7.11 or later. Make projects, and "
             "projects that mix a build tool with other package managers, need "
             "1.8.14 or later.\n\n"
-            "Pass -e to force a build tool. When -e is omitted, analyze "
-            "detects the tool from the project directory when exactly one "
-            "is present: pom.xml for Maven, build.gradle or settings.gradle for "
-            "Gradle, MODULE.bazel or WORKSPACE for Bazel, and a Makefile with "
-            "C or C++ sources for make. Manifests of other languages in the "
-            "project are analyzed too; with -e, only that build is.\n\n"
-            "Managed packages come from the Toolbox graph. First-party "
-            "sources are KB-scanned into the same Project/Scan:\n"
-            "  - Bazel: Toolbox lists sources for --bazel-target "
-            "(--emit-source-files)\n"
-            "  - Maven, Gradle, make: the tree under --path is KB-scanned, "
-            "without build output and installed packages "
-            "(use --path to scope monorepos; --exclude for noise)\n\n"
-            "By default those sources are uploaded (regular scan). Pass "
-            "--blind-scan to hash with FossID Toolbox instead.\n\n"
-            "Supported ecosystems: " + ", ".join(supported_ecosystems()) + "."
+            "Without -e, analyze finds the build tool from the files in the "
+            "project directory: pom.xml for Maven, build.gradle or "
+            "settings.gradle for Gradle, MODULE.bazel or WORKSPACE for Bazel, "
+            "and a Makefile with C or C++ sources for make. Maven and Gradle "
+            "run together when both are found. Manifests of other package "
+            "managers are analyzed too. Without a build tool, only the "
+            "manifests are read. With -e, only that build is analyzed.\n\n"
+            "The source code is scanned into the same Workbench scan:\n"
+            "  - Bazel: the source files of --bazel-target\n"
+            "  - All others: the files under --path, without build output "
+            "and installed packages (--exclude leaves out more)\n\n"
+            "The source code is uploaded. Pass --blind-scan to send only hashes, "
+            "made with FossID Toolbox.\n\n"
+            "Build tools: " + ", ".join(supported_ecosystems()) + "."
         ),
         formatter_class=RawTextHelpFormatter,
         parents=[
@@ -235,7 +233,7 @@ Examples:
       --path . \\
       --project "MyApp" --scan "main@HEAD"
 
-  # Bazel — target-scoped sources + dependency graph
+  # Bazel: the dependencies and source files of one target
   workbench-agent analyze \\
       -e bazel --bazel-target //myapp:app \\
       --project "MyApp" --scan "myapp@1.0.0"
@@ -245,9 +243,9 @@ Examples:
       --path ./services/payments \\
       --project "Payments" --scan "payments@1.0.0"
 
-  # Maven from repo root with extra KB excludes
+  # Maven build only, with folders left out of the source scan
   workbench-agent analyze \\
-      -e maven --exclude node_modules,.git \\
+      -e maven --exclude docs,examples \\
       --project "MyApp" --scan "main@HEAD"
 
   # Gradle, two subprojects, building first
@@ -261,13 +259,13 @@ Examples:
       --make-log build.log \\
       --project "MyApp" --scan "main@HEAD"
 
-  # Blind-scan first-party sources (hashes only)
+  # Send hashes instead of source code
   workbench-agent analyze \\
       -e bazel --bazel-target //myapp:app \\
       --project "MyApp" --scan "myapp@1.0.0" \\
       --blind-scan
 
-  # Dependency graph only (no first-party KB scan)
+  # Dependencies only, without a source scan
   workbench-agent analyze \\
       -e maven --dependency-analysis-only \\
       --project "MyApp" --scan "myapp@1.0.0"
@@ -292,10 +290,9 @@ Examples:
         dest="ecosystem",
         help=(
             f"Build tool to use ({', '.join(supported_ecosystems())}); only its "
-            "build is analyzed. When omitted, a single build tool is detected "
-            "and other manifests in the project are analyzed too. --buildless "
-            "accepts any ecosystem Toolbox DA supports and, when omitted, scans "
-            "every manifest."
+            "build is analyzed. When omitted, the build tool is detected and "
+            "other manifests in the project are analyzed too. With --buildless, "
+            "any ecosystem that Toolbox supports, e.g. npm (default: all manifests)."
         ),
         required=False,
         metavar="ECOSYSTEM",
@@ -324,8 +321,8 @@ Examples:
         "--blind-scan",
         dest="blind_scan",
         help=(
-            "Hash first-party sources with FossID Toolbox instead of "
-            "uploading source content (default: upload)."
+            "Send hashes of the source files, made with FossID Toolbox, instead "
+            "of uploading them."
         ),
         action="store_true",
         default=False,
@@ -333,11 +330,7 @@ Examples:
     analyze_parser.add_argument(
         "--dependency-analysis-only",
         dest="dependency_analysis_only",
-        help=(
-            "Skip first-party source discovery and the KB scan. "
-            "Runs Toolbox DA pipeline without --emit-source-files "
-            "and imports the dependency graph only."
-        ),
+        help=("Import the dependencies only. The source code is not scanned."),
         action="store_true",
         default=False,
     )

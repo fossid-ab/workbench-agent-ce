@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -107,10 +108,10 @@ class TestNamePackages:
 
         def run(input_path, settings_path, **_):
             seen["files"] = {
-                name: open(os.path.join(input_path, name), encoding="utf-8").read()
+                name: Path(input_path, name).read_text(encoding="utf-8")
                 for name in os.listdir(input_path)
             }
-            seen["settings"] = open(settings_path, encoding="utf-8").read()
+            seen["settings"] = Path(settings_path).read_text(encoding="utf-8")
             seen["input"] = input_path
             out = tmp_path / "out"
             out.mkdir()

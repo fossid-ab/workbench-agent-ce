@@ -491,11 +491,10 @@ def create_analyze_shared_parser():
         "--exclude",
         dest="exclude",
         help=(
-            "Comma-separated directory or file names to skip when the "
-            "KB scan covers the project tree (Maven pipeline and --buildless). "
-            "Merged with defaults (.git, node_modules, …). Build output is "
-            "left out next to its build file, e.g. target beside pom.xml. "
-            "Bazel pipeline uses the Toolbox source list and ignores this flag."
+            "Comma-separated folder or file names to leave out of the source scan. "
+            "Added to what is left out already: .git, installed packages, and build "
+            "output next to its build file, e.g. target beside pom.xml. "
+            "No effect on a Bazel build, which lists its own source files."
         ),
         required=False,
         metavar="NAMES",
@@ -504,11 +503,9 @@ def create_analyze_shared_parser():
         "--buildless",
         dest="buildless",
         help=(
-            "Resolve dependencies from manifests with FossID Toolbox "
-            "instead of the build tool. Used automatically when the project has no "
-            "Maven, Gradle, Bazel or make build. "
-            "Covers every ecosystem Toolbox DA supports. The project tree "
-            "is still KB-scanned unless --dependency-analysis-only is set."
+            "Read the manifests instead of running the build tool. Works for every "
+            "ecosystem that Toolbox supports. Used automatically when the project has "
+            "no Maven, Gradle, Bazel or make build."
         ),
         action="store_true",
         default=False,
