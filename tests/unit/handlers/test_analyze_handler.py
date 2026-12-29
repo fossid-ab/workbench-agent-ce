@@ -12,6 +12,7 @@ from workbench_agent.handlers.analyze import handle_analyze
 from workbench_agent.utilities.analyze.first_party import ResolvedFirstParty
 from workbench_agent.utilities.analyze.report import DependencyReport, ReportIssue
 from workbench_agent.utilities.analyze.source_scan import upload_sources
+from workbench_agent.utilities.pre_flight_checks import UPLOAD_OPERATIONS
 from workbench_agent.utilities.toolbox_wrapper import DaPipelineResult
 
 
@@ -104,13 +105,13 @@ class TestHandleAnalyze:
             handle_analyze(client, _params(bazel_target=None))
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -139,13 +140,13 @@ class TestHandleAnalyze:
         assert mock_upload.call_args.args[2] == "SCAN"
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -172,7 +173,7 @@ class TestHandleAnalyze:
         )
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
@@ -180,7 +181,7 @@ class TestHandleAnalyze:
             scan_root="/ws", owned=False, archive_exclusions={"target", ".git"}
         ),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -212,13 +213,13 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.blind_scan_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -247,8 +248,8 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -282,8 +283,8 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -318,19 +319,19 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
-    @patch("workbench_agent.handlers.analyze.scan_pre_flight_check")
+    @patch("workbench_agent.utilities.prepare_scan.wait_until_idle")
     def test_new_scan_skips_preflight(
         self,
         mock_preflight,
@@ -350,19 +351,19 @@ class TestHandleAnalyze:
         mock_preflight.assert_not_called()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
-    @patch("workbench_agent.handlers.analyze.scan_pre_flight_check")
+    @patch("workbench_agent.utilities.prepare_scan.wait_until_idle")
     def test_existing_scan_runs_scan_preflight_once(
         self,
         mock_preflight,
@@ -381,16 +382,16 @@ class TestHandleAnalyze:
 
         handle_analyze(client, params)
 
-        mock_preflight.assert_called_once_with(client, "SCAN", params)
+        mock_preflight.assert_called_once_with(client, "SCAN", params, UPLOAD_OPERATIONS)
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=ResolvedFirstParty(scan_root="/ws", owned=False, archive_exclusions={".git"}),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
         "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
@@ -423,13 +424,13 @@ class TestHandleAnalyze:
 
 class TestProjectDaSettings:
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
@@ -465,13 +466,13 @@ class TestProjectDaSettings:
         assert any(c.args[0] == "/tmp/ps" for c in mock_rmtree.call_args_list)
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings")
     @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
     @patch(
@@ -567,16 +568,14 @@ class TestWholeProject:
                     "workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings"
                 ) as settings,
                 patch(
-                    "workbench_agent.handlers.analyze.find_or_create_project_and_scan",
+                    "workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan",
                     return_value=("PROJ", "SCAN", True),
                 ) as find,
                 patch(
                     "workbench_agent.utilities.analyze.source_scan.upload_sources",
                     return_value=True,
                 ),
-                patch(
-                    "workbench_agent.handlers.analyze.import_dependency_report", return_value=True
-                ),
+                patch("workbench_agent.handlers.analyze.import_file", return_value=True),
                 patch("workbench_agent.handlers.analyze.print_analysis_summary"),
             ):
                 settings.return_value = None
@@ -657,7 +656,7 @@ class TestWholeProject:
             packages=("pkg:maven/a/b@1",), issues=(self.FAILED_BUILD,)
         )
         with (
-            patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan") as find,
+            patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan") as find,
             pytest.raises(ProcessError, match="'mvn' was not found.*Nothing was imported"),
         ):
             run(buildless_fallback=False)

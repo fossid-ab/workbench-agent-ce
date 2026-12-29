@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
+from workbench_agent.api.utils.process_waiter import StatusResult
 from workbench_agent.cli.parser import parse_cmdline_args
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.handlers.analyze import handle_analyze
@@ -50,6 +51,9 @@ def run(tmp_path, monkeypatch):
 
     client = MagicMock()
     client.scan_content.extract_archives.return_value = False
+    client.status_check.check_dependency_analysis_status.return_value = StatusResult(
+        status="FINISHED", raw_data={}
+    )
     state = SimpleNamespace(client=client, output=output, hashes=hashes, imported=None, hashed=None)
 
     def upload_da_results(scan_code, path):
@@ -80,10 +84,10 @@ def run(tmp_path, monkeypatch):
             patch(f"{HANDLER}.ToolboxWrapper") as wrapper_cls,
             patch(f"{STEPS}.dependencies.prepare_project_da_settings", return_value=None),
             patch(
-                f"{HANDLER}.find_or_create_project_and_scan",
+                "workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan",
                 return_value=("PROJ", "SCAN", scan_is_new),
             ),
-            patch(f"{HANDLER}.scan_pre_flight_check"),
+            patch("workbench_agent.utilities.prepare_scan.wait_until_idle"),
             patch(f"{STEPS}.source_scan.execute_scan_workflow", return_value=kb_ok) as workflow,
             patch(f"{HANDLER}.print_analysis_summary") as state.summary,
         ):
@@ -162,6 +166,15 @@ def test_an_import_that_does_not_finish(run, error):
     run.client.status_check.check_dependency_analysis_status.side_effect = error
     with pytest.raises(type(error), match=str(error)):
         run.run()
+
+
+def test_an_import_that_fails_in_workbench(run):
+    run.client.status_check.check_dependency_analysis_status.return_value = StatusResult(
+        status="FAILED", raw_data={}, error_message="unknown format"
+    )
+    with pytest.raises(ProcessError, match="import failed in Workbench: unknown format"):
+        run.run()
+    run.summary.assert_not_called()
 
 
 def test_a_failed_scan_stops_before_the_import(run):

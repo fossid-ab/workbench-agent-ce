@@ -6,10 +6,8 @@ from typing import TYPE_CHECKING
 
 from workbench_agent.api.exceptions import ProcessError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.pre_flight_checks import scan_pre_flight_check
-from workbench_agent.utilities.resolve_project_scan import (
-    find_or_create_project_and_scan,
-)
+from workbench_agent.utilities.pre_flight_checks import UPLOAD_OPERATIONS
+from workbench_agent.utilities.prepare_scan import prepare_scan
 from workbench_agent.utilities.scan_workflows import (
     execute_scan_workflow,
 )
@@ -66,38 +64,24 @@ def handle_scan(client: "WorkbenchClient", params: argparse.Namespace) -> bool:
 
     # Path existence is validated at CLI layer (cli/validators.py)
 
-    # ===== STEP 1: Resolve project and scan =====
-    print_section("Project and Scan Checks")
-    project_code, scan_code, scan_is_new = find_or_create_project_and_scan(
-        client,
-        params,
-    )
+    # ===== STEP 1: Resolve project and scan, and wait until it is idle =====
+    project_code, scan_code, scan_is_new = prepare_scan(client, params, UPLOAD_OPERATIONS)
 
-    # ===== STEP 2: Pre-Flight Checks =====
-    if not scan_is_new:
-        print_section("Pre-Flight Checks")
-        scan_pre_flight_check(client, scan_code, params)
-    else:
-        logger.debug("Skipping idle checks - new scan is guaranteed to be idle")
-
-    # ===== STEP 3: Clear Existing Content =====
-    if not scan_is_new and not params.incremental_upload:
-        print("\nClearing existing scan content...")
-        try:
-            client.scan_content.remove_uploaded_content(scan_code, "")
-            print("Successfully cleared existing scan content.")
-        except Exception as e:
-            logger.warning(f"Failed to clear existing scan content: {e}")
-            print(f"Warning: Could not clear existing scan content: {e}")
-            print("Continuing with upload...")
-    elif params.incremental_upload and not scan_is_new:
-        print("Incremental Upload - existing content will be kept.")
-    else:
-        logger.debug("Skipping content clear - new scan is empty")
-
-    # ===== STEP 4: Upload code =====
+    # ===== STEP 2: Upload code =====
     print_section("Preparing Scan Target")
     with prepare_scan_target(params.path) as upload_path:
+        # Cleared only now, so a run that cannot create its archive keeps the old content.
+        if params.incremental_upload and not scan_is_new:
+            print("Incremental Upload - existing content will be kept.")
+        elif not scan_is_new:
+            print("\nClearing existing scan content...")
+            try:
+                client.scan_content.remove_uploaded_content(scan_code, "")
+                print("Successfully cleared existing scan content.")
+            except Exception as e:
+                logger.warning(f"Failed to clear existing scan content: {e}")
+                print(f"Warning: Could not clear existing scan content: {e}")
+                print("Continuing with upload...")
         print("Uploading archive to Workbench...")
         client.scan_content.upload_scan_target(scan_code, upload_path)
         print("✓ Upload complete")

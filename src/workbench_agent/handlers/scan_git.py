@@ -6,12 +6,8 @@ from typing import TYPE_CHECKING
 
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.pre_flight_checks import (
-    scan_git_pre_flight_check,
-)
-from workbench_agent.utilities.resolve_project_scan import (
-    find_or_create_project_and_scan,
-)
+from workbench_agent.utilities.pre_flight_checks import GIT_OPERATIONS
+from workbench_agent.utilities.prepare_scan import prepare_scan
 from workbench_agent.utilities.scan_workflows import (
     execute_scan_workflow,
 )
@@ -58,19 +54,7 @@ def handle_scan_git(client: "WorkbenchClient", params: argparse.Namespace) -> bo
         "git_clone": 0.0,
     }
 
-    # ===== STEP 1: Resolve project and scan =====
-    print_section("Project and Scan Checks")
-    project_code, scan_code, scan_is_new = find_or_create_project_and_scan(
-        client,
-        params,
-    )
-
-    # ===== STEP 2: Pre-Flight Checks =====
-    if not scan_is_new:
-        print_section("Pre-Flight Checks")
-        scan_git_pre_flight_check(client, scan_code, params)
-    else:
-        logger.debug("Skipping idle checks - new scan is guaranteed to be idle")
+    project_code, scan_code, _ = prepare_scan(client, params, GIT_OPERATIONS)
 
     # ===== STEP 3: Git Clone =====
     print_section("Cloning the Target Repo")
@@ -82,8 +66,6 @@ def handle_scan_git(client: "WorkbenchClient", params: argparse.Namespace) -> bo
             wait_retry_count=params.scan_number_of_tries,
             wait_retry_interval=3,
         )
-        durations["git_clone"] = git_clone_result.duration or 0.0
-        print("Git Clone Completed.")
     except Exception as e:
         logger.error(
             f"Failed to clone Git repository for " f"'{scan_code}': {e}",
@@ -93,6 +75,11 @@ def handle_scan_git(client: "WorkbenchClient", params: argparse.Namespace) -> bo
             f"Failed to clone Git repository: {e}",
             details={"error": str(e)},
         ) from e
+    if git_clone_result.is_failed:
+        reason = git_clone_result.error_message or git_clone_result.status
+        raise WorkbenchAgentError(f"Failed to clone Git repository: {reason}")
+    durations["git_clone"] = git_clone_result.duration or 0.0
+    print("Git Clone Completed.")
 
     # ===== STEP 4: Remove .git Directory =====
     print("\nRemoving .git directory to optimize scan...")

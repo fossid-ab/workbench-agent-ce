@@ -6,296 +6,70 @@ These functions help handlers avoid impacting running operations.
 
 import argparse
 import logging
-from typing import TYPE_CHECKING, Dict
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Callable, Dict, Sequence
 
-from workbench_agent.api.exceptions import ProcessError
+from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.api.utils.process_waiter import StatusResult
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient
+    from workbench_agent.api.services.status_check_service import StatusCheckService
 
 logger = logging.getLogger("workbench-agent")
 
 
-def scan_pre_flight_check(
+@dataclass(frozen=True)
+class Operation:
+    """Something that Workbench can be doing with a scan."""
+
+    name: str
+    check: Callable[["StatusCheckService"], Callable[..., StatusResult]]
+
+
+EXTRACTION = Operation("Archive Extraction", lambda s: s.check_extract_archives_status)
+GIT_CLONE = Operation("Git Clone", lambda s: s.check_git_clone_status)
+KB_SCAN = Operation("Scan", lambda s: s.check_scan_status)
+DEPENDENCY_ANALYSIS = Operation("Dependency Analysis", lambda s: s.check_dependency_analysis_status)
+REPORT_IMPORT = Operation("Report Import", lambda s: s.check_report_import_status)
+
+# What a command can disturb, by how it changes the content of the scan.
+UPLOAD_OPERATIONS = (EXTRACTION, KB_SCAN, DEPENDENCY_ANALYSIS)
+HASH_OPERATIONS = (KB_SCAN, DEPENDENCY_ANALYSIS)
+GIT_OPERATIONS = (GIT_CLONE, KB_SCAN, DEPENDENCY_ANALYSIS)
+
+
+def wait_until_idle(
     client: "WorkbenchClient",
     scan_code: str,
     params: argparse.Namespace,
+    operations: Sequence[Operation],
 ) -> None:
     """
-    Performs pre-flight checks for the scan handler.
+    Wait until none of ``operations`` is running, before a command changes the scan.
 
-    Ensures that existing scans don't have any running operations that
-    would be interrupted by a new scan operation. Checks for:
-    - Archive extraction operations
-    - KB scan operations
-    - Dependency analysis operations
-
-    Callers skip this for new scans (they are guaranteed idle).
-
-    Args:
-        client: The Workbench API client instance
-        scan_code: Code of the scan to check
-        params: Command line parameters containing:
-            - scan_number_of_tries: Maximum attempts for waiting
-            - scan_wait_time: Seconds to wait between attempts
+    A status that cannot be read is skipped. An operation that is still running
+    after the wait raises ``ProcessTimeoutError``, so it is not disturbed.
     """
     print("Ensuring the Scan is Idle...")
-
-    # Check each process type individually
-    try:
-        # Check if extraction is active
-        extract_status = client.status_check.check_extract_archives_status(scan_code)
-        if extract_status.is_active:
-            print(
-                "\nA prior Archive Extraction operation is in progress, "
-                "waiting for it to complete."
-            )
-            client.status_check.check_extract_archives_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Extract archives check skipped: {e}")
-
-    try:
-        # Check if scan is active
-        scan_status = client.status_check.check_scan_status(scan_code)
-        if scan_status.is_active:
-            print("\nA prior Scan operation is in progress, " "waiting for it to complete.")
-            client.status_check.check_scan_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Scan status check skipped: {e}")
-
-    try:
-        # Check if DA is active
-        da_status = client.status_check.check_dependency_analysis_status(scan_code)
-        if da_status.is_active:
-            print(
-                "\nA prior Dependency Analysis operation is in progress, "
-                "waiting for it to complete."
-            )
-            client.status_check.check_dependency_analysis_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Dependency analysis check skipped: {e}")
-
-
-def scan_git_pre_flight_check(
-    client: "WorkbenchClient",
-    scan_code: str,
-    params: argparse.Namespace,
-) -> None:
-    """
-    Performs pre-flight checks for the scan-git handler.
-
-    Ensures that existing scans don't have any running operations that
-    would be interrupted by a new git clone operation. Checks for:
-    - Git clone operations
-    - KB scan operations
-    - Dependency analysis operations
-
-    Callers skip this for new scans (they are guaranteed idle).
-
-    Args:
-        client: The Workbench API client instance
-        scan_code: Code of the scan to check
-        params: Command line parameters containing:
-            - scan_number_of_tries: Maximum attempts for waiting
-            - scan_wait_time: Seconds to wait between attempts
-    """
-    print("Ensuring the Scan is Idle...")
-
-    # Check each process type individually
-    try:
-        # Check if git clone is active
-        git_status = client.status_check.check_git_clone_status(scan_code)
-        if git_status.is_active:
-            print("\nA prior Git Clone operation is in progress, " "waiting for it to complete...")
-            client.status_check.check_git_clone_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Git clone status check skipped: {e}")
-
-    try:
-        # Check if scan is active
-        scan_status = client.status_check.check_scan_status(scan_code)
-        if scan_status.is_active:
-            print("\nA prior Scan operation is in progress, " "waiting for it to complete.")
-            client.status_check.check_scan_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Scan status check skipped: {e}")
-
-    try:
-        # Check if DA is active
-        da_status = client.status_check.check_dependency_analysis_status(scan_code)
-        if da_status.is_active:
-            print(
-                "\nA prior Dependency Analysis operation is in progress, "
-                "waiting for it to complete."
-            )
-            client.status_check.check_dependency_analysis_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Dependency analysis check skipped: {e}")
-
-
-def blind_scan_pre_flight_check(
-    client: "WorkbenchClient",
-    scan_code: str,
-    params: argparse.Namespace,
-) -> None:
-    """
-    Performs pre-flight checks for the blind-scan handler.
-
-    Ensures that existing scans don't have any running operations that
-    would be interrupted by a new blind scan operation. Checks for:
-    - KB scan operations
-    - Dependency analysis operations
-
-    Callers skip this for new scans (they are guaranteed idle).
-
-    Args:
-        client: The Workbench API client instance
-        scan_code: Code of the scan to check
-        params: Command line parameters containing:
-            - scan_number_of_tries: Maximum attempts for waiting
-            - scan_wait_time: Seconds to wait between attempts
-    """
-    print("Ensuring the Scan is Idle...")
-
-    # Check each process type individually
-    try:
-        # Check if scan is active
-        scan_status = client.status_check.check_scan_status(scan_code)
-        if scan_status.is_active:
-            print("\nA prior Scan operation is in progress, " "waiting for it to complete.")
-            client.status_check.check_scan_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Scan status check skipped: {e}")
-
-    try:
-        # Check if DA is active
-        da_status = client.status_check.check_dependency_analysis_status(scan_code)
-        if da_status.is_active:
-            print(
-                "\nA prior Dependency Analysis operation is in "
-                "progress, waiting for it to complete."
-            )
-            client.status_check.check_dependency_analysis_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Dependency analysis check skipped: {e}")
-
-
-def import_da_pre_flight_check(
-    client: "WorkbenchClient",
-    scan_code: str,
-    params: argparse.Namespace,
-    *,
-    quiet: bool = False,
-) -> None:
-    """
-    Performs pre-flight checks for the import-da handler.
-
-    Ensures that existing scans don't have any running dependency analysis
-    operations that would be interrupted by a new import operation.
-
-    Callers skip this for new scans (they are guaranteed idle).
-
-    Args:
-        client: The Workbench API client instance
-        scan_code: Code of the scan to check
-        params: Command line parameters containing:
-            - scan_number_of_tries: Maximum attempts for waiting
-            - scan_wait_time: Seconds to wait between attempts
-    """
-    if quiet:
-        logger.debug("Ensuring scan is idle before DA import...")
-    else:
-        print("\nEnsuring Scan is Idle...")
-
-    try:
-        # Check if DA is active and wait if needed
-        da_status = client.status_check.check_dependency_analysis_status(scan_code)
-        if da_status.is_active:
-            client.status_check.check_dependency_analysis_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Dependency analysis check skipped: {e}")
-
-
-def import_sbom_pre_flight_check(
-    client: "WorkbenchClient",
-    scan_code: str,
-    params: argparse.Namespace,
-) -> None:
-    """
-    Performs pre-flight checks for the import-sbom handler.
-
-    Ensures that existing scans don't have any running report import
-    operations that would be interrupted by a new SBOM import operation.
-
-    Callers skip this for new scans (they are guaranteed idle).
-
-    Args:
-        client: The Workbench API client instance
-        scan_code: Code of the scan to check
-        params: Command line parameters containing:
-            - scan_number_of_tries: Maximum attempts for waiting
-            - scan_wait_time: Seconds to wait between attempts
-    """
-    print("\nEnsuring the Scan is Idle...")
-
-    try:
-        # Check if report import is active and wait if needed
-        import_status = client.status_check.check_report_import_status(scan_code)
-        if import_status.is_active:
-            client.status_check.check_report_import_status(
-                scan_code,
-                wait=True,
-                wait_retry_count=params.scan_number_of_tries,
-                wait_retry_interval=params.scan_wait_time,
-            )
-    except Exception as e:
-        logger.debug(f"Report import check skipped: {e}")
+    for operation in operations:
+        check = operation.check(client.status_check)
+        try:
+            if check(scan_code).is_active:
+                print(
+                    f"\nA prior {operation.name} operation is in progress, "
+                    "waiting for it to complete."
+                )
+                check(
+                    scan_code,
+                    wait=True,
+                    wait_retry_count=params.scan_number_of_tries,
+                    wait_retry_interval=params.scan_wait_time,
+                )
+        except ProcessTimeoutError:
+            raise
+        except Exception as e:
+            logger.debug("%s check skipped: %s", operation.name, e)
 
 
 def _wait_for_kb_and_da_idle(

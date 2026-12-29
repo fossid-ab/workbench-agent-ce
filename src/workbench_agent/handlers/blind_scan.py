@@ -4,12 +4,8 @@ import os
 from typing import TYPE_CHECKING
 
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.pre_flight_checks import (
-    blind_scan_pre_flight_check,
-)
-from workbench_agent.utilities.resolve_project_scan import (
-    find_or_create_project_and_scan,
-)
+from workbench_agent.utilities.pre_flight_checks import HASH_OPERATIONS
+from workbench_agent.utilities.prepare_scan import prepare_scan
 from workbench_agent.utilities.scan_workflows import (
     execute_scan_workflow,
 )
@@ -116,16 +112,7 @@ def handle_blind_scan(client: "WorkbenchClient", params: argparse.Namespace) -> 
             print("Validation successful.")
 
         # ===== STEP 3: Resolve/create project and scan =====
-        print_section("Project and Scan Checks")
-        project_code, scan_code, scan_is_new = find_or_create_project_and_scan(
-            client,
-            params,
-        )
-
-        if not scan_is_new:
-            blind_scan_pre_flight_check(client, scan_code, params)
-        else:
-            logger.debug("Skipping idle checks - new scan is guaranteed to be idle")
+        project_code, scan_code, scan_is_new = prepare_scan(client, params, HASH_OPERATIONS)
 
         if not scan_is_new:
             print("\nClearing existing scan content...")
@@ -134,6 +121,7 @@ def handle_blind_scan(client: "WorkbenchClient", params: argparse.Namespace) -> 
                 print("Successfully cleared existing scan content.")
             except Exception as e:
                 logger.warning(f"Failed to clear existing scan content: {e}")
+                print(f"Warning: Could not clear existing scan content: {e}")
                 print("Continuing with hash upload...")
         else:
             logger.debug("Skipping content clear - new scan is empty")
