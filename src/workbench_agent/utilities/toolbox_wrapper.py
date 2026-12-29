@@ -7,6 +7,7 @@ Used for blind-scan hashing (``fossid-toolbox hash``) and for the
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -293,7 +294,7 @@ def make_hash_paths_relative(file_path: str, root: str) -> None:
                 target.write(_with_relative_path(line, prefixes))
         os.replace(relative_file, file_path)
     finally:
-        if os.path.exists(relative_file):
+        with contextlib.suppress(FileNotFoundError):  # Moved when it succeeded.
             os.unlink(relative_file)
 
 
