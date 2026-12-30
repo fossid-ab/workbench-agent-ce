@@ -95,3 +95,10 @@ On a Workbench version without approvals, the gate SHALL say `This Workbench ver
 #### Scenario: Option given on an older Workbench
 - **WHEN** Workbench is older than 2026.3.0 and `--fail-on-approval-status rejected` is given
 - **THEN** the gate's action is `Upgrade Workbench, or remove --fail-on-approval-status.`
+
+### Requirement: Complete component list
+When a component of the scan is missing from the project's component list, and Workbench returned fewer components than it counts after every retry, the approvals gate MUST be treated as one that could not be read. A component missing from a complete list is only warned about.
+
+#### Scenario: Components missing from an incomplete list
+- **WHEN** the scan has two components, Workbench counts two in the project but returns only one, and `--fail-on-approval-status rejected` is given
+- **THEN** the gate fails as could not be checked

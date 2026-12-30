@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from packaging import version as packaging_version
+
+from workbench_agent.api.exceptions import ApiError
 
 logger = logging.getLogger("workbench-agent")
 
@@ -110,8 +112,12 @@ class ComponentApprovalService:
         return ids
 
     def list_project_components(self, project_code: str) -> List[Dict[str, Any]]:
+        """Every component of the project with its approval status, all pages."""
+        return self._read_project_components(project_code)[0]
+
+    def _read_project_components(self, project_code: str) -> Tuple[List[Dict[str, Any]], int]:
         """
-        Every component of the project with its approval status, all pages.
+        The project's components, and how many Workbench counts.
 
         Pages until ``count_results`` distinct rows are read or a page comes back
         empty, so a server that caps the page size below ``PAGE_SIZE`` is still
@@ -153,15 +159,23 @@ class ComponentApprovalService:
             logger.warning(
                 "Read %d of %d components of project '%s'.", len(rows), expected, project_code
             )
-        return rows
+        return rows, expected
 
     def get_scan_approvals(self, project_code: str, scan_code: str) -> ScanApprovals:
-        """Approval status of every component of the scan."""
+        """
+        Approval status of every component of the scan. Raises ``ApiError`` when
+        one is missing from a project list that Workbench did not return in full.
+        """
         scan_ids = self.get_scan_component_ids(scan_code)
-        project_rows = self.list_project_components(project_code)
+        project_rows, expected = self._read_project_components(project_code)
         components = [row for row in project_rows if _as_int(row.get("id")) in scan_ids]
         found = {_as_int(row.get("id")) for row in components}
         missing = {component_id for component_id in scan_ids if component_id not in found}
+        if missing and len(project_rows) < expected:
+            raise ApiError(
+                f"Workbench returned {len(project_rows)} of {expected} components of project "
+                f"'{project_code}'"
+            )
         if missing:
             logger.debug(
                 "%d scan component(s) are not in the project list: %s",
