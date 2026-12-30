@@ -80,7 +80,7 @@ Every mode of an SCM annotator SHALL show the same gate notes, built from the ga
 - **THEN** there is one blocking note saying the gate is not supported on this Workbench version
 
 ### Requirement: Content of a gate note
-A note SHALL carry its gate's or source's summary and links, whether it fails the job, its risk, and an id stable across runs and modes.
+A note SHALL carry its gate's or source's summary, action and links, whether it fails the job, its risk, and an id stable across runs and modes.
 
 #### Scenario: Same note in both modes
 - **WHEN** the same scan is annotated in `summary` and in `detailed` mode

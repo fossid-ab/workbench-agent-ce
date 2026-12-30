@@ -20,7 +20,7 @@ The GitHub annotator SHALL detect its CI when `GITHUB_ACTIONS` is `true`.
 - **THEN** the GitHub annotator runs
 
 ### Requirement: GitHub annotator
-In every mode, the GitHub annotator SHALL print one workflow command per gate note, in order and without `file` or `line`: `error` when the note is blocking, `warning` otherwise. The title SHALL be `FossID: ` and the note's title, which names the gate and adds `gate failed` when blocking. The message SHALL be the note's summary followed by each of its links with its label. GitHub's escaping MUST apply to properties and message.
+In every mode, the GitHub annotator SHALL print one workflow command per gate note, in order and without `file` or `line`: `error` when the note is blocking, `warning` otherwise. The title SHALL be `FossID: ` and the note's title, which names the gate and adds `gate failed` when blocking. The message SHALL be the note's plain text as `scm-annotations` defines it. GitHub's escaping MUST apply to properties and message.
 
 #### Scenario: Failed pending files gate
 - **WHEN** 300 files are pending and `--fail-on-pending` is set
@@ -31,7 +31,7 @@ In every mode, the GitHub annotator SHALL print one workflow command per gate no
 - **THEN** the command is printed on one line, with the newline escaped
 
 ### Requirement: GitHub policy annotations
-The GitHub annotator SHALL print one workflow command per policy note, identified files first, titled with the source, with its summary and links. A policy gate that could not be read SHALL be one command.
+The GitHub annotator SHALL print one workflow command per policy note, identified files first, titled with the source. A policy gate that could not be read SHALL be one command.
 
 #### Scenario: Files and dependencies
 - **WHEN** 51 identified files and 522 dependencies have policy warnings and `--fail-on-policy` is set

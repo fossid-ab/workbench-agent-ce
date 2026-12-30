@@ -24,7 +24,7 @@ The GitLab annotator SHALL detect its CI when `GITLAB_CI` is `true`. As a named 
 - **THEN** the Code Quality file is written
 
 ### Requirement: GitLab summary report
-In `summary` mode, the default, the GitLab annotator SHALL write one entry per gate note to the same default path, at `.` line 1: `check_name` `fossid-<gate>`, `fingerprint` the note's id, `description` the note's summary followed by its first link's URL, `content.body` the summary and every link, and severity from the note's blocking flag and risk. It MUST NOT need lookups beyond the gates' own reads.
+In `summary` mode, the default, the GitLab annotator SHALL write one entry per gate note to the same default path, at `.` line 1: `check_name` `fossid-<gate>`, `fingerprint` the note's id, `description` and `content.body` the note's plain and markdown text as `scm-annotations` defines them, and severity from the note's blocking flag and risk. It MUST NOT need lookups beyond the gates' own reads.
 
 #### Scenario: Pending files and policy
 - **WHEN** `--annotate gitlab` runs with pending files and policy warnings in identified files and dependencies, without `--annotation-mode`
@@ -49,15 +49,15 @@ A finding whose `summary` is a note's summary MUST NOT get a second entry. With 
 - **THEN** the report is an empty array
 
 ### Requirement: GitLab description
-In `detailed` mode, each entry's `description` SHALL be the finding's plain-text `summary`, followed by the URL of its first Workbench link when it has one.
+In `detailed` mode, each finding's `description` SHALL be its summary and action, followed by the URL of its first Workbench link when it has one.
 
 #### Scenario: Pending snippet
 - **WHEN** a pending snippet finding has a summary and a Workbench link
-- **THEN** its entry's description is the summary followed by the link's URL
+- **THEN** its entry's description is the summary, then `Review it in Workbench.`, then the link's URL
 
 ### Requirement: GitLab severity
-A gate note's GitLab severity MUST be `blocker` when it fails the job, and otherwise follow its risk. A finding's severity MUST follow its risk. Risk `critical`, `high`, `medium`, `low` and `info` SHALL map to `critical`, `major`, `minor`, `info` and `info`.
+GitLab severity MUST be `blocker` for a gate note or finding that fails the job, which every finding does. For any other gate note it MUST follow the risk: `critical`, `high`, `medium`, `low` and `info` map to `critical`, `major`, `minor`, `info` and `info`.
 
 #### Scenario: Failing gate and its findings
 - **WHEN** `--fail-on-vuln-severity high` is set and components have critical and high vulnerabilities
-- **THEN** the gate's note is `blocker`, and the two findings are `critical` and `major`
+- **THEN** the gate's note and both findings are `blocker`

@@ -61,7 +61,7 @@ When the approvals gate fails, Next Steps SHALL link to the project's Components
 - **THEN** Next Steps links to the project's Components tab
 
 ### Requirement: Approval entry and risk
-The gate entry SHALL count the components in each status, including `approved` and `not_requested`. A finding MUST have risk `high` when `rejected` and `low` when `pending` or `not_requested`, and SHALL link to the project's Components tab.
+The gate entry SHALL count the components in each status, including `approved` and `not_requested`. A finding MUST have risk `high` when `rejected` and `low` when `pending` or `not_requested`, and SHALL link to the project's Components tab, or for `not_requested` to the project's scan list, where approval is requested.
 
 #### Scenario: Every approval status
 - **WHEN** 8 components are approved, 4 pending and 1 not requested, without `--fail-on-approval-status`

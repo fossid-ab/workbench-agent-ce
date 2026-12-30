@@ -17,7 +17,7 @@ The command SHALL read `policy_warnings_total` from either the nested `data` obj
 - **THEN** the policy gate fails and the summary shows the check as failed
 
 ### Requirement: Policy warning entry
-The gate entry SHALL count identified files and dependencies apart when Workbench counts them separately, each as one of its `parts` with its own link. A policy warning MUST have risk `medium` and SHALL link to the policy review page.
+The gate entry SHALL count identified files and dependencies apart when Workbench counts them separately, each as one of its `parts` with its own link. A policy warning MUST have risk `medium`. A file's finding SHALL link to that file in the audit view, or to the Identified tab when there is no page per file, and one for dependencies to the Dependencies tab.
 
 #### Scenario: Policy warnings in files and dependencies
 - **WHEN** Workbench counts 51 policy warnings in identified files and 522 in dependencies
