@@ -48,17 +48,22 @@ Command capabilities use the directory name `<command>-command`, for example `sc
 | `handlers/evaluate_gates.py` | `evaluate-gates-command` |
 | `handlers/delete_scan.py` | `delete-scan-command` |
 | `services/resolver_service.py`, `services/types.py`, `utilities/resolve_project_scan.py` | `target-resolution-and-scan-reuse` |
+| `utilities/prepare_scan.py` | `target-resolution-and-scan-reuse`, `preflight-and-status-waiting` |
 | `utilities/pre_flight_checks.py` | `preflight-and-status-waiting` |
 | `utilities/scan_workflows.py`, `utilities/resolve_id_reuse.py`, `utilities/post_scan_summary.py` | `scan-execution-workflow` |
 | `utilities/upload_data_prep.py` | `upload-and-temporary-data` |
+| `utilities/scan_content.py` | `scan-command`, `blind-scan-command`, `analyze-command` |
+| `utilities/source_hashes.py` | `toolbox-hash-generation`, `blind-scan-command`, `upload-and-temporary-data` |
+| `utilities/import_file.py` | `import-da-command`, `import-sbom-command`, `analyze-command` |
 | `utilities/toolbox_wrapper.py` | `toolbox-runtime`, `toolbox-hash-generation`, `toolbox-dependency-analysis` |
-| `utilities/analyze/registry.py`, `utilities/analyze/first_party.py` | `analyze-ecosystems-and-first-party` |
+| `utilities/analyze/registry.py`, `utilities/analyze/builds.py`, `utilities/analyze/first_party.py`, `utilities/analyze/source_scan.py`, `utilities/analyze/summary.py` | `analyze-ecosystems-and-first-party` |
 | `utilities/analyze/ecosystems/` | `analyze-maven`, `analyze-gradle`, `analyze-bazel`, `analyze-make` |
-| `utilities/analyze/languages.py` | `analyze-languages`, `analyze-java`, `analyze-javascript`, `analyze-python`, `analyze-go`, `analyze-c-cpp` |
+| `utilities/analyze/languages/` | `analyze-languages`, `analyze-java`, `analyze-javascript`, `analyze-python`, `analyze-go`, `analyze-c-cpp` |
 | `utilities/analyze/import_search.py` | `analyze-import-search` |
-| `utilities/analyze/coverage.py`, `utilities/analyze/report.py` | `analyze-command`, `toolbox-dependency-analysis` |
+| `utilities/analyze/dependencies.py`, `utilities/analyze/project_da_settings.py`, `utilities/analyze/coverage.py`, `utilities/analyze/report.py` | `analyze-command`, `toolbox-dependency-analysis` |
 | `utilities/sbom_validator.py`, `utilities/result_utilities.py`, `utilities/vulnerability_display.py`, `utilities/post_import_summary.py`, `utilities/post_report_summary.py` | `report-validation-and-results` |
-| `utilities/error_handling.py`, `utilities/redaction.py`, `utilities/section.py` | `handler-errors-and-redaction` |
+| `utilities/error_handling.py`, `utilities/interrupts.py`, `utilities/redaction.py`, `utilities/section.py` | `handler-errors-and-redaction` |
+| `services/gates/` | `evaluate-gates-command`, `gate-results` |
 | `services/gate_results/`, `services/annotators/` | `gate-results`, `scm-annotations` |
 
 `utilities/config_display.py` is startup output owned by `main.py`, not a command handler. It stays outside the handler capability set.

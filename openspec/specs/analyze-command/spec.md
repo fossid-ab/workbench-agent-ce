@@ -20,7 +20,7 @@ Run Toolbox dependency analysis, optionally knowledge-base scan first-party code
 - **THEN** the KB workflow does not start Workbench dependency analysis
 
 ### Requirement: First-party upload and blind branches
-When a scan root exists, `--blind-scan` SHALL hash that staging directory and upload hashes. Otherwise the command MUST archive and upload the staging directory, then extract archives with the same failure rule as `scan`: `FAILED` or `CANCELLED` raises `ProcessError`. An existing scan MUST be cleared before either upload. A KB workflow result of false MUST stop the command before dependency import.
+When there are first-party files, `--blind-scan` SHALL hash them and upload the hashes. Otherwise the command MUST archive and upload them, then extract archives with the same failure rule as `scan`: `FAILED` or `CANCELLED` raises `ProcessError`. An existing scan MUST be cleared before either upload. A KB workflow result of false MUST stop the command before dependency import.
 
 #### Scenario: Blind first-party scan
 - **WHEN** first-party files exist and `--blind-scan` is set
