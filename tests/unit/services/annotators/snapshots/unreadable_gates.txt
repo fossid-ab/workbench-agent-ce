@@ -24,7 +24,7 @@ Annotations (github): 4 annotations, written to <folder>/github-summary.md
 ::error title=FossID%3A Could not check vulnerabilities::Vulnerabilities could not be checked: timeout. Re-run the job. If it fails again, check Workbench. https://wb.example.com/scan
 ::error title=FossID%3A Component approvals gate failed::This Workbench version cannot check component approvals. Upgrade Workbench, or remove --fail-on-approval-status.
 
-Annotations (github): 4 annotations, written to <folder>/github-detailed; 0 findings with a file in the SARIF
+Annotations (github): 4 annotations, written to <folder>/github-detailed.md; no SARIF written, because pending files and vulnerabilities could not be checked: code scanning would take the missing findings as fixed
 
 ===== github detailed: job summary =====
 ## FossID gate results
@@ -44,25 +44,6 @@ Annotations (github): 4 annotations, written to <folder>/github-detailed; 0 find
 |---|---|---|
 | medium | **Could not check pending files**<br>Pending files could not be checked: timeout. Re-run the job. If it fails again, check Workbench. [View in Workbench](https://wb.example.com/scan) | Whole scan |
 | medium | **Could not check vulnerabilities**<br>Vulnerabilities could not be checked: timeout. Re-run the job. If it fails again, check Workbench. [View in Workbench](https://wb.example.com/scan) | Whole scan |
-
-===== github detailed: file =====
-{
-  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-  "version": "2.1.0",
-  "runs": [
-    {
-      "tool": {
-        "driver": {
-          "name": "FossID Workbench Agent",
-          "version": "0.0.0",
-          "informationUri": "https://github.com/fossid-ab/workbench-agent-ce",
-          "rules": []
-        }
-      },
-      "results": []
-    }
-  ]
-}
 
 ===== gitlab summary: console =====
 Annotations (gitlab): 4 annotations, written to <folder>/gitlab-summary
@@ -423,7 +404,4 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
 }
 
 ===== sarif detailed: console =====
-Annotations (sarif): 0 annotations, written to <folder>/sarif-detailed; 2 without a file left out
-
-===== sarif detailed: file =====
-(same as github detailed: file)
+Annotations (sarif): 0 annotations; no SARIF written, because pending files and vulnerabilities could not be checked: code scanning would take the missing findings as fixed

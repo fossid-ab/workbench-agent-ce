@@ -14,7 +14,12 @@ from dataclasses import replace
 from typing import Any, Dict, List
 from urllib.parse import quote
 
-from workbench_agent.services.gate_results.model import Finding, GateResults
+from workbench_agent.services.gate_results.model import (
+    GATE_LABELS,
+    STATUS_FAILED,
+    Finding,
+    GateResults,
+)
 from workbench_agent.services.gate_results.text import plain_text
 
 SARIF_VERSION = "2.1.0"
@@ -79,6 +84,26 @@ def left_out_note(results: GateResults) -> str:
     """How many findings with a file did not fit; empty when all did."""
     over = len(_with_a_file(results)) - len(located(results))
     return f"{over:,} more left out, over the SARIF limit" if over else ""
+
+
+def withheld_note(results: GateResults) -> str:
+    """
+    Why no SARIF may be written; empty when it may.
+
+    Code scanning takes an alert that is not in the file as fixed. When a gate that
+    can fail the job was not read, its findings are missing without being fixed.
+    """
+    unread = [
+        GATE_LABELS.get(gate, gate).lower()
+        for gate, entry in results.gates.items()
+        if entry.enabled and entry.status == STATUS_FAILED
+    ]
+    if not unread:
+        return ""
+    return (
+        f"no SARIF written, because {' and '.join(unread)} could not be checked: "
+        "code scanning would take the missing findings as fixed"
+    )
 
 
 def _result(finding: Finding, rule_index: int) -> Dict[str, Any]:
@@ -154,4 +179,12 @@ def to_sarif(results: GateResults) -> Dict[str, Any]:
     }
 
 
-__all__ = ["DEFAULT_PATH", "FINGERPRINT_KEY", "left_out_note", "level", "located", "to_sarif"]
+__all__ = [
+    "DEFAULT_PATH",
+    "FINGERPRINT_KEY",
+    "left_out_note",
+    "level",
+    "located",
+    "to_sarif",
+    "withheld_note",
+]
