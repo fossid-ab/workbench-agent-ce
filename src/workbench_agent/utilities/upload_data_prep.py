@@ -280,7 +280,7 @@ def _no_files_message(source_path: str, skipped: Sequence[SkippedFolder]) -> str
         shown = ", ".join(f"{s.path} ({s.reason})" for s in skipped[:5])
         more = f" and {len(skipped) - 5} more" if len(skipped) > 5 else ""
         message += f" Skipped folders: {shown}{more}."
-    return message + " Check --path, --exclude and .gitignore."
+    return message + " Check --path and .gitignore."
 
 
 class UploadArchivePrep:
