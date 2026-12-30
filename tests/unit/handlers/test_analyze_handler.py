@@ -12,6 +12,8 @@ from workbench_agent.handlers.analyze import handle_analyze
 from workbench_agent.utilities.analyze.first_party import ResolvedFirstParty
 from workbench_agent.utilities.analyze.report import DependencyReport, ReportIssue
 from workbench_agent.utilities.analyze.source_scan import upload_sources
+from workbench_agent.utilities.pre_flight_checks import UPLOAD_OPERATIONS
+from workbench_agent.utilities.prepare_scan import TargetScan
 from workbench_agent.utilities.toolbox_wrapper import DaPipelineResult
 
 
@@ -104,16 +106,16 @@ class TestHandleAnalyze:
             handle_analyze(client, _params(bazel_target=None))
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_default_flow_upload_then_import(
@@ -136,19 +138,19 @@ class TestHandleAnalyze:
         mock_first_party.assert_called_once()
         mock_upload.assert_called_once()
         mock_import.assert_called_once()
-        assert mock_upload.call_args.args[2] == "SCAN"
+        assert mock_upload.call_args.args[2].scan_code == "SCAN"
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_bazel_emits_source_files(
@@ -172,7 +174,7 @@ class TestHandleAnalyze:
         )
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
@@ -180,10 +182,10 @@ class TestHandleAnalyze:
             scan_root="/ws", owned=False, archive_exclusions={"target", ".git"}
         ),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_maven_path_strategy_skips_emit_and_kb_scans_path(
@@ -205,23 +207,23 @@ class TestHandleAnalyze:
         assert mock_wrapper.run_da_pipeline.call_args.kwargs["emit_source_files"] is False
         assert mock_wrapper.run_da_pipeline.call_args.kwargs["ecosystem"] == "maven"
         mock_upload.assert_called_once()
-        assert mock_upload.call_args.args[4] is mock_first_party.return_value
+        assert mock_upload.call_args.args[3] is mock_first_party.return_value
         # Path strategy does not own the project directory — do not rmtree it.
         for call in mock_rmtree.call_args_list:
             assert call.args[0] != "/ws"
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.blind_scan_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_blind_scan_opt_in(
@@ -247,11 +249,11 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_empty_sources_skips_kb_still_imports(
@@ -282,11 +284,11 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_dependency_analysis_only_skips_emit_and_kb(
@@ -318,19 +320,19 @@ class TestHandleAnalyze:
         mock_import.assert_called_once()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
-    @patch("workbench_agent.handlers.analyze.scan_pre_flight_check")
+    @patch("workbench_agent.utilities.prepare_scan.wait_until_idle")
     def test_new_scan_skips_preflight(
         self,
         mock_preflight,
@@ -350,19 +352,19 @@ class TestHandleAnalyze:
         mock_preflight.assert_not_called()
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
-    @patch("workbench_agent.handlers.analyze.scan_pre_flight_check")
+    @patch("workbench_agent.utilities.prepare_scan.wait_until_idle")
     def test_existing_scan_runs_scan_preflight_once(
         self,
         mock_preflight,
@@ -381,19 +383,19 @@ class TestHandleAnalyze:
 
         handle_analyze(client, params)
 
-        mock_preflight.assert_called_once_with(client, "SCAN", params)
+        mock_preflight.assert_called_once_with(client, "SCAN", params, UPLOAD_OPERATIONS)
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=ResolvedFirstParty(scan_root="/ws", owned=False, archive_exclusions={".git"}),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_buildless_uses_manifest_scan_and_path_kb(
@@ -423,17 +425,17 @@ class TestHandleAnalyze:
 
 class TestProjectDaSettings:
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_passes_project_settings_and_cleans_up(
@@ -465,17 +467,17 @@ class TestProjectDaSettings:
         assert any(c.args[0] == "/tmp/ps" for c in mock_rmtree.call_args_list)
 
     @patch("shutil.rmtree")
-    @patch("workbench_agent.handlers.analyze.import_dependency_report", return_value=True)
+    @patch("workbench_agent.handlers.analyze.import_file", return_value=True)
     @patch("workbench_agent.utilities.analyze.source_scan.upload_sources", return_value=True)
     @patch(
         "workbench_agent.utilities.analyze.source_scan.resolve_first_party",
         return_value=_staged_sidecar(),
     )
-    @patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan")
+    @patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan")
     @patch("workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings")
-    @patch("workbench_agent.handlers.analyze.ToolboxWrapper")
+    @patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper")
     @patch(
-        "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+        "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
         return_value="/toolbox",
     )
     def test_older_toolbox_warns_and_continues(
@@ -519,8 +521,7 @@ class TestRunUploadSources:
             upload_sources(
                 client,
                 _params(),
-                "SCAN",
-                False,
+                TargetScan("PROJ", "SCAN", is_new=False),
                 ResolvedFirstParty(scan_root=str(tmp_path), owned=False),
                 {},
             )
@@ -537,8 +538,7 @@ class TestRunUploadSources:
         upload_sources(
             client,
             _params(),
-            "SCAN",
-            False,
+            TargetScan("PROJ", "SCAN", is_new=False),
             ResolvedFirstParty(scan_root=str(tmp_path), owned=False),
             {},
         )
@@ -559,24 +559,22 @@ class TestWholeProject:
         def _run(version="FossID Toolbox version 1.8.17", pipeline_error=None, **overrides):
             with (
                 patch(
-                    "workbench_agent.handlers.analyze.resolve_fossid_toolbox_path",
+                    "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
                     return_value="/toolbox",
                 ),
-                patch("workbench_agent.handlers.analyze.ToolboxWrapper") as wrapper_cls,
+                patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper") as wrapper_cls,
                 patch(
                     "workbench_agent.utilities.analyze.dependencies.prepare_project_da_settings"
                 ) as settings,
                 patch(
-                    "workbench_agent.handlers.analyze.find_or_create_project_and_scan",
+                    "workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan",
                     return_value=("PROJ", "SCAN", True),
                 ) as find,
                 patch(
                     "workbench_agent.utilities.analyze.source_scan.upload_sources",
                     return_value=True,
                 ),
-                patch(
-                    "workbench_agent.handlers.analyze.import_dependency_report", return_value=True
-                ),
+                patch("workbench_agent.handlers.analyze.import_file", return_value=True),
                 patch("workbench_agent.handlers.analyze.print_analysis_summary"),
             ):
                 settings.return_value = None
@@ -657,7 +655,7 @@ class TestWholeProject:
             packages=("pkg:maven/a/b@1",), issues=(self.FAILED_BUILD,)
         )
         with (
-            patch("workbench_agent.handlers.analyze.find_or_create_project_and_scan") as find,
+            patch("workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan") as find,
             pytest.raises(ProcessError, match="'mvn' was not found.*Nothing was imported"),
         ):
             run(buildless_fallback=False)

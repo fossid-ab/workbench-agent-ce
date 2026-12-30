@@ -20,7 +20,7 @@ Run Toolbox dependency analysis, optionally knowledge-base scan first-party code
 - **THEN** the KB workflow does not start Workbench dependency analysis
 
 ### Requirement: First-party upload and blind branches
-When a scan root exists, `--blind-scan` SHALL hash that staging directory and upload hashes. Otherwise the command MUST archive and upload the staging directory, then extract archives with the same failure rule as `scan`: `FAILED` or `CANCELLED` raises `ProcessError`. An existing scan MUST be cleared before either upload. A KB workflow result of false MUST stop the command before dependency import.
+When there are first-party files, `--blind-scan` SHALL hash them and upload the hashes. Otherwise the command MUST archive and upload them, then extract archives with the same failure rule as `scan`: `FAILED` or `CANCELLED` raises `ProcessError`. An existing scan MUST be cleared before either upload. A KB workflow result of false MUST stop the command before dependency import.
 
 #### Scenario: Blind first-party scan
 - **WHEN** first-party files exist and `--blind-scan` is set
@@ -31,7 +31,11 @@ When a scan root exists, `--blind-scan` SHALL hash that staging directory and up
 - **THEN** `analyze` raises `ProcessError` and does not import the dependency report
 
 ### Requirement: Dependency report import
-`analyze` SHALL upload `analyzer-result.json` and start an import-only dependency analysis. Upload or start failures MUST raise `WorkbenchAgentError`. `--no-wait` MUST return success without polling. Otherwise it MUST wait with `scan_number_of_tries` and a 3-second interval. Timeout and process errors MUST propagate.
+`analyze` SHALL upload `analyzer-result.json` and start an import-only dependency analysis. Upload or start failures MUST raise `WorkbenchAgentError`. `--no-wait` MUST return success without polling. Otherwise it MUST wait with `scan_number_of_tries` and a 3-second interval. Timeout and process errors MUST propagate. An import that Workbench reports as failed or cancelled MUST raise `ProcessError` with the reason that Workbench gives.
+
+#### Scenario: Workbench cannot import the report
+- **WHEN** the wait ends with status `FAILED`
+- **THEN** `analyze` raises `ProcessError` and prints no summary
 
 #### Scenario: Import requested without waiting
 - **WHEN** the KB leg succeeds and `--no-wait` is set

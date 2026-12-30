@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import argparse
 import logging
-from typing import TYPE_CHECKING, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
 from workbench_agent.api.exceptions import ProcessError
 from workbench_agent.utilities.analyze.builds import plan_builds
@@ -24,19 +24,17 @@ from workbench_agent.utilities.analyze.ecosystem import (
     prepare_analyze_run,
 )
 from workbench_agent.utilities.analyze.import_search import run_import_search
-from workbench_agent.utilities.analyze.report_import import import_dependency_report
 from workbench_agent.utilities.analyze.source_scan import scan_sources
 from workbench_agent.utilities.analyze.summary import print_analysis_summary
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.pre_flight_checks import scan_pre_flight_check
-from workbench_agent.utilities.resolve_project_scan import (
-    find_or_create_project_and_scan,
-)
+from workbench_agent.utilities.import_file import DEPENDENCIES, import_file
+from workbench_agent.utilities.pre_flight_checks import UPLOAD_OPERATIONS
+from workbench_agent.utilities.prepare_scan import prepare_scan
 from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.toolbox_wrapper import (
     RESOLVER_TOOLBOX_VERSION,
     ToolboxWrapper,
-    resolve_fossid_toolbox_path,
+    find_toolbox,
     toolbox_at_least,
 )
 
@@ -77,28 +75,31 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
     )
 
     with resolve_dependencies(client, params, toolbox, plan) as dependencies:
-        scan_code, scan_is_new = _prepare_scan(client, params)
-        durations = {"kb_scan": 0.0, "dependency_analysis": 0.0, "extraction_duration": 0.0}
+        scan = prepare_scan(client, params, UPLOAD_OPERATIONS)
+        durations: Dict[str, float] = {}
         with scan_sources(
             client,
             params,
             toolbox,
             ecosystem,
             dependencies.sources_path,
-            scan_code,
-            scan_is_new,
+            scan,
             durations,
         ) as sources:
             if not sources.succeeded:
                 return False
-            import_dependency_report(client, params, scan_code, dependencies.report_path)
+            print_section("Importing Dependency Analysis")
+            wait = not getattr(params, "no_wait", False)
+            import_file(
+                client, params, scan.scan_code, DEPENDENCIES, dependencies.report_path, wait=wait
+            )
             print_analysis_summary(
                 client,
                 params,
-                scan_code,
+                scan.scan_code,
                 durations,
                 kb_performed=sources.performed,
-                da_imported=not getattr(params, "no_wait", False),
+                da_imported=wait,
             )
             if search_imports:
                 run_import_search(
@@ -107,7 +108,7 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
                     toolbox,
                     dependencies.report,
                     sources.root or params.path,
-                    scan_code,
+                    scan.scan_code,
                     signature_scan=sources.performed,
                     incomplete_dependencies=bool(dependencies.gaps),
                 )
@@ -122,13 +123,8 @@ def handle_analyze(client: "WorkbenchClient", params: argparse.Namespace) -> boo
 def _find_toolbox(
     params: argparse.Namespace, ecosystem: Optional[AnalyzeEcosystem]
 ) -> Tuple[ToolboxWrapper, str]:
-    """The installed Toolbox and its version, when it is recent enough."""
-    toolbox = ToolboxWrapper(
-        toolbox_path=resolve_fossid_toolbox_path(getattr(params, "fossid_toolbox_path", None)),
-        timeout=str(getattr(params, "fossid_toolbox_timeout", 300)),
-    )
-    version = toolbox.get_version()
-    toolbox.validate_toolbox_version(version)
+    """The installed Toolbox and its version, when it supports the build tool."""
+    toolbox, version = find_toolbox(params)
     if ecosystem is not None and ecosystem.minimum_toolbox:
         if not toolbox_at_least(version, ecosystem.minimum_toolbox):
             raise ProcessError(
@@ -136,15 +132,3 @@ def _find_toolbox(
                 f"or later (found: {version})."
             )
     return toolbox, version
-
-
-def _prepare_scan(client: "WorkbenchClient", params: argparse.Namespace) -> Tuple[str, bool]:
-    """Find or create the scan. Returns its code and whether it is new."""
-    print_section("Project and Scan Checks")
-    _, scan_code, scan_is_new = find_or_create_project_and_scan(client, params)
-    if not scan_is_new:
-        print_section("Pre-Flight Checks")
-        scan_pre_flight_check(client, scan_code, params)
-    else:
-        logger.debug("Skipping idle checks - new scan is guaranteed to be idle")
-    return scan_code, scan_is_new

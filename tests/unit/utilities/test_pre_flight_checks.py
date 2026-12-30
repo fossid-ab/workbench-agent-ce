@@ -8,14 +8,15 @@ import pytest
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.api.utils.process_waiter import StatusResult
 from workbench_agent.utilities.pre_flight_checks import (
-    blind_scan_pre_flight_check,
+    DEPENDENCY_ANALYSIS,
+    GIT_OPERATIONS,
+    HASH_OPERATIONS,
+    REPORT_IMPORT,
+    UPLOAD_OPERATIONS,
     download_reports_pre_flight_check,
     evaluate_gates_pre_flight_check,
-    import_da_pre_flight_check,
-    import_sbom_pre_flight_check,
-    scan_git_pre_flight_check,
-    scan_pre_flight_check,
     show_results_pre_flight_check,
+    wait_until_idle,
 )
 
 
@@ -51,7 +52,7 @@ def _wait_kwargs(mock):
 class TestConflictSets:
     def test_scan_probes_extract_kb_and_da(self):
         client = _client()
-        scan_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), UPLOAD_OPERATIONS)
 
         status = client.status_check
         status.check_extract_archives_status.assert_called_once_with("SCAN")
@@ -62,7 +63,7 @@ class TestConflictSets:
 
     def test_scan_git_probes_git_kb_and_da(self):
         client = _client()
-        scan_git_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), GIT_OPERATIONS)
 
         status = client.status_check
         status.check_git_clone_status.assert_called_once_with("SCAN")
@@ -73,7 +74,7 @@ class TestConflictSets:
 
     def test_blind_scan_probes_kb_and_da(self):
         client = _client()
-        blind_scan_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), HASH_OPERATIONS)
 
         status = client.status_check
         status.check_scan_status.assert_called_once_with("SCAN")
@@ -83,7 +84,7 @@ class TestConflictSets:
 
     def test_import_da_probes_da_only(self):
         client = _client()
-        import_da_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), [DEPENDENCY_ANALYSIS])
 
         status = client.status_check
         status.check_dependency_analysis_status.assert_called_once_with("SCAN")
@@ -92,7 +93,7 @@ class TestConflictSets:
 
     def test_import_sbom_probes_report_import_only(self):
         client = _client()
-        import_sbom_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), [REPORT_IMPORT])
 
         status = client.status_check
         status.check_report_import_status.assert_called_once_with("SCAN")
@@ -108,7 +109,7 @@ class TestWaitIfActive:
             _idle(),
         ]
 
-        scan_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), UPLOAD_OPERATIONS)
 
         kwargs = _wait_kwargs(client.status_check.check_extract_archives_status)
         assert kwargs["wait_retry_count"] == 5
@@ -116,7 +117,7 @@ class TestWaitIfActive:
 
     def test_idle_process_does_not_wait(self):
         client = _client()
-        scan_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), UPLOAD_OPERATIONS)
 
         for mock in (
             client.status_check.check_extract_archives_status,
@@ -133,7 +134,7 @@ class TestErrorPolicy:
         client.status_check.check_scan_status.return_value = _idle()
         client.status_check.check_dependency_analysis_status.return_value = _idle()
 
-        scan_pre_flight_check(client, "SCAN", _params())
+        wait_until_idle(client, "SCAN", _params(), UPLOAD_OPERATIONS)
 
         client.status_check.check_scan_status.assert_called_once()
         client.status_check.check_dependency_analysis_status.assert_called_once()
@@ -218,12 +219,3 @@ class TestFailedScans:
         out = capsys.readouterr().out
         assert "KB Scan has completed successfully." in out
         assert "Dependency Analysis has not been run." in out
-
-
-class TestImportDaQuiet:
-    def test_quiet_skips_banner(self, capsys):
-        client = _client()
-        import_da_pre_flight_check(client, "SCAN", _params(), quiet=True)
-
-        assert capsys.readouterr().out == ""
-        client.status_check.check_dependency_analysis_status.assert_called_once()

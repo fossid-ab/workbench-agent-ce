@@ -1,24 +1,15 @@
-# workbench_agent/handlers/import_sbom.py
+"""Handler for the ``import-sbom`` command."""
 
 import argparse
 import logging
 import os
 from typing import TYPE_CHECKING, Any, Dict, Tuple
 
-from workbench_agent.api.exceptions import (
-    ProcessError,
-    ProcessTimeoutError,
-)
-from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.utilities.error_handling import handler_error_wrapper
-from workbench_agent.utilities.interrupts import cancel_on_interrupt
+from workbench_agent.utilities.import_file import SBOM, import_file
 from workbench_agent.utilities.post_import_summary import print_import_summary
-from workbench_agent.utilities.pre_flight_checks import (
-    import_sbom_pre_flight_check,
-)
-from workbench_agent.utilities.resolve_project_scan import (
-    find_or_create_project_and_scan,
-)
+from workbench_agent.utilities.pre_flight_checks import REPORT_IMPORT
+from workbench_agent.utilities.prepare_scan import prepare_scan
 from workbench_agent.utilities.sbom_validator import SBOMValidator
 from workbench_agent.utilities.section import print_section
 from workbench_agent.utilities.upload_data_prep import cleanup_temp_path
@@ -117,164 +108,39 @@ def _print_validation_summary(sbom_format: str, version: str, metadata: Dict):
 @handler_error_wrapper
 def handle_import_sbom(client: "WorkbenchClient", params: argparse.Namespace) -> bool:
     """
-    Handler for the 'import-sbom' command.
+    Import the CycloneDX or SPDX file in ``--path`` into a scan.
 
-    Imports SBOM (Software Bill of Materials) data from a file into a scan.
-    Supports both CycloneDX and SPDX formats with automatic validation.
-    SPDX JSON is uploaded directly on Workbench 2025.2.0+; older servers
-    receive an automatic JSON-to-RDF conversion before upload.
-
-    Workflow:
-    1. Validates SBOM file format and content
-    2. Prepares/converts SBOM for upload if needed
-    3. Resolves/creates project and scan
-    4. Ensures scan is idle
-    5. Uploads SBOM file
-    6. Triggers import process
-    7. Waits for completion
-    8. Displays results
-
-    Args:
-        client: The Workbench API client instance
-        params: Command line parameters including:
-            - path: Path to SBOM file (CycloneDX or SPDX)
-            - project_name: Name of the project
-            - scan_name: Name of the scan
-
-    Returns:
-        bool: True if the operation completed successfully
-
-    Raises:
-        ValidationError: If SBOM validation fails
-        WorkbenchAgentError: If import fails
-        ProcessError: If process fails
-        ProcessTimeoutError: If process times out
-        Exception: If an unexpected error occurs
+    The file is validated before Workbench is changed. SPDX JSON is converted to
+    RDF for Workbench versions before 2025.2.0.
     """
     print_section(f"Running {params.command.upper()} Command")
 
-    # Track upload path for cleanup
-    upload_path = None
-    temp_file_created = False
+    print_section("Validating SBOM File")
+    sbom_format, version, metadata, parsed_document = _validate_sbom_file(params.path)
+    _print_validation_summary(sbom_format, version, metadata)
 
+    print_section("Preparing SBOM for Upload")
+    upload_path, converted = _prepare_sbom_for_upload(
+        params.path, sbom_format, parsed_document, client.get_workbench_version()
+    )
     try:
-        # Validate SBOM file FIRST - before any project/scan creation
-        print_section("Validating SBOM File")
-        (
-            sbom_format,
-            version,
-            metadata,
-            parsed_document,
-        ) = _validate_sbom_file(params.path)
-        _print_validation_summary(sbom_format, version, metadata)
-
-        # Prepare SBOM file for upload (convert if needed)
-        print_section("Preparing SBOM for Upload")
-        upload_path, temp_file_created = _prepare_sbom_for_upload(
-            params.path,
-            sbom_format,
-            parsed_document,
-            client.get_workbench_version(),
-        )
-
-        if temp_file_created:
-            print(f"  Converted for upload: " f"{os.path.basename(upload_path)}")
+        if converted:
+            print(f"  Converted for upload: {os.path.basename(upload_path)}")
         else:
             print("  Using original file format")
 
-        # Resolve project and scan (find or create)
-        print_section("Project and Scan Checks")
-        _, scan_code, scan_is_new = find_or_create_project_and_scan(
-            client,
-            params,
-            import_from_report=True,
-        )
-
-        # Ensure scan is idle before starting SBOM import
-        if not scan_is_new:
-            import_sbom_pre_flight_check(client, scan_code, params)
-        else:
-            logger.debug("Skipping idle checks - new scan is guaranteed to be idle")
-
-        # Upload SBOM file using the prepared upload path
-        print_section("Uploading SBOM File")
-        try:
-            client.scan_content.upload_sbom_file(scan_code=scan_code, path=upload_path)
-            print(f"SBOM uploaded successfully from: {upload_path}")
-        except Exception as e:
-            logger.error(
-                f"Failed to upload SBOM file for '{scan_code}': {e}",
-                exc_info=True,
-            )
-            raise WorkbenchAgentError(
-                f"Failed to upload SBOM file: {e}",
-                details={"error": str(e)},
-            ) from e
-
-        # Start SBOM import
-        print_section("Starting SBOM Import")
-
-        with cancel_on_interrupt(client, scan_code, "REPORT_IMPORT"):
-            try:
-                client.scan_operations.start_sbom_import(scan_code=scan_code)
-                print("SBOM import initiated successfully.")
-            except Exception as e:
-                logger.error(
-                    f"Failed to start SBOM import for '{scan_code}': {e}",
-                    exc_info=True,
-                )
-                raise WorkbenchAgentError(
-                    f"Failed to start SBOM import: {e}",
-                    details={"error": str(e)},
-                ) from e
-
-            # Wait for SBOM import to complete
-            try:
-                print("\nWaiting for SBOM import to complete...")
-                # Use optimized 3-second wait interval for import mode
-                client.status_check.check_report_import_status(
-                    scan_code,
-                    wait=True,
-                    wait_retry_count=params.scan_number_of_tries,
-                    wait_retry_interval=3,  # Faster for import mode
-                )
-
-                print("SBOM import completed successfully.")
-
-            except ProcessTimeoutError:
-                logger.error(
-                    f"Error during SBOM import for '{scan_code}': timeout",
-                    exc_info=True,
-                )
-                raise
-            except ProcessError:
-                logger.error(
-                    f"Error during SBOM import for '{scan_code}': process error",
-                    exc_info=True,
-                )
-                raise
-            except Exception as e:
-                logger.error(
-                    f"Unexpected error during SBOM import for " f"'{scan_code}': {e}",
-                    exc_info=True,
-                )
-                raise WorkbenchAgentError(
-                    f"Error during SBOM import: {e}",
-                    details={"error": str(e)},
-                ) from e
-
-        # Show import summary (includes Workbench link)
-        print_import_summary(
-            client,
-            params,
-            scan_code,
-            True,
-            show_summary=getattr(params, "show_summary", False),
-        )
-
-        return True
-
+        scan = prepare_scan(client, params, [REPORT_IMPORT], import_from_report=True)
+        print_section("Importing SBOM")
+        import_file(client, params, scan.scan_code, SBOM, upload_path)
     finally:
-        # Clean up temporary file if one was created
-        if temp_file_created:
+        if converted:
             cleanup_temp_path(upload_path)
+
+    print_import_summary(
+        client,
+        params,
+        scan.scan_code,
+        True,
+        show_summary=getattr(params, "show_summary", False),
+    )
+    return True

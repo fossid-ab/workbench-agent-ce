@@ -237,17 +237,17 @@ class TestLegacyIntegration:
 
         with (
             patch(
-                "workbench_agent.handlers.blind_scan.resolve_fossid_toolbox_path",
+                "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
                 return_value="/usr/bin/fossid-toolbox",
             ),
             patch(
-                "workbench_agent.handlers.blind_scan.ToolboxWrapper",
+                "workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper",
                 return_value=mock_toolbox,
             ),
             patch("os.path.exists", return_value=True),
             patch("os.path.isdir", return_value=True),
             patch(
-                "workbench_agent.handlers.blind_scan.cleanup_temp_path",
+                "workbench_agent.utilities.source_hashes.cleanup_temp_path",
                 return_value=None,
             ),
             patch.object(sys, "argv", legacy_argv(dummy_path, "--blind_scan")),

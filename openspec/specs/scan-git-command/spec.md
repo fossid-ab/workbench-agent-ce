@@ -13,7 +13,7 @@ Clone a Git repository into a Workbench scan on the server, remove the `.git` di
 - **THEN** it creates the scan with that Git target, clones it, and delegates to `execute_scan_workflow`
 
 ### Requirement: Server-side clone
-`scan-git` SHALL clone through `download_git_and_wait` using `scan_number_of_tries` and a 3-second interval. The clone duration MUST be recorded as `git_clone`. Any clone failure MUST raise `WorkbenchAgentError` and MUST NOT continue to scan execution.
+`scan-git` SHALL clone through `download_git_and_wait` using `scan_number_of_tries` and a 3-second interval. Any clone failure, including a clone that ends as failed or cancelled in Workbench, MUST raise `WorkbenchAgentError` and MUST NOT continue to scan execution.
 
 #### Scenario: Clone fails
 - **WHEN** the Git clone raises

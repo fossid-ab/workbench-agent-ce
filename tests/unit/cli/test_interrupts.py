@@ -297,9 +297,11 @@ def test_interrupted_wait_cancels_the_scan(waiting_for, overrides, process_type)
 def test_interrupted_import_is_cancelled(handler, module, waiting_for, process_type):
     client = MagicMock()
     getattr(client.status_check, waiting_for).side_effect = Interrupted(signal.SIGINT)
-    path = f"workbench_agent.handlers.{module}"
     params = argparse.Namespace(command=module, path="x.json", scan_number_of_tries=1)
-    with patch(f"{path}.find_or_create_project_and_scan", return_value=("P1", "S1", True)):
+    with patch(
+        "workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan",
+        return_value=("P1", "S1", True),
+    ):
         with patch("workbench_agent.handlers.import_sbom.SBOMValidator") as validator:
             validator.validate_sbom_file.return_value = ("cyclonedx", "1.6", {}, None)
             validator.prepare_sbom_for_upload.return_value = "x.json"

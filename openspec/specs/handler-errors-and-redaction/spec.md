@@ -6,18 +6,22 @@ Give every command handler one error path and exit-code policy, and keep credent
 ## Requirements
 
 ### Requirement: Handler return and exception contract
-Each handler SHALL return true for success. `evaluate-gates` MAY return false when a gate fails. `download-reports` SHALL return true when at least one report downloads. The handler wrapper MUST log exceptions, wrap unexpected exceptions as `WorkbenchAgentError`, and re-raise them. Handlers MUST NOT print the shared error panel themselves.
+Each handler SHALL return true for success. `evaluate-gates` MUST return false when a gate fails or the scan cannot be checked, `scan`, `scan-git`, `blind-scan` and `analyze` when the scan workflow returns false, and `download-reports` when every requested report fails. The handler wrapper MUST log exceptions, wrap unexpected exceptions as `WorkbenchAgentError`, and re-raise them. Handlers MUST NOT print the shared error panel themselves.
 
 #### Scenario: Unexpected handler exception
 - **WHEN** a wrapped handler raises `RuntimeError`
 - **THEN** the wrapper logs it and re-raises `WorkbenchAgentError` for `main` to present
 
 ### Requirement: Process exit codes
-`main` SHALL exit 0 when a handler returns true. It MUST exit 1 when `evaluate-gates` returns false, using the gates-failed message instead of the generic error message. Validation, configuration, and authentication errors MUST exit 2. Other handled command errors MUST exit 1. A non-gates success MUST print the generic success line. Gates success MUST print the gates-passed line.
+`main` SHALL exit 0 when a handler returns true. It MUST exit 1 when a handler returns false, and print that the agent finished with errors, or for `evaluate-gates` the gates-failed message. Validation, configuration, and authentication errors MUST exit 2. Other handled command errors MUST exit 1. A non-gates success MUST print the generic success line. Gates success MUST print the gates-passed line.
 
 #### Scenario: Gates fail
 - **WHEN** `evaluate-gates` returns false
 - **THEN** the process exits 1 and prints `Gates FAILED`
+
+#### Scenario: Scan did not finish
+- **WHEN** `scan` returns false because the KB scan was cancelled
+- **THEN** the process exits 1 and prints `Workbench Agent finished with errors.`
 
 #### Scenario: Invalid CLI input
 - **WHEN** parsing or validation raises `ValidationError`

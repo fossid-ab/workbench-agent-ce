@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
+from workbench_agent.api.utils.process_waiter import StatusResult
 from workbench_agent.cli.parser import parse_cmdline_args
 from workbench_agent.exceptions import WorkbenchAgentError
 from workbench_agent.handlers.analyze import handle_analyze
@@ -50,6 +51,9 @@ def run(tmp_path, monkeypatch):
 
     client = MagicMock()
     client.scan_content.extract_archives.return_value = False
+    client.status_check.check_dependency_analysis_status.return_value = StatusResult(
+        status="FINISHED", raw_data={}
+    )
     state = SimpleNamespace(client=client, output=output, hashes=hashes, imported=None, hashed=None)
 
     def upload_da_results(scan_code, path):
@@ -76,14 +80,17 @@ def run(tmp_path, monkeypatch):
         names = ["--project-name", "P", "--scan-name", "S", "--path", str(project)]
         params = parse_cmdline_args(["analyze", *connection, *names, *options])
         with (
-            patch(f"{HANDLER}.resolve_fossid_toolbox_path", return_value="/toolbox"),
-            patch(f"{HANDLER}.ToolboxWrapper") as wrapper_cls,
+            patch(
+                "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
+                return_value="/toolbox",
+            ),
+            patch("workbench_agent.utilities.toolbox_wrapper.ToolboxWrapper") as wrapper_cls,
             patch(f"{STEPS}.dependencies.prepare_project_da_settings", return_value=None),
             patch(
-                f"{HANDLER}.find_or_create_project_and_scan",
+                "workbench_agent.utilities.prepare_scan.find_or_create_project_and_scan",
                 return_value=("PROJ", "SCAN", scan_is_new),
             ),
-            patch(f"{HANDLER}.scan_pre_flight_check"),
+            patch("workbench_agent.utilities.prepare_scan.wait_until_idle"),
             patch(f"{STEPS}.source_scan.execute_scan_workflow", return_value=kb_ok) as workflow,
             patch(f"{HANDLER}.print_analysis_summary") as state.summary,
         ):
@@ -164,6 +171,15 @@ def test_an_import_that_does_not_finish(run, error):
         run.run()
 
 
+def test_an_import_that_fails_in_workbench(run):
+    run.client.status_check.check_dependency_analysis_status.return_value = StatusResult(
+        status="FAILED", raw_data={}, error_message="unknown format"
+    )
+    with pytest.raises(ProcessError, match="import failed in Workbench: unknown format"):
+        run.run()
+    run.summary.assert_not_called()
+
+
 def test_a_failed_scan_stops_before_the_import(run):
     assert run.run(kb_ok=False) is False
     run.client.scan_content.upload_da_results.assert_not_called()
@@ -179,15 +195,6 @@ def test_a_failed_extraction_stops_before_the_import(run, status):
         run.run()
     run.workflow.assert_not_called()
     run.client.scan_content.upload_da_results.assert_not_called()
-
-
-def test_extraction_time_is_in_the_summary(run):
-    run.client.scan_content.extract_archives.return_value = True
-    run.client.status_check.check_extract_archives_status.return_value = SimpleNamespace(
-        status="FINISHED", duration=7.0, error_message=None
-    )
-    run.run()
-    assert run.summary.call_args.args[3]["extraction_duration"] == 7.0
 
 
 @pytest.mark.parametrize("options", [["--blind-scan"], []])

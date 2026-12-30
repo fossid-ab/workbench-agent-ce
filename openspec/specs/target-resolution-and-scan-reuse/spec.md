@@ -17,7 +17,7 @@ Workbench supports both Names and Codes for Projects and Scans. Names are prefer
 - **THEN** resolution fails before creating a scan
 
 ### Requirement: Create versus lookup
-Write commands (scan, scan-git, blind-scan, analyze, import-sbom, import-da) SHALL resolve through `find_or_create_project_and_scan`, which MAY create a missing project or scan. Read commands (show-results, download-reports) SHALL call `resolve_project_and_scan` with `allow_create=False` and MUST NOT create a project or scan.
+Write commands (scan, scan-git, blind-scan, analyze, import-sbom, import-da) SHALL resolve through `find_or_create_project_and_scan`, which MAY create a missing project or scan. Commands that need an existing target (show-results, download-reports, evaluate-gates, delete-scan) SHALL call `resolve_project_and_scan` with `allow_create=False` and MUST NOT create a project or scan.
 
 #### Scenario: Write command finds neither target
 - **WHEN** a write command names a project and scan that do not exist

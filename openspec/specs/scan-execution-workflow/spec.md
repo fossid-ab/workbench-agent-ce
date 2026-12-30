@@ -10,7 +10,7 @@ Start the Workbench knowledge-base scan and optional dependency analysis after a
 
 #### Scenario: Upload scan reaches execution
 - **WHEN** `scan` finishes archive extraction
-- **THEN** it calls `execute_scan_workflow` with the resolved scan code and collected durations
+- **THEN** it calls `execute_scan_workflow` with the resolved scan code
 
 ### Requirement: KB and dependency-analysis selection
 The workflow SHALL run a KB scan by default. `--dependency-analysis-only` MUST skip the KB scan and run dependency analysis only. When both `--dependency-analysis-only` and `--run-dependency-analysis` are set, dependency-analysis-only mode MUST win. `--run-dependency-analysis` without the only flag MUST run both.
