@@ -156,7 +156,9 @@
         "parts",
         "links",
         "top_matches_looked_up",
-        "suppressed_by_vex"
+        "suppressed_by_vex",
+        "checked",
+        "coverage"
       ],
       "additionalProperties": false,
       "properties": {
@@ -229,6 +231,14 @@
             "null"
           ],
           "minimum": 0
+        },
+        "checked": {
+          "description": "False when nothing the gate covers was ever scanned: summary says which scan is missing. The gate passes, but it has not found that all is well.",
+          "type": "boolean"
+        },
+        "coverage": {
+          "description": "One sentence, plain text, when only part of what the gate covers was scanned: only files or only dependencies. Empty otherwise.",
+          "type": "string"
         }
       }
     },

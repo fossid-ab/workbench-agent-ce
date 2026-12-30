@@ -27,7 +27,7 @@ Every gate entry SHALL have a plain-text `summary` of what it found, the `risk` 
 - **THEN** the summaries, breakdowns and links of the gates are the same
 
 ### Requirement: Gate summary text
-A gate's summary MUST name no files or components, MUST be empty when the gate read nothing, and SHALL say so when the gate could not be read or is not supported. The text follows the message requirements below.
+A gate's summary MUST name no files or components, MUST be empty when the gate found nothing, and SHALL say so when the gate could not be read, was not checked or is not supported. The text follows the message requirements below.
 
 #### Scenario: Clean gate
 - **WHEN** no file is pending
@@ -145,3 +145,10 @@ A gate whose read failed SHALL say `<Gate> could not be checked: <error>.` with 
 #### Scenario: Policy read fails
 - **WHEN** reading policy warnings fails with `timeout`
 - **THEN** the summary is `Policy warnings could not be checked: timeout.`
+
+### Requirement: What a gate checked
+Each gate entry SHALL have `checked`, false when nothing the gate covers was ever scanned, and `coverage`, a sentence when only files or only dependencies were scanned. A gate that is not checked MUST pass, with status `ok`, a summary naming the missing scan, and an action only when its `--fail-on-*` option was given.
+
+#### Scenario: Results without a KB scan
+- **WHEN** only dependency analysis has run
+- **THEN** the pending files entry has `checked` false, and the vulnerabilities entry has `checked` true and a `coverage` sentence

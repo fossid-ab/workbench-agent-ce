@@ -36,6 +36,8 @@ def _state(entry: GateEntry) -> str:
         return f"{'❌' if entry.enabled else '⚠️'} not supported by this Workbench"
     if not entry.passed:
         return "❌ fails the job"
+    if not entry.checked:
+        return f"{'⚠️' if entry.enabled else '➖'} not checked"
     if not entry.summary:
         return "✅ nothing found"
     if entry.enabled:
@@ -47,17 +49,19 @@ def gate_lines(gate: str, entry: GateEntry) -> List[str]:
     """
     A gate's block: its state, then what it found.
 
-    What to do in Workbench is left to the next steps. A gate that was not read
+    What to do in Workbench is left to the next steps. A gate that read nothing
     says what to do here, since no Workbench page fixes that.
     """
     lines = [f"{GATE_LABELS.get(gate, gate)}: {_state(entry)}"]
-    action = "" if entry.status == STATUS_OK else entry.action
+    action = "" if entry.status == STATUS_OK and entry.checked else entry.action
     said = " ".join(part for part in (entry.summary, action) if part)
     if said:
         lines.append(f"   {said}")
     if entry.suppressed_by_vex:
         n = entry.suppressed_by_vex
         lines.append(f"   {n:,} CVE{'' if n == 1 else 's'} suppressed by VEX.")
+    if entry.coverage:
+        lines.append(f"   {entry.coverage}")
     return lines
 
 

@@ -52,6 +52,8 @@ Keys: `pending_files`, `policy_warnings`, `vulnerabilities`, `component_approval
 | `links` | array | `{url, label}`: where the gate's findings are handled in Workbench: the pending list; for policy warnings the Identified tab and/or the Dependencies tab, by where the warnings are (license review when Workbench does not say); the security review; project components; the scan for a failed read |
 | `top_matches_looked_up` | integer \| null | `pending_files` only: files whose top KB match was looked up (at most 100; 0 unless pending files fail the job and the mode is `detailed`). Files without one have no `top_match` and are rated `low` |
 | `suppressed_by_vex` | integer \| null | `vulnerabilities` only: CVEs that VEX took out of `count` |
+| `checked` | boolean | `false` when nothing the gate covers was ever scanned, such as pending files without a KB scan. It passes, but `count` 0 does not mean that all is well: `summary` says which scan is missing |
+| `coverage` | string | One sentence, plain text, when only files or only dependencies were scanned, such as `No KB scan has run: only dependencies were checked.` Empty otherwise |
 
 For one annotation per gate, as `--annotation-mode summary` makes, show each gate that has `passed`
 false or an `action`: its `summary`, its `action` and its first link, at `risk`, or as failing when

@@ -79,6 +79,13 @@ Every mode of an SCM annotator SHALL show the same gate notes, built from the ga
 - **WHEN** `--fail-on-approval-status rejected` is given and Workbench does not support component approvals
 - **THEN** there is one blocking note saying the gate is not supported on this Workbench version
 
+### Requirement: Note for a gate without a scan
+A gate that was not checked because its scan never ran SHALL have a note only when its `--fail-on-*` option was given. The note MUST NOT be blocking.
+
+#### Scenario: Pending files without a KB scan
+- **WHEN** only dependency analysis has run, and `--annotate gitlab --fail-on-pending` is given
+- **THEN** the report has one entry for pending files, which is not a blocker, and says that no KB scan has run
+
 ### Requirement: Content of a gate note
 A note SHALL carry its gate's or source's summary, action and links, whether it fails the job, its risk, and an id stable across runs and modes.
 

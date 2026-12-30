@@ -198,7 +198,9 @@ Annotations (json): 4 annotations, written to <folder>/json-summary
         }
       ],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     },
     "policy_warnings": {
       "status": "failed",
@@ -217,7 +219,9 @@ Annotations (json): 4 annotations, written to <folder>/json-summary
         }
       ],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     },
     "vulnerabilities": {
       "status": "failed",
@@ -236,7 +240,9 @@ Annotations (json): 4 annotations, written to <folder>/json-summary
         }
       ],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     },
     "component_approvals": {
       "status": "not_supported",
@@ -250,7 +256,9 @@ Annotations (json): 4 annotations, written to <folder>/json-summary
       "parts": [],
       "links": [],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     }
   },
   "overall_passed": false,
@@ -303,7 +311,9 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
         }
       ],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     },
     "policy_warnings": {
       "status": "failed",
@@ -322,7 +332,9 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
         }
       ],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     },
     "vulnerabilities": {
       "status": "failed",
@@ -341,7 +353,9 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
         }
       ],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     },
     "component_approvals": {
       "status": "not_supported",
@@ -355,7 +369,9 @@ Annotations (json): 6 annotations, written to <folder>/json-detailed
       "parts": [],
       "links": [],
       "top_matches_looked_up": null,
-      "suppressed_by_vex": null
+      "suppressed_by_vex": null,
+      "checked": true,
+      "coverage": ""
     }
   },
   "overall_passed": false,

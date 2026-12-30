@@ -169,7 +169,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
     scan_id = int(scan_info.get("id", scan_info.get("scan_id", 0)))
 
     try:
-        evaluate_gates_pre_flight_check(client, scan_code, params)
+        not_scanned = evaluate_gates_pre_flight_check(client, scan_code, params)
     except (ProcessError, ProcessTimeoutError, ApiError, NetworkError) as e:
         print(f"\n❌ Gate Evaluation Failed: Could not verify scan completion: {e}")
         return False
@@ -193,6 +193,7 @@ def handle_evaluate_gates(client: "WorkbenchClient", params: "argparse.Namespace
             workbench_links=workbench_links,
             workbench_url=client.api_url.replace("/api.php", "").rstrip("/"),
             workbench_version=client.get_workbench_version(),
+            not_scanned=not_scanned,
         )
     except Exception as e:  # extra output must never change the gate result
         logger.debug("Failed to build the gate results", exc_info=True)
