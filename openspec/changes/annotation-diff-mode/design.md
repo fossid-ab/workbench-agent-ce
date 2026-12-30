@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md, the `gate-results` spec (model; archived change `gate-results-output`), `gitlab-annotations` and `github-annotations` (the annotators whose CI base detection this change adds).
+See proposal.md, the `gate-results` spec (model), and `scm-annotations`, `scm-annotation-gitlab` and `scm-annotation-github` (the annotators whose CI base detection this change adds).
 
 ## Decisions
 
@@ -10,14 +10,14 @@ See proposal.md, the `gate-results` spec (model; archived change `gate-results-o
 
 | Option | Behavior |
 |---|---|
-| `--annotation-mode diff` | Gate summaries plus inline annotations for the change; `summary` stays the default (`github-annotations`) |
+| `--annotation-mode diff` | Gate summaries plus inline annotations for the change; `summary` stays the default |
 | `--diff-base REF` | Base commit or ref for `diff`, overriding detection; requires `--annotation-mode diff` |
 
 The model gains `change` (`{status, base, head, changed_files}`; `status` is `ok`, `not_a_change_request` or `unavailable` with `reason`) and per-finding `in_change` (`true`, `false`, or `null` when no change was determined). Annotators gain `change_base(env)`.
 
 ### 2. Change scope
 
-**What it filters.** Only annotations. Gates stay scan-wide, so a pending file outside the change still fails `--fail-on-pending`, and the JSON keeps every finding with `in_change` set. Filtering is shared annotator code (`select(results, mode) -> shown, outside`), so every SCM gets it.
+**What it filters.** Only annotations. Gates stay scan-wide, so a pending file outside the change still fails `--fail-on-pending`, and the JSON keeps every finding that fails the job, with `in_change` set. Filtering is shared annotator code (`select(results, mode) -> shown, outside`), so every SCM gets it.
 
 **Finding the change.** Each annotator says how its CI names the base commit (`change_base(env)`); the changed files are `git diff --name-only --diff-filter=d <base> HEAD`, run in the working directory. One git call works on every CI; SCM APIs would need tokens and a client per platform.
 
@@ -31,7 +31,7 @@ Later annotators add their own rows (Bitbucket `BITBUCKET_PR_DESTINATION_COMMIT`
 
 **Shallow clones.** `actions/checkout` fetches one commit by default; GitHub pipelines need `fetch-depth: 2`. GitLab needs enough `GIT_DEPTH` to contain the base. The agent does not fetch; a missing base is `unavailable`.
 
-**Findings outside the change.** They collapse into one summary annotation at the whole-scan location: "N findings outside this change (B blocking)", with the scan's Workbench link. It is blocking when any of them is, and otherwise takes their highest risk, so a job failing on an untouched file still shows why. Its fingerprint is the constant `outside-change`, so GitLab tracks it as one finding across runs. A component finding is in the change only when its manifest is a changed file; one with a null location is always outside, so the same rejected component is not re-annotated on every MR. The GitHub step summary still lists every finding, with the outside ones in their own section.
+**Findings outside the change.** They collapse into one summary annotation at the whole-scan location: "N findings outside this change", with the scan's Workbench link. It is blocking, because findings are only what fails the job, so a job failing on an untouched file still shows why. Its fingerprint is the constant `outside-change`, so GitLab tracks it as one finding across runs. A component finding is in the change only when its manifest is a changed file; one with a null location is always outside, so the same rejected component is not re-annotated on every MR. The GitHub step summary still lists every finding that fails the job, with the outside ones in their own section.
 
 **Fallback.** Not a change request, no git, or a base missing from the clone: `change.status` records why, a warning is printed, and annotation runs as `summary`.
 

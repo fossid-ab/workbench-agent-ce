@@ -63,8 +63,16 @@ Command capabilities use the directory name `<command>-command`, for example `sc
 | `utilities/analyze/dependencies.py`, `utilities/analyze/project_da_settings.py`, `utilities/analyze/coverage.py`, `utilities/analyze/report.py` | `analyze-command`, `toolbox-dependency-analysis` |
 | `utilities/sbom_validator.py`, `utilities/result_utilities.py`, `utilities/vulnerability_display.py`, `utilities/post_import_summary.py`, `utilities/post_report_summary.py` | `report-validation-and-results` |
 | `utilities/error_handling.py`, `utilities/interrupts.py`, `utilities/redaction.py`, `utilities/section.py` | `handler-errors-and-redaction` |
-| `services/gates/` | `evaluate-gates-command`, `gate-results` |
-| `services/gate_results/`, `services/annotators/` | `gate-results`, `scm-annotations` |
+| `services/gates/pending.py`, `services/gates/snippets.py` | `gate-pending` |
+| `services/gates/policy.py` | `gate-policy` |
+| `services/gates/vulnerabilities.py` | `gate-vulnerabilities` |
+| `services/gates/approvals.py` | `gate-approvals` |
+| `services/gates/` (the other modules), `services/gate_results/` | `gate-results` |
+| `services/annotators/console.py` | `evaluate-gates-command` |
+| `services/annotators/github.py` | `scm-annotation-github` |
+| `services/annotators/gitlab.py` | `scm-annotation-gitlab` |
+| `services/annotators/sarif.py` | `scm-annotation-sarif` |
+| `services/annotators/` (the other modules) | `scm-annotations` |
 
 `utilities/config_display.py` is startup output owned by `main.py`, not a command handler. It stays outside the handler capability set.
 
