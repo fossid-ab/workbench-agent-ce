@@ -22,7 +22,7 @@ def handle_scan(client: "WorkbenchClient", params: argparse.Namespace) -> bool:
     scan = prepare_scan(client, params, UPLOAD_OPERATIONS)
 
     print_section("Preparing Scan Target")
-    with prepare_scan_target(params.path) as archive:
+    with prepare_scan_target(params.path, require_files=True) as archive:
         upload_content(client, scan, archive, keep_existing=params.incremental_upload)
     extract_archives(client, params, scan.scan_code)
 

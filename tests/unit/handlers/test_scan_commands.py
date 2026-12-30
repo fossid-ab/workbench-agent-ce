@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
-from workbench_agent.exceptions import WorkbenchAgentError
+from workbench_agent.exceptions import ValidationError, WorkbenchAgentError
 
 TOOLBOX = ("--fossid-toolbox-path", sys.executable)
 GIT = ("--git-url", "https://git.example/r.git", "--git-branch", "main")
@@ -67,6 +67,25 @@ def test_content_is_kept_when_the_archive_cannot_be_created(workbench):
         with pytest.raises(WorkbenchAgentError, match="disk full"):
             _run(workbench, "scan", new_scan=False)
     assert workbench.calls() == []
+
+
+@pytest.mark.parametrize("options", [(), ("--incremental-upload",)])
+@pytest.mark.parametrize("left_out", ["nothing there", "ignored", "installed packages"])
+def test_no_files_to_scan(workbench, left_out, options):
+    source = workbench.source
+    (source / "main.c").unlink()
+    if left_out == "ignored":
+        (source / ".gitignore").write_text("*.c\n.gitignore\n")
+        (source / "a.c").write_text("int a;")
+    elif left_out == "installed packages":
+        (source / "node_modules").mkdir()
+        (source / "node_modules" / "i.js").write_text("x")
+    with pytest.raises(ValidationError, match="No source files were left to scan") as error:
+        _run(workbench, "scan", *options, new_scan=False)
+    assert workbench.calls() == []
+    assert "--exclude" not in str(error.value)
+    assert ("node_modules" in str(error.value)) == (left_out == "installed packages")
+    assert not list(workbench.temp.iterdir())
 
 
 def test_git_metadata_is_removed(workbench):

@@ -27,6 +27,13 @@ For an existing scan, `scan` SHALL remove all uploaded content before upload unl
 - **WHEN** content removal raises for an existing scan
 - **THEN** the command warns and continues with the upload
 
+### Requirement: Nothing to scan
+When no file is left to upload, because the folder is empty or everything in it is left out, `scan` MUST fail before it removes or uploads anything, also with `--incremental-upload`, and the error MUST name the folders that were left out.
+
+#### Scenario: No files to scan
+- **WHEN** `--path` of an existing scan is a folder that is empty, or whose files are all ignored
+- **THEN** the command fails with the reason, uploads nothing, and the scan keeps its content
+
 ### Requirement: Archive extraction gate
 After upload, `scan` SHALL request archive extraction, following `--disable-recursive-extraction` and `--jar-file-extraction`. When extraction is triggered, it MUST wait with `scan_number_of_tries` and a 5-second interval. Status `FAILED` or `CANCELLED` MUST raise `ProcessError` and MUST NOT start the scan workflow. When extraction is not triggered, the command MUST continue.
 
