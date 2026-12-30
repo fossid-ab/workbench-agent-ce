@@ -68,6 +68,9 @@ class SarifAnnotator(Annotator):
         env: Mapping[str, str],
         mode: str = MODE_DETAILED,
     ) -> AnnotationOutcome:
+        withheld = sarif.withheld_note(results)
+        if withheld:
+            return AnnotationOutcome(annotated=0, path=None, note=withheld)
         target = path or sarif.DEFAULT_PATH
         write_json(target, sarif.to_sarif(results))
         no_file = sum(1 for f in results.findings if not f.location)

@@ -167,7 +167,10 @@ class GitHubAnnotator(Annotator):
                 handle.write(step_summary(results, mode))
         note = ""
         written = summary_path
-        if mode == MODE_DETAILED and path:
+        withheld = sarif.withheld_note(results) if mode == MODE_DETAILED else ""
+        if withheld:
+            note = withheld
+        elif mode == MODE_DETAILED and path:
             write_json(path, sarif.to_sarif(results))
             written = path
             located = len(sarif.located(results))

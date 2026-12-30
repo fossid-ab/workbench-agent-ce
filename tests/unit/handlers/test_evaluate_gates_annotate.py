@@ -186,6 +186,36 @@ def test_unreadable_pending_files_are_not_looked_up(tmp_path, monkeypatch):
     client.identification.get_matches.assert_not_called()
 
 
+@pytest.mark.parametrize("target", ["sarif", "github"])
+def test_no_sarif_when_a_gate_that_can_fail_the_job_is_unreadable(
+    tmp_path, monkeypatch, no_ci, capsys, target
+):
+    """Code scanning closes alerts that a SARIF file leaves out."""
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.identification.get_pending_files.side_effect = ApiError("boom")
+
+    passed = handle_evaluate_gates(client, _annotate_params(target, annotation_mode="detailed"))
+
+    out = capsys.readouterr().out
+    assert passed is False
+    assert not (tmp_path / "fossid-gate-results.sarif").exists()
+    assert "no SARIF written, because pending files could not be checked" in out
+    assert ("::error title=FossID%3A Could not check pending files" in out) is (target == "github")
+
+
+def test_sarif_is_written_when_only_an_advisory_gate_is_unreadable(tmp_path, monkeypatch, no_ci):
+    """Without its option, the findings of that gate are never in the SARIF."""
+    monkeypatch.chdir(tmp_path)
+    client = _client()
+    client.policy.get_policy_warnings.side_effect = ApiError("boom")
+
+    handle_evaluate_gates(client, _annotate_params("sarif"))
+
+    sarif = json.loads((tmp_path / "fossid-gate-results.sarif").read_text())
+    assert len(sarif["runs"][0]["results"]) == 1
+
+
 def test_unsupported_mode_falls_back_with_a_warning(tmp_path, monkeypatch, no_ci, capsys):
     monkeypatch.chdir(tmp_path)
     seen = []
