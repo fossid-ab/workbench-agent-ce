@@ -35,7 +35,7 @@ The handler SHALL return true only when all four gates pass. The gates SHALL be 
 - **THEN** each gate's read starts without waiting for the others, and the blocks still come in gate order
 
 ### Requirement: Console summary
-The command MUST print one block per gate, from the gate results: whether it fails the job, passes, could not be checked or is not supported, then the gate's summary, in the annotations' words. The block MUST NOT repeat what to do in Workbench, which Next Steps covers; a gate that could not be read or is not supported SHALL say what to do about it. A gate that could not be read MUST NOT show as passing or as nothing found.
+The command MUST print one block per gate, from the gate results: whether it fails the job, passes, could not be checked, was not checked or is not supported, then the gate's summary, in the annotations' words. The block MUST NOT repeat what to do in Workbench, which Next Steps covers; a gate that could not be read or is not supported SHALL say what to do about it. A gate that could not be read MUST NOT show as passing or as nothing found.
 
 #### Scenario: A gate that cannot be read
 - **WHEN** reading pending files returns an API error and `--fail-on-pending` is not set
@@ -69,3 +69,14 @@ With `--annotate json`, the command SHALL write the gate results JSON defined by
 #### Scenario: No output option
 - **WHEN** `--annotate` is not given
 - **THEN** the command makes no Workbench calls beyond the gates' own and writes no file
+
+### Requirement: Scans that never ran
+Running only a KB scan or only a dependency analysis is a normal choice: it MUST NOT fail the job, whatever `--fail-on-*` options are given. The command MUST NOT report a gate as passing or as nothing found when nothing it covers was ever scanned. Pending files come from the KB scan only; the other gates cover both. A gate of which one part was scanned keeps its result, and the console SHALL say which part was checked. An imported SBOM or dependency report counts as a dependency analysis.
+
+#### Scenario: Dependency analysis only
+- **WHEN** only dependency analysis has run, and no gate has its option
+- **THEN** the command returns true, pending files show as not checked, and the other gates say that only dependencies were checked
+
+#### Scenario: Fail option without a KB scan
+- **WHEN** only dependency analysis has run, and `--fail-on-pending` is given
+- **THEN** the command returns true and warns to run a KB scan to use this gate

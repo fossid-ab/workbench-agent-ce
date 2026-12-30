@@ -91,3 +91,10 @@ The gate's summary SHALL be `5 components have vulnerabilities: 2 critical, 3 hi
 #### Scenario: Two components
 - **WHEN** lib 1.0 and foo 2.3 are worst rated critical and `--fail-on-vuln-severity critical` is set
 - **THEN** the finding's summary is `2 components have critical vulnerabilities: foo 2.3 and lib 1.0.`
+
+### Requirement: Complete vulnerability list
+When Workbench returns fewer vulnerabilities than it counts for the scan, after every retry, the vulnerability gate MUST be treated as one that could not be read: it MUST NOT pass when `--fail-on-vuln-severity` is given, whatever the severities it did return.
+
+#### Scenario: Vulnerabilities missing from the list
+- **WHEN** Workbench counts 3 vulnerabilities but returns only one, of low severity, and `--fail-on-vuln-severity high` is given
+- **THEN** the gate fails as could not be checked, and the output says that 1 of 3 vulnerabilities were returned

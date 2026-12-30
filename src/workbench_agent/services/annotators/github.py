@@ -89,6 +89,8 @@ def _found(entry: GateEntry) -> str:
         found += f"<br>CVEs: {entry.count:,}"
     if entry.suppressed_by_vex:
         found += f"<br>Suppressed by VEX: {entry.suppressed_by_vex:,}"
+    if entry.coverage:
+        found += f"<br>{entry.coverage}"
     return found
 
 
@@ -115,7 +117,9 @@ def step_summary(results: GateResults, mode: str = MODE_SUMMARY) -> str:
         "|---|---|---|---|---|",
     ]
     for gate, entry in results.gates.items():
-        if entry.status == STATUS_OK:
+        if not entry.checked:
+            outcome = "➖ Not checked"
+        elif entry.status == STATUS_OK:
             outcome = "✅ Passed" if entry.passed else "❌ Failed"
         else:
             outcome = "⚠️ Not read" if entry.status == STATUS_FAILED else "Not supported"

@@ -12,7 +12,7 @@ calls Workbench.
 
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from workbench_agent import __version__
 from workbench_agent.services.gate_results import rules
@@ -36,6 +36,7 @@ from workbench_agent.services.gates.common import (
     check_error_finding,
     failed_summary,
     unsupported_summary,
+    with_coverage,
     workbench_link,
 )
 from workbench_agent.services.gates.pending import TopMatches
@@ -80,14 +81,17 @@ def _gate_findings(
     return GATE_MODULES[gate].build_findings(read, details, options, workbench_links, source_root)
 
 
-def _gate_entry(gate: str, read: GateRead, workbench_links: Any) -> GateEntry:
-    """A gate's entry, from its own read."""
+def _gate_entry(
+    gate: str, read: GateRead, workbench_links: Any, not_scanned: Sequence[str]
+) -> GateEntry:
+    """A gate's entry, from its own read and what was never scanned."""
     if read.status == STATUS_FAILED:
         found = failed_summary(gate, read, workbench_links)
     elif read.status == STATUS_NOT_SUPPORTED:
         found = unsupported_summary(gate, read)
     else:
         found = GATE_MODULES[gate].summarize(read, workbench_links)
+        found = with_coverage(gate, read, found, not_scanned)
     readable = read.status == STATUS_OK
     return GateEntry(
         status=read.status,
@@ -104,6 +108,8 @@ def _gate_entry(gate: str, read: GateRead, workbench_links: Any) -> GateEntry:
         suppressed_by_vex=(
             len(read.suppressed) if gate == GATE_VULNERABILITIES and readable else None
         ),
+        checked=found.checked,
+        coverage=found.coverage,
     )
 
 
@@ -116,11 +122,13 @@ def build_summary(
     workbench_links: Any = None,
     workbench_url: str = "",
     workbench_version: str = "",
+    not_scanned: Sequence[str] = (),
     now: Optional[datetime] = None,
 ) -> GateResults:
     """
     ``GateResults`` with every gate's entry and no findings. ``reads`` holds a
-    ``GateRead`` per gate name; nothing else is needed.
+    ``GateRead`` per gate name. ``not_scanned`` is what no scan ever covered:
+    ``files`` without a KB scan, ``dependencies`` without a dependency analysis.
     """
     generated = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     return GateResults(
@@ -129,7 +137,9 @@ def build_summary(
         workbench={"url": workbench_url, "version": workbench_version},
         project=_with_url(project, workbench_links, "project_scans"),
         scan=_with_url(scan, workbench_links, "scan"),
-        gates={gate: _gate_entry(gate, reads[gate], workbench_links) for gate in GATES},
+        gates={
+            gate: _gate_entry(gate, reads[gate], workbench_links, not_scanned) for gate in GATES
+        },
         overall_passed=overall_passed,
     )
 

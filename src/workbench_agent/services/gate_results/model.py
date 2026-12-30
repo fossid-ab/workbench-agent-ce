@@ -53,6 +53,17 @@ GATE_VULNERABILITIES = "vulnerabilities"
 GATE_APPROVALS = "component_approvals"
 GATES = (GATE_PENDING, GATE_POLICY, GATE_VULNERABILITIES, GATE_APPROVALS)
 
+#: What a KB scan and a dependency analysis put in a scan for the gates to check.
+SOURCE_FILES = "files"
+SOURCE_DEPENDENCIES = "dependencies"
+#: What each gate covers.
+GATE_SOURCES = {
+    GATE_PENDING: (SOURCE_FILES,),
+    GATE_POLICY: (SOURCE_FILES, SOURCE_DEPENDENCIES),
+    GATE_VULNERABILITIES: (SOURCE_FILES, SOURCE_DEPENDENCIES),
+    GATE_APPROVALS: (SOURCE_FILES, SOURCE_DEPENDENCIES),
+}
+
 #: What each gate is called where people read it.
 GATE_LABELS = {
     GATE_PENDING: "Pending files",
@@ -232,6 +243,10 @@ class GateEntry:
     top_matches_looked_up: Optional[int] = None
     #: Vulnerabilities gate only: how many CVEs VEX took out of ``count``.
     suppressed_by_vex: Optional[int] = None
+    #: False when nothing that it covers was ever scanned; ``summary`` says so then.
+    checked: bool = True
+    #: One plain-text sentence when only part of what it covers was scanned.
+    coverage: str = ""
 
 
 @dataclass

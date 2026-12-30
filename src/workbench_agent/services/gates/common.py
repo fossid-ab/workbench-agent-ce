@@ -5,7 +5,7 @@ What the gate modules share: Workbench links, wording helpers and read errors.
 """
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 from workbench_agent.services.gate_results import rules
@@ -14,8 +14,10 @@ from workbench_agent.services.gate_results.model import (
     GATE_LABELS,
     GATE_PENDING,
     GATE_POLICY,
+    GATE_SOURCES,
     GATE_VULNERABILITIES,
     KIND_CHECK_ERROR,
+    SOURCE_FILES,
     Component,
     Finding,
     FindingPart,
@@ -57,6 +59,8 @@ class GateSummary:
     breakdown: Dict[str, int] = field(default_factory=dict)
     links: List[Link] = field(default_factory=list)
     parts: List[GatePart] = field(default_factory=list)
+    checked: bool = True
+    coverage: str = ""
 
 
 def review_action(n: int) -> str:
@@ -82,6 +86,35 @@ def unsupported_summary(gate: str, read: GateRead) -> GateSummary:
         action="" if read.passed else f"Upgrade Workbench, or remove {GATE_OPTIONS[gate]}.",
         risk=rules.CHECK_ERROR_RISK,
     )
+
+
+def with_coverage(
+    gate: str, read: GateRead, found: GateSummary, not_scanned: Sequence[str]
+) -> GateSummary:
+    """
+    ``found``, with what it could not cover because no scan ever did. Scanning
+    only files or only dependencies is a normal choice, so it never fails the job,
+    but it must not read as nothing found either.
+    """
+    missing = [source for source in GATE_SOURCES[gate] if source in not_scanned]
+    if read.count and len(missing) == len(GATE_SOURCES[gate]):
+        return found  # what it found shows that something was scanned
+    if not missing:
+        return found
+    if len(missing) < len(GATE_SOURCES[gate]):
+        scan, rest = (
+            ("KB scan", "dependencies")
+            if missing == [SOURCE_FILES]
+            else ("dependency analysis", "files")
+        )
+        return replace(found, coverage=f"No {scan} has run: only {rest} were checked.")
+    if len(missing) > 1:
+        summary = "Neither a KB scan nor a dependency analysis has run, so nothing was checked."
+        action = "Run a KB scan or a dependency analysis to use this gate."
+    else:
+        summary = "No KB scan has run, so no files were checked."
+        action = "Run a KB scan to use this gate."
+    return GateSummary(summary=summary, action=action if read.enabled else "", checked=False)
 
 
 def as_link(value: Any) -> Optional[Link]:

@@ -88,7 +88,7 @@ def read(run: GateRun) -> GateRead:
     """
     threshold = run.options.vuln_threshold
     try:
-        rows = run.client.vulnerability.list_scan_vulnerabilities(run.scan_code)
+        rows = run.client.vulnerability.list_scan_vulnerabilities(run.scan_code, require_all=True)
     except READ_ERRORS as e:
         return failed_read("for vulnerabilities", e, bool(threshold))
     suppressed: List[Dict[str, Any]] = []

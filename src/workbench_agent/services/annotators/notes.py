@@ -4,9 +4,10 @@
 Gate notes: what ``summary`` mode shows, the same for every SCM.
 
 A gate has a note when it fails the job or leaves something to do: it found
-something, or could not be read. Notes come in gate order, one per gate, except
-policy warnings: one per source (identified files first, then dependencies), each
-linking to its Workbench tab. So there are at most five, whatever the scan's size.
+something, could not be read, or has its option but nothing to check. Notes come
+in gate order, one per gate, except policy warnings: one per source (identified
+files first, then dependencies), each linking to its Workbench tab. So there are
+at most five, whatever the scan's size.
 
 Notes are made from the gate entries alone, never from findings. Each annotator
 renders them its own way: GitHub as workflow commands, GitLab as Code Quality
@@ -55,6 +56,8 @@ def _title(gate: str, entry: GateEntry) -> str:
     label = GATE_LABELS.get(gate, gate)
     if entry.status == STATUS_FAILED:
         return f"Could not check {label.lower()}"
+    if not entry.checked:
+        return f"{label} not checked"
     return label if entry.passed else f"{label} gate failed"
 
 

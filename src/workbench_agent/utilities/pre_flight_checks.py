@@ -7,10 +7,11 @@ These functions help handlers avoid impacting running operations.
 import argparse
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Dict, Sequence
+from typing import TYPE_CHECKING, Callable, Dict, List, Sequence
 
 from workbench_agent.api.exceptions import ProcessError, ProcessTimeoutError
 from workbench_agent.api.utils.process_waiter import StatusResult
+from workbench_agent.services.gate_results.model import SOURCE_DEPENDENCIES, SOURCE_FILES
 
 if TYPE_CHECKING:
     from workbench_agent.api import WorkbenchClient
@@ -142,14 +143,15 @@ def evaluate_gates_pre_flight_check(
     client: "WorkbenchClient",
     scan_code: str,
     params: argparse.Namespace,
-) -> None:
+) -> List[str]:
     """
     Performs pre-flight checks for the evaluate-gates handler.
 
     Waits for KB scan and dependency analysis. One that failed or was cancelled
     is an error: its results are incomplete, so the gates could pass on files
     that were never scanned. Errors propagate; the gates handler maps them to a
-    failed command result without running gates.
+    failed command result without running gates. One that never ran is no error:
+    scanning only files or only dependencies is a choice, which the gates report.
 
     Args:
         client: The Workbench API client instance
@@ -158,15 +160,21 @@ def evaluate_gates_pre_flight_check(
             - scan_number_of_tries: Maximum attempts for waiting
             - scan_wait_time: Seconds to wait between attempts
 
+    Returns:
+        What was never scanned: ``files``, ``dependencies``, both or neither
+
     Raises:
         ProcessError: If the KB scan or dependency analysis failed or was cancelled
         ProcessTimeoutError: If scan processes don't complete in time
         ApiError: If API operations fail
         NetworkError: If network operations fail
     """
-    for name, status in _wait_for_kb_and_da_idle(client, scan_code, params).items():
+    statuses = _wait_for_kb_and_da_idle(client, scan_code, params)
+    for name, status in statuses.items():
         if status.is_failed:
             raise ProcessError(f"{name} ended as {_why_failed(status)}. Run it again first.")
+    sources = {"KB Scan": SOURCE_FILES, "Dependency Analysis": SOURCE_DEPENDENCIES}
+    return [source for name, source in sources.items() if statuses[name].status == "NEW"]
 
 
 def download_reports_pre_flight_check(
