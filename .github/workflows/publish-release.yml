@@ -1,5 +1,9 @@
 # Publishes ghcr.io/fossid-ab/workbench-agent-ce stable tags from the checked-out ref.
-# Run via workflow_dispatch from main after bumping version in pyproject.toml.
+# Run via workflow_dispatch from main, after a pull request that sets the version
+# in pyproject.toml and adds the release notes as release-notes/v<version>.md.
+#
+# Nothing is published unless the tests passed on this commit, the notes exist
+# and the image starts.
 name: Publish Stable Release to GHCR
 
 on:
@@ -15,6 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read # to check the test runs
   contents: write
   packages: write
 
@@ -54,6 +59,39 @@ jobs:
             exit 1
           fi
 
+      - name: Ensure the release notes exist
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! [ -s "release-notes/v${VERSION}.md" ]; then
+            echo "::error::release-notes/v${VERSION}.md is missing or empty. Add it to main first."
+            exit 1
+          fi
+
+      # API and report tests run only when their code changes, so they may have
+      # no run for this commit.
+      - name: Ensure the tests passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for workflow in tests.yml linters.yml api-tests.yml report-tests.yml; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")][0]
+                | if . == null then "not run" else .conclusion // .status end')
+            echo "$workflow: $result"
+            case "$workflow:$result" in
+              *:success | api-tests.yml:"not run" | report-tests.yml:"not run") ;;
+              *)
+                echo "::error::$workflow on $GITHUB_SHA: $result. It must succeed before a release."
+                failed=1
+                ;;
+            esac
+          done
+          exit "$failed"
+
       - name: Docker tags
         id: dockertags
         env:
@@ -78,6 +116,26 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
+      # The amd64 image only. The push below reuses its layers.
+      - name: Build the image to check
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          load: true
+          tags: workbench-agent-ce:check
+
+      - name: Ensure the image reports this version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          got=$(docker run --rm workbench-agent-ce:check --version)
+          echo "$got"
+          if [ "${got##* }" != "$VERSION" ]; then
+            echo "::error::The image reports '$got', expected version '$VERSION'."
+            exit 1
+          fi
+
       - name: Build and push multi-platform image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -101,7 +159,7 @@ jobs:
           gh release create "v${VERSION}" \
             --target "$GITHUB_SHA" \
             --title "v${VERSION}" \
-            --generate-notes
+            --notes-file "release-notes/v${VERSION}.md"
 
   # Record the release in Workbench. Runs after the release exists, so a
   # failure here never undoes the release.
