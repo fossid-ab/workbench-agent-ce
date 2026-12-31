@@ -1,0 +1,4 @@
+# Old versions with known vulnerabilities, never installed: only for the scan.
+Jinja2==2.10
+# Brings in urllib3 1.23, which is vulnerable too.
+requests==2.19.1
