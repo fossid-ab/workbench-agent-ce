@@ -1,13 +1,16 @@
-# Publishes ghcr.io/fossid-ab/workbench-agent-ce:edge from the checked-out ref.
-# Run via workflow_dispatch from the main branch so :edge matches main and
-# dogfood workflows (dogfood-*.yml) pull the expected image.
+# Publishes ghcr.io/fossid-ab/workbench-agent-ce:edge from main, so the dogfood
+# workflows (dogfood-*.yml) scan with the current agent.
+#
+# Runs when the tests (tests.yml) pass on main. Run it by hand (workflow_dispatch)
+# to publish main without waiting for them.
 name: Publish Edge Image to GHCR
 
-on: workflow_dispatch
-
-concurrency:
-  group: ghcr-edge
-  cancel-in-progress: true
+on:
+  workflow_run:
+    workflows: [ Run Tests ] # the name in tests.yml
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   packages: write
@@ -15,9 +18,21 @@ permissions:
 
 jobs:
   build-and-push:
-    # Only main publishes; the dogfood workflows trust these images.
-    if: github.ref == 'refs/heads/main'
+    # Only main publishes; the dogfood workflows trust these images. A pull request
+    # from a fork can come from a branch named main too, so the event must be a push.
+    # github.sha is the latest commit on main: when the tests of an older one finish
+    # late, or are re-run, :edge does not go back to it.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-latest
+    # For this job only: a run that publishes nothing must not replace one that does.
+    concurrency:
+      group: ghcr-edge
+      cancel-in-progress: false
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -34,6 +49,17 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      # The amd64 image only. The push below reuses its layers.
+      - name: Build the image to check
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          load: true
+          tags: workbench-agent-ce:check
+
+      - name: Ensure the image starts
+        run: docker run --rm workbench-agent-ce:check --version
 
       - name: Build and push multi-platform image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7

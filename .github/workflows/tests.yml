@@ -1,19 +1,15 @@
 # .github/workflows/tests.yml
 name: Run Tests
 
-# Run when non-API application code or tests change.
+# Runs for every pull request, and for every commit on main: a release needs a
+# successful run on its commit (publish-release.yml), and so does the :edge image
+# (publish-edge.yml).
 on:
   push:
-    paths-ignore:
-      - 'src/workbench_agent/api/**'
-      - 'tests/api/**'
-      - '.github/workflows/**'
+    branches: [ main ]
   pull_request:
     branches: [ main ]
-    paths-ignore:
-      - 'src/workbench_agent/api/**'
-      - 'tests/api/**'
-      - '.github/workflows/**'
+  workflow_dispatch:
 
 # For functional tests, set these repository secrets:
 # - WORKBENCH_URL: Your Workbench server URL (e.g., https://workbench.example.com/api.php)
@@ -23,6 +19,12 @@ on:
 
 permissions:
   contents: read
+
+# A new commit cancels the runs of the pull request's previous one. Every commit
+# on main keeps its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   unit_tests:

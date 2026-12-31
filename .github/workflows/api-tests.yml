@@ -6,16 +6,25 @@ permissions:
 # Run when API package or API test tree changes.
 on:
   push:
+    branches: [ main ]
     paths:
       - 'src/workbench_agent/api/**'
       - 'tests/api/**'
       - 'pyproject.toml'
+      - '.github/workflows/api-tests.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'src/workbench_agent/api/**'
       - 'tests/api/**'
       - 'pyproject.toml'
+      - '.github/workflows/api-tests.yml'
+
+# A new commit cancels the runs of the pull request's previous one. Every commit
+# on main keeps its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 # Live contract tests use the same repository secrets as functional tests:
 # - WORKBENCH_URL
