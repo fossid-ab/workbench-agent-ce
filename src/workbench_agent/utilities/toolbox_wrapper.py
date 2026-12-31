@@ -150,7 +150,8 @@ def build_da_manifest_args(
     without ``--pipeline``).
 
     Toolbox resolves coordinates from the manifests under ``input_path``.
-    ``--ecosystem`` limits the scan to one package manager when set.
+    Toolbox applies ``--ecosystem`` to a single file only. ``limited_to_ecosystem``
+    limits the scan of a folder.
     ``pin_resolver`` keeps settings from turning it into a build.
     """
     args = ["--resolver", "kb"] if pin_resolver else []

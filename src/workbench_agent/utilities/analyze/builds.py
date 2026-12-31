@@ -40,7 +40,10 @@ def resolve_analyze_ecosystem(params: Namespace) -> AnalyzeEcosystem:
     spec = ECOSYSTEMS.get(name)
     if spec is None:
         supported = ", ".join(f"-e {eco}" for eco in supported_ecosystems())
-        raise ValidationError(f"analyze currently supports {supported} (got {name!r})")
+        raise ValidationError(
+            f"analyze currently supports {supported} (got {name!r}). "
+            "For another package manager, add --buildless."
+        )
     return spec
 
 
@@ -210,9 +213,16 @@ def validate_analyze_ecosystem(params: Namespace) -> AnalyzeEcosystem:
     if selected and selected != spec.name:
         flag = ECOSYSTEMS[selected].build_flags[0][1]
         raise ValidationError(f"{flag} cannot be used with -e {spec.name}")
-    spec.validate(params)
-    for other in other_builds(params):
-        other.validate(params)
+    try:
+        spec.validate(params)
+        for other in other_builds(params):
+            other.validate(params)
+    except ValidationError as e:
+        if not getattr(params, "_ecosystem_detected", False) or _build_option_given(params):
+            raise
+        raise ValidationError(
+            f"{str(e).rstrip('.')}. To read the package manifests instead, pass --buildless."
+        ) from e
     return spec
 
 

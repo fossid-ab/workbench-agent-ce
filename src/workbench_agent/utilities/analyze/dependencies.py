@@ -25,6 +25,7 @@ from workbench_agent.utilities.analyze.first_party import FirstPartyStrategy
 from workbench_agent.utilities.analyze.languages import LANGUAGES
 from workbench_agent.utilities.analyze.project_da_settings import (
     ProjectDaSettings,
+    limited_to_ecosystem,
     prepare_project_da_settings,
     with_setting_on,
 )
@@ -77,6 +78,8 @@ def resolve_dependencies(
     try:
         settings = _project_da_settings(client, params, toolbox)
         settings = _read_orphan_packages(params, toolbox, plan, settings)
+        if plan.main is None:
+            settings = _limit_manifests(toolbox, plan, settings)
         settings_path = settings.path if settings else None
         build_error: Optional[ProcessError] = None
         try:
@@ -87,11 +90,12 @@ def resolve_dependencies(
             if plan.resolver or timed_out or not _falls_back(params, plan.main):
                 raise
             build_error = e
+            settings = _limit_manifests(toolbox, plan, settings)
             result = _scan_manifests(
                 params,
                 toolbox,
                 plan,
-                settings_path,
+                settings.path if settings else None,
                 ecosystem=None if plan.detected else params.ecosystem,
             )
         report = load_dependency_report(result.report_path)
@@ -148,6 +152,22 @@ def _read_orphan_packages(
                 "reading the installed packages instead."
             )
     return settings
+
+
+def _limit_manifests(
+    toolbox: ToolboxWrapper, plan: BuildPlan, settings: Optional[ProjectDaSettings]
+) -> Optional[ProjectDaSettings]:
+    """Apply ``-e`` to a manifest scan. Toolbox ignores its own option for a folder."""
+    if plan.limited_to is None or plan.detected:
+        return settings
+    if not toolbox.supports_project_settings():
+        logger.warning(
+            "This FossID Toolbox cannot limit the analysis to '%s': all manifests are read. "
+            "Upgrade Toolbox to 1.8.6 or later.",
+            plan.limited_to,
+        )
+        return settings
+    return limited_to_ecosystem(settings, plan.limited_to)
 
 
 def _run_toolbox(
@@ -226,6 +246,11 @@ def _check_report(params: argparse.Namespace, report: DependencyReport, plan: Bu
     """
     eco = plan.main
     if eco is None:
+        if plan.limited_to and not report.manifests and not report.packages:
+            raise ProcessError(
+                f"No manifests of '{plan.limited_to}' were found in {params.path}. Nothing was "
+                "imported. Check the name passed with -e, or leave -e out to read all manifests."
+            )
         return
     for issue in report.issues_of(BUILD_FAILED):
         label = failed_build(issue)

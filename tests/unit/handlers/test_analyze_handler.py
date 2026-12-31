@@ -2,6 +2,7 @@
 
 import argparse
 import os
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -556,7 +557,13 @@ class TestWholeProject:
         (tmp_path / "App.java").write_text("class App {}")
         client = MagicMock()
 
-        def _run(version="FossID Toolbox version 1.8.17", pipeline_error=None, **overrides):
+        def _run(
+            version="FossID Toolbox version 1.8.17",
+            pipeline_error=None,
+            manifest_scan=None,
+            supports_project_settings=True,
+            **overrides,
+        ):
             with (
                 patch(
                     "workbench_agent.utilities.toolbox_wrapper.resolve_fossid_toolbox_path",
@@ -583,6 +590,8 @@ class TestWholeProject:
                 for name in ("run_da_pipeline", "run_da_resolver", "run_da_manifest_scan"):
                     getattr(wrapper, name).return_value = _pipeline_result()
                 wrapper.run_da_pipeline.side_effect = pipeline_error
+                wrapper.run_da_manifest_scan.side_effect = manifest_scan
+                wrapper.supports_project_settings.return_value = supports_project_settings
                 params = _params(
                     **{
                         "path": str(tmp_path),
@@ -629,6 +638,36 @@ class TestWholeProject:
     def test_buildless_never_builds(self, run):
         wrapper = run(buildless=True)
         assert wrapper.run_da_manifest_scan.call_args.kwargs["pin_resolver"] is True
+
+    @pytest.mark.parametrize("ecosystem, supported", [("NPM", True), ("npm", False), (None, True)])
+    def test_buildless_reads_one_ecosystem(self, run, caplog, ecosystem, supported):
+        applied = []
+
+        def scan(**kwargs):
+            path = kwargs["project_settings_path"]
+            applied.append(Path(path).read_text(encoding="utf-8") if path else "")
+            return _pipeline_result()
+
+        wrapper = run(
+            buildless=True,
+            ecosystem=ecosystem,
+            manifest_scan=scan,
+            supports_project_settings=supported,
+        )
+        assert ('value = "npm"' in applied[0]) is bool(ecosystem and supported)
+        assert ("cannot limit the analysis" in caplog.text) is not supported
+        path = wrapper.run_da_manifest_scan.call_args.kwargs["project_settings_path"]
+        assert not path or not os.path.exists(path)
+
+    def test_ecosystem_without_manifests_keeps_earlier_results(self, run, dependency_report):
+        dependency_report.return_value = DependencyReport(issues=())
+        with pytest.raises(ProcessError, match="No manifests of 'javascript'.*Nothing was"):
+            run(buildless=True, ecosystem="javascript")
+        assert not run.client.mock_calls
+
+    def test_manifest_without_dependencies_is_imported(self, run, dependency_report):
+        dependency_report.return_value = DependencyReport(manifests=("package.json",), issues=())
+        assert run(buildless=True, ecosystem="npm").found.called
 
     FAILED_BUILD = ReportIssue(
         "manager_resolution_failed",

@@ -53,13 +53,25 @@ def test_validate_maven_ok():
 
 
 def test_rejects_unknown_ecosystem():
-    with pytest.raises(ValidationError, match="supports -e"):
+    with pytest.raises(ValidationError, match="supports -e.*add --buildless"):
         validate_analyze_ecosystem(_params(ecosystem="npm"))
 
 
 def test_requires_bazel_target():
     with pytest.raises(ValidationError, match="--bazel-target"):
         validate_analyze_ecosystem(_params(bazel_target=None))
+
+
+@pytest.mark.parametrize(
+    "options, hint",
+    [({}, True), ({"ecosystem": "bazel"}, False), ({"bazel_mode": "BZLMOD"}, False)],
+)
+def test_detected_build_that_cannot_run_names_buildless(tmp_path, options, hint):
+    (tmp_path / "MODULE.bazel").write_text("")
+    params = _params(**{"ecosystem": None, "bazel_target": None, "path": str(tmp_path), **options})
+    with pytest.raises(ValidationError, match="--bazel-target") as error:
+        prepare_analyze_run(params)
+    assert ("pass --buildless" in str(error.value)) is hint
 
 
 def test_maven_does_not_require_bazel_target():
