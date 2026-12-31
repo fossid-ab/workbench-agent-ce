@@ -176,14 +176,32 @@ def with_setting_on(settings: Optional[ProjectDaSettings], key: str) -> ProjectD
     A value set in the Workbench project is kept, and the local settings file wins
     over both.
     """
-    block = f'[[setting]]\nkey = "{key}"\nvalue = "1"\n'
+    if settings is not None:
+        with open(settings.path, encoding="utf-8") as f:
+            if _sets_key(tomllib.loads(f.read()), key):
+                return settings
+    return _add_setting(settings, key, "1")
+
+
+def limited_to_ecosystem(
+    settings: Optional[ProjectDaSettings], ecosystem: str
+) -> ProjectDaSettings:
+    """
+    Read the manifests of one package manager only.
+
+    It replaces the package managers chosen in the Workbench project. The local
+    settings file wins over both.
+    """
+    return _add_setting(settings, "supported_package_managers", ecosystem)
+
+
+def _add_setting(settings: Optional[ProjectDaSettings], key: str, value: str) -> ProjectDaSettings:
+    """FDA uses the last value of a key."""
+    block = f"[[setting]]\nkey = {_toml_string(key)}\nvalue = {_toml_string(value)}\n"
     if settings is None:
         return _write_project_settings(block)
-    with open(settings.path, encoding="utf-8") as f:
-        text = f.read()
-    if not _sets_key(tomllib.loads(text), key):
-        with open(settings.path, "a", encoding="utf-8") as f:
-            f.write(f"\n{block}")
+    with open(settings.path, "a", encoding="utf-8") as f:
+        f.write(f"\n{block}")
     return settings
 
 

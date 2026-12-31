@@ -16,6 +16,7 @@ from workbench_agent.utilities.analyze.languages import JAVASCRIPT
 from workbench_agent.utilities.analyze.project_da_settings import (
     SECRET_MASK,
     ProjectDaSettings,
+    limited_to_ecosystem,
     prepare_project_da_settings,
     render_project_settings,
     with_setting_on,
@@ -214,3 +215,20 @@ class TestNodeModules:
             _client(fda={"has_saved_config": True, "delta": delta}), _params()
         )
         assert "setting" not in self._read(settings)
+
+
+@pytest.mark.parametrize("chosen_in_workbench", [None, "maven, pypi"])
+def test_one_ecosystem_replaces_the_choice_in_workbench(chosen_in_workbench):
+    settings = None
+    if chosen_in_workbench:
+        delta = {"settings": {"supported_package_managers": chosen_in_workbench}}
+        settings = prepare_project_da_settings(
+            _client(fda={"has_saved_config": True, "delta": delta}), _params()
+        )
+    result = limited_to_ecosystem(settings, "npm")
+    try:
+        entries = tomllib.loads(Path(result.path).read_text(encoding="utf-8"))["setting"]
+    finally:
+        shutil.rmtree(result.directory)
+    # FDA uses the last one.
+    assert entries[-1] == {"key": "supported_package_managers", "value": "npm"}

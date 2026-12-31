@@ -6,11 +6,22 @@ Select an analyze ecosystem plugin, validate its required flags, and choose whic
 ## Requirements
 
 ### Requirement: Buildless overrides ecosystem strategy
-`--buildless` SHALL force the path first-party strategy and MUST NOT require an ecosystem plugin. An optional `--ecosystem` value MAY be forwarded to the Toolbox manifest scan.
+`--buildless` SHALL force the path first-party strategy and MUST NOT require an ecosystem plugin.
 
 #### Scenario: Buildless Maven tree
 - **WHEN** `analyze --buildless` points at a tree without a registered ecosystem
 - **THEN** Toolbox manifest scanning still runs and first-party selection uses the project path
+
+### Requirement: One ecosystem with buildless
+With `--buildless`, `--ecosystem` SHALL limit the analysis to the manifests of that package manager, in place of the package managers chosen in the Workbench project. When none of its manifests were found, `analyze` MUST raise `ProcessError` before it changes Workbench. A Toolbox without `--project-settings` MUST give a warning and read all manifests.
+
+#### Scenario: npm in a mixed project
+- **WHEN** `analyze --buildless -e npm` runs on a project with `pom.xml` and `package.json`
+- **THEN** only the npm dependencies are imported
+
+#### Scenario: Unknown name
+- **WHEN** `-e javascript` matches no manifest
+- **THEN** `analyze` fails, the message names the value, and earlier results in Workbench are kept
 
 ### Requirement: First-party strategies
 `resolve_first_party` SHALL support sidecar, path, and none. Sidecar MUST stage files named by the Toolbox source list into an owned temporary directory. Path upload MUST scan the project path with archive exclusions. Path blind-scan MUST stage a filtered tree so hashes include only the selected files. None, or a sidecar list with no files, MUST return no scan root.
@@ -62,6 +73,13 @@ When `--ecosystem` is omitted, CE SHALL detect the build tool from the registere
 #### Scenario: Build options without a build
 - **WHEN** `--gradle-project :app` is passed and there is no Gradle build
 - **THEN** validation raises `ValidationError`
+
+### Requirement: Detected build that cannot run
+When a detected build tool cannot be used as called, such as Bazel without a target or make outside Linux, the error MUST say that `--buildless` reads the manifests instead. It MUST NOT say so when `--ecosystem` or a build option was given.
+
+#### Scenario: Bazel without a target
+- **WHEN** `analyze` detects `MODULE.bazel` and `--bazel-target` is missing
+- **THEN** the error names `--bazel-target` and `--buildless`
 
 ### Requirement: Several build tools
 When several build tools are detected, CE MUST name them and choose the one whose options were passed, else the first of Maven, Gradle, Bazel and make. Maven and Gradle MUST run together when both are found. A build that was found but not run MUST be a coverage gap.
